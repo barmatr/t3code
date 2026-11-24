@@ -51,6 +51,7 @@ Repères : [ProjectSwitcher.tsx](../../../../apps/web/src/components/projectSwit
 ## Sections de la barre latérale
 
 - Demande de Raoul du 9 novembre 2026 : **Working** est dépliée par défaut, **Snoozed** et **Settled** sont repliées. L'état n'est plus enregistré entre deux écrans ni entre deux lancements (les anciennes clés `t3code:sidebar:*-expanded` ne sont plus lues).
+- Depuis le 24 novembre 2026, **Working** reste au-dessus du pied de la barre pendant le défilement des conversations. Son compteur reste visible à zéro. Ses fils défilent séparément lorsque la section atteint 45 % de la hauteur disponible. La recherche et les vues par dossiers conservent leur présentation.
 - Un clic sur l'en-tête bascule la section jusqu'au prochain changement d'écran. Tout changement de chemin de route (autre conversation, brouillon, Settings), de portée des projets ou de focus restaure les valeurs par défaut, y compris un clic sur une conversation à l'intérieur de la section.
 - Un choix validé avec ⌥Tab les restaure aussi, même s'il ne change ni le focus ni la conversation ; Échap ne touche à rien. La conversation ouverte reste visible dans une section repliée.
 

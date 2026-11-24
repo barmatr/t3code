@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { attachSidebarTree } from "../lib/sidebarTree";
 import { type EnvironmentId, type ScopedProjectRef } from "@t3tools/contracts";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
@@ -565,9 +566,9 @@ function useSidebarThreads(input: {
     ...(projectFolders === null
       ? activeThreads
       : projectFolders.flatMap((folder) => folder.threads)),
-    ...visibleWorkingThreads,
     ...visibleSnoozedThreads,
     ...renderedSettledThreads,
+    ...visibleWorkingThreads,
   ];
   const sectionByThreadKey = new Map<string, SidebarSection>();
   for (const [list, section] of [
@@ -1087,6 +1088,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const settlingThreadKeysRef = useRef(new Set<string>());
   const threadListRef = useRef<HTMLUListElement | null>(null);
   const searchResultsListRef = useRef<HTMLUListElement | null>(null);
+  const [workingDock, setWorkingDock] = useState<HTMLDivElement | null>(null);
+  const workingListRef = useRef<HTMLUListElement | null>(null);
+  const workingGuardRef = useRef<ReturnType<typeof createSidebarShiftGuard> | null>(null);
   const sidebarContentRef = useRef<HTMLDivElement | null>(null);
   const dragLabelOffsetRef = useRef(0);
   const listMotionRef = useRef<ReturnType<typeof createSidebarListMotion> | null>(null);
@@ -1869,12 +1873,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     };
   };
 
-  const attachTreeRef = (node: HTMLUListElement) => {
-    const detachMotion = attachListMotionRef(node);
-    const detachTree = attachSidebarTree(node);
+  const attachWorkingList = (node: HTMLUListElement) => {
+    workingListRef.current = node;
+    const guard = createSidebarShiftGuard(node);
+    workingGuardRef.current = guard;
     return () => {
-      detachTree?.();
-      detachMotion();
+      guard.dispose();
+      workingGuardRef.current = null;
+      workingListRef.current = null;
     };
   };
 
@@ -1975,6 +1981,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           serverConfigs.has(thread.environmentId)
         );
       };
+      const sweepList =
+        originSection === "working" ? workingListRef.current : threadListRef.current;
       let targetKey: string | null = null;
       let sweptKeys: string[] = [];
       const sweepTo = (key: string | null) => {
@@ -1996,8 +2004,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         },
         onPending: () => {},
         onStart: () => sweepTo(originKey),
-        onMove: ({ y }) =>
-          sweepTo(threadListRef.current && sidebarThreadKeyAtY(threadListRef.current, y)),
+        onMove: ({ y }) => sweepTo(sweepList && sidebarThreadKeyAtY(sweepList, y)),
         onEnd: () => {
           const keys = sweptKeys.filter(canApply);
           if (action === "settle") {
@@ -2117,10 +2124,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const activeRows = rowsOf(activeThreads, "active");
     items.push({ kind: "marker", marker: "active-placeholder" });
     items.push(...activeRows);
-    if (workingThreads.length > 0) {
-      items.push({ kind: "marker", marker: "working-header" });
-      items.push(...rowsOf(visibleWorkingThreads, "working"));
-    }
     if (snoozedThreads.length > 0) {
       items.push({ kind: "marker", marker: "snoozed-header" });
       items.push(...rowsOf(visibleSnoozedThreads, "snoozed"));
@@ -2148,14 +2151,20 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   useEffect(() => {
     if (
       dragState !== null &&
+      !(
+        dragState.activeSection === "working" &&
+        visibleWorkingThreads.some((thread) => threadShellKey(thread) === dragState.activeKey)
+      ) &&
       !sidebarListItems.some((item) => item.kind === "thread" && item.key === dragState.activeKey)
     ) {
       cancelThreadDrag();
     }
-  }, [cancelThreadDrag, dragState, sidebarListItems]);
+  }, [cancelThreadDrag, dragState, sidebarListItems, visibleWorkingThreads]);
   // Only order, section, or draft changes need layout reads and motion.
+  const workingRowKeys = visibleWorkingThreads.map(threadShellKey);
   const listMotionLayoutKey = [
     sidebarListItemsKey,
+    workingRowKeys.join("\n"),
     projectFolders
       ?.map((folder) => `${folder.group.projectKey}:${folder.threads.length}`)
       .join("\n") ?? "",
@@ -2173,6 +2182,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- records moved rows and updates list motion after each layout-affecting commit
   useLayoutEffect(() => {
     shiftGuardRef.current?.update();
+    workingGuardRef.current?.update();
     // Shelf rows would travel over stationary headers below the bottom-anchored shelf.
     const shelvesUnchanged = previousShelfExpansionKeyRef.current === shelfExpansionKey;
     previousShelfExpansionKeyRef.current = shelfExpansionKey;
@@ -3113,7 +3123,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       : undefined);
   const newThreadInProjectShortcutLabel = shortcutLabelForCommand(keybindings, "chat.newLocal");
   return (
-    <SidebarFolderDrop>
+    <SidebarFolderDrop ref={isSearchingThreads ? undefined : attachSidebarTree}>
       <SidebarChromeHeader isElectron={isElectron} />
       <SidebarContent
         ref={sidebarContentRef}
@@ -3574,7 +3584,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               >
                 <SortableContext items={sortableIds} strategy={sidebarSortingStrategy}>
                   <ul
-                    ref={attachTreeRef}
+                    ref={attachListMotionRef}
                     // Presentation flattens VoiceOver's list interaction boundary while preserving descendant
                     // controls.
                     role="presentation"
@@ -3793,27 +3803,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               />,
                             );
                             break;
-                          case "working-header":
-                            items.push(
-                              <SidebarSectionHeader
-                                key="working-shelf-header"
-                                marker="working-header"
-                                className="mt-auto"
-                                label="Working"
-                                count={workingThreads.length}
-                                toggle={{
-                                  expanded: workingShelfExpanded,
-                                  onToggle: toggleWorkingShelf,
-                                }}
-                              />,
-                            );
-                            break;
                           case "snoozed-header":
                             items.push(
                               <SidebarSectionHeader
                                 key="snoozed-shelf-header"
                                 marker="snoozed-header"
-                                className={cn(workingThreads.length === 0 && "mt-auto")}
+                                className="mt-auto"
                                 label="Snoozed"
                                 count={snoozedThreads.length}
                                 toggle={{
@@ -3828,9 +3823,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               <SidebarSectionHeader
                                 key="settled-shelf-header"
                                 marker="settled-header"
-                                className={cn(
-                                  workingThreads.length + snoozedThreads.length === 0 && "mt-auto",
-                                )}
+                                className={cn(snoozedThreads.length === 0 && "mt-auto")}
                                 label="Settled"
                                 count={settledCount}
                                 dragging={from !== null}
@@ -3861,6 +3854,39 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             );
                             break;
                         }
+                      }
+                      // The dock scrolls independently but its rows share the list’s drag and tooltip providers.
+                      if (workingDock && workingShelfEnabled) {
+                        items.push(
+                          createPortal(
+                            <SortableContext items={workingRowKeys}>
+                              <ul
+                                ref={attachWorkingList}
+                                className={cn(
+                                  "relative flex min-h-0 flex-col gap-px overflow-y-auto overscroll-contain scroll-pt-8 px-(--sidebar-content-inset)",
+                                  actionSweep !== null && "**:pointer-events-none",
+                                )}
+                                role="presentation"
+                              >
+                                <SidebarSectionHeader
+                                  marker="working-header"
+                                  className="sticky top-0 z-[1] shrink-0 bg-sidebar"
+                                  label="Working"
+                                  count={workingThreads.length}
+                                  toggle={{
+                                    expanded: workingShelfExpanded,
+                                    onToggle: toggleWorkingShelf,
+                                  }}
+                                />
+                                {visibleWorkingThreads.map((thread) =>
+                                  renderThreadRow(thread, "working"),
+                                )}
+                              </ul>
+                            </SortableContext>,
+                            workingDock,
+                            "working-shelf",
+                          ),
+                        );
                       }
                       return items;
                     })()}
@@ -3895,6 +3921,13 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           ) : null}
         </SidebarGroup>
       </SidebarContent>
+      {!isSearchingThreads && workingShelfEnabled ? (
+        <div
+          ref={setWorkingDock}
+          data-working-shelf
+          className="flex max-h-[45%] min-h-0 shrink-0 flex-col border-t border-sidebar-border/50"
+        />
+      ) : null}
       <SidebarChromeFooter />
     </SidebarFolderDrop>
   );

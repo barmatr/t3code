@@ -257,6 +257,89 @@ describe("sidebar thread rename", () => {
   );
 });
 
+it("keeps the Working header and running threads reachable while the inbox scrolls", async () => {
+  using stack = new DisposableStack();
+  const style = document.createElement("style");
+  style.textContent = appCss;
+  document.head.append(style);
+  stack.defer(() => style.remove());
+  const settings = getClientSettings();
+  stack.defer(() => __setClientSettingsForTests(settings));
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    boringSidebarEnabled: false,
+    sidebarWorkingShelfEnabled: true,
+  });
+  const activeProject = project("active");
+  const threads = Array.from({ length: 60 }, (_, index) => {
+    const thread = threadShell(activeProject.id, index);
+    if (index < 50) return thread;
+    return {
+      ...thread,
+      runtime: {
+        status: "running" as const,
+        activeRunId: null,
+        providerInstanceId: thread.providerInstanceId,
+        providerName: null,
+        lastError: null,
+        updatedAt: thread.updatedAt,
+      },
+    };
+  });
+  vi.mocked(useProjects).mockReturnValue([activeProject]);
+  vi.mocked(useQuietThreadShells).mockReturnValue(threads);
+  vi.mocked(useThreadRouteTarget).mockReturnValue({
+    kind: "server",
+    threadRef: { environmentId: activeProject.environmentId, threadId: threads[0]!.id },
+  });
+  await using screen = await render(
+    <SidebarProvider style={{ height: 480, minHeight: 480 }}>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  const button = screen.getByRole("button", { name: /Working.*10/ });
+  await expect.element(button).toBeInTheDocument();
+  const header = button.element();
+  const viewport = screen.container.querySelector<HTMLElement>(
+    '[data-slot="scroll-area-viewport"]',
+  )!;
+  const shelfList = header.closest("ul")!;
+  const rows = shelfList.querySelectorAll<HTMLElement>("[data-thread-item]");
+  expect(rows).toHaveLength(10);
+  const isInView = (element: Element) => {
+    const box = element.getBoundingClientRect();
+    const bounds = viewport.getBoundingClientRect();
+    expect(box.top).toBeGreaterThanOrEqual(bounds.bottom - 1);
+    expect(box.bottom).toBeLessThanOrEqual(shelfList.getBoundingClientRect().bottom + 1);
+  };
+  expect(viewport.scrollHeight).toBeGreaterThan(viewport.clientHeight * 2);
+  const headerTop = header.getBoundingClientRect().top;
+  expect(viewport.querySelector('[data-sidebar-parent="shelf:working"]')).toBeNull();
+  for (const offset of [0, viewport.scrollHeight / 2, viewport.scrollHeight]) {
+    viewport.scrollTop = offset;
+    expect(header.getBoundingClientRect().top).toBe(headerTop);
+    isInView(header);
+    isInView(rows[0]!);
+  }
+  expect(shelfList.clientHeight).toBeLessThanOrEqual(
+    (viewport.clientHeight + shelfList.clientHeight) / 2,
+  );
+  const before = viewport.scrollTop;
+  shelfList.scrollTop = shelfList.scrollHeight;
+  expect(shelfList.scrollTop).toBeGreaterThan(0);
+  isInView(header);
+  isInView(rows[9]!);
+  expect(viewport.scrollTop).toBe(before);
+  await act(() => (header as HTMLElement).focus());
+  await userEvent.keyboard("{ArrowRight}");
+  expect(rows[0]!.contains(document.activeElement)).toBe(true);
+  await userEvent.keyboard("{ArrowLeft}");
+  expect(document.activeElement).toBe(header);
+  await act(() => (header as HTMLElement).click());
+  expect(header.getAttribute("aria-expanded")).toBe("false");
+  expect(shelfList.querySelector("[data-thread-item]")).toBeNull();
+});
+
 describe("sidebar settled pagination", () => {
   it("keeps the viewport in place when showing more settled threads", async () => {
     using stack = new DisposableStack();
