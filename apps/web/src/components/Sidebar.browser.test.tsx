@@ -35,6 +35,7 @@ vi.mock(import("../state/olderSettledShelf"), async (original) => {
   return { ...actual, useOlderSettledShelf: vi.fn(actual.useOlderSettledShelf) };
 });
 vi.mock("../state/entities", { spy: true });
+vi.mock("../state/environments", { spy: true });
 vi.mock("../hooks/useHandleNewThread", { spy: true });
 vi.mock("../hooks/useThreadRouteTarget", { spy: true });
 vi.mock("./sidebar/SidebarThreadRow", { spy: true });
@@ -433,4 +434,148 @@ describe("sidebar settled pagination", () => {
     await act(() => moreButton.click());
     expect(screen.container.querySelectorAll("[data-thread-item]")).toHaveLength(loadedRows);
   });
+});
+
+it("preserves the machine, age, search and independent Hot toggles across Direction agentique", async () => {
+  using stack = new DisposableStack();
+  stack.defer(() => {
+    for (const key of ["age", "machine", "hot", "agents-hot", "agents-view"])
+      localStorage.removeItem("t4:sidebar-" + key);
+  });
+  const { agentsProject } = await import("./sidebar/sidebarFilters");
+  const { useEnvironmentIdentities } = await import("../state/environments");
+  const mac = { ...project(agentsProject.projectId), environmentId: agentsProject.environmentId };
+  const distant = { ...project("remote-project"), environmentId: EnvironmentId.make("remote") };
+  vi.mocked(useEnvironmentIdentities).mockReturnValue([
+    { environmentId: mac.environmentId, label: "Mac" },
+    { environmentId: distant.environmentId, label: "T3 distant" },
+  ]);
+  vi.mocked(useProjects).mockReturnValue([mac, distant]);
+  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+  vi.setSystemTime(new Date("2026-11-25T10:00:00Z"));
+  stack.defer(() => vi.useRealTimers());
+  const recent = "2026-11-25T09:47:00Z";
+  const titles = [
+    "Publication Slack — durcissement contre un agent malveillant",
+    "Agent anti-oubli",
+    "Comité de direction",
+  ];
+  const rows = titles.map((title, index) =>
+    makeThreadFixture({
+      ...agentsProject,
+      id: ThreadId.make("role-" + index),
+      title,
+      latestUserMessageAt: recent,
+    }),
+  );
+  const remoteThread = makeThreadFixture({
+    environmentId: distant.environmentId,
+    projectId: distant.id,
+    id: ThreadId.make("remote-active"),
+    title: "Remote active",
+    latestUserMessageAt: recent,
+  });
+  vi.mocked(useQuietThreadShells).mockReturnValue([
+    ...rows,
+    remoteThread,
+    {
+      ...remoteThread,
+      id: ThreadId.make("done"),
+      title: "Remote settled",
+      settledOverride: "settled",
+    },
+  ]);
+  await using screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  const machine = screen.getByRole("combobox", { name: "Machine", exact: true });
+  const age = screen.getByRole("combobox", { name: "Âge des conversations" });
+  const agents = screen.getByRole("button", { name: "Direction agentique" });
+  const hot = screen.getByRole("button", { name: /^Hot:/ });
+  const search = screen.getByRole("combobox", { name: "Search threads" });
+  await machine.selectOptions("remote");
+  await age.selectOptions("older5d");
+  await userEvent.click(hot);
+  await expect.element(age).toBeDisabled();
+  await search.fill("Remote");
+  await expect
+    .element(screen.getByText("Remote active", { exact: true }).first())
+    .toBeInTheDocument();
+  expect(screen.getByText("Remote settled", { exact: true }).query()).toBeNull();
+  await userEvent.click(agents);
+  await expect.element(hot).toHaveAttribute("aria-pressed", "false");
+  await expect.element(search).toHaveValue("");
+  const list = screen.container.querySelector('[data-slot="scroll-area-viewport"]')!;
+  const order = ["Directeurs", titles[2], "Agents", titles[1], "Divers", titles[0]].map((text) =>
+    list.textContent!.indexOf(text!),
+  );
+  expect(order.every((n, i) => n >= 0 && (i === 0 || n > order[i - 1]!))).toBe(true);
+  await userEvent.click(hot);
+  await search.fill("agent");
+  await userEvent.click(agents);
+  await expect.element(hot).toHaveAttribute("aria-pressed", "true");
+  await expect.element(search).toHaveValue("Remote");
+  await expect.element(machine).toHaveValue("remote");
+  await userEvent.click(hot);
+  await expect.element(age).toHaveValue("older5d");
+  await userEvent.click(agents);
+  await expect.element(search).toHaveValue("agent");
+  await expect.element(hot).toHaveAttribute("aria-pressed", "true");
+});
+
+it("filters at each age using the selected message clock and restores all rows", async () => {
+  using stack = new DisposableStack();
+  vi.setSystemTime(new Date("2026-11-25T10:00:00Z"));
+  stack.defer(() => vi.useRealTimers());
+  stack.defer(() => {
+    for (const key of ["age", "age-basis"]) localStorage.removeItem("t4:sidebar-" + key);
+  });
+  const { MessageId } = await import("@t3tools/contracts");
+  const DateTime = await import("effect/DateTime");
+  const local = project("dates");
+  const rows = [4, 30, 120, 2880, 8640].map((minutes, i) => {
+    const row = threadShell(local.id, i);
+    return {
+      ...row,
+      title: "Age sample " + i,
+      source: {
+        ...row.source,
+        latestVisibleMessage: {
+          id: MessageId.make("answer-" + i),
+          role: "assistant" as const,
+          text: "Done",
+          updatedAt: DateTime.makeUnsafe(Date.parse("2026-11-25T10:00:00Z") - minutes * 60_000),
+        },
+      },
+    };
+  });
+  vi.mocked(useProjects).mockReturnValue([local]);
+  vi.mocked(useQuietThreadShells).mockReturnValue(rows);
+  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+  await using screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  const scope = screen.getByRole("combobox", { name: "Âge des conversations" });
+  for (const [value, indices] of [
+    ["10m", [0]],
+    ["1h", [0, 1]],
+    ["1d", [0, 1, 2]],
+    ["5d", [0, 1, 2, 3]],
+    ["older5d", [4]],
+    ["all", [0, 1, 2, 3, 4]],
+  ] as const) {
+    await scope.selectOptions(value);
+    await expect.element(scope).toHaveValue(value);
+    await expect
+      .poll(() =>
+        rows.flatMap((row, i) =>
+          screen.getByText(row.title, { exact: true }).first().query() ? [i] : [],
+        ),
+      )
+      .toEqual(indices);
+  }
 });

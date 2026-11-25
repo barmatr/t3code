@@ -1,3 +1,4 @@
+import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { resolveThreadWorkingStartedAt } from "@t3tools/client-runtime/state/models";
@@ -1154,15 +1155,21 @@ export function matchesUnreadThreadFilter(
 }
 
 /** Hot keeps a thread opened in the last five minutes, so reading it does not drop it at once. */
-export const HOT_RECENT_OPEN_MS = 5 * 60_000;
+export const HOT_RECENT_OPEN_MS = 20 * 60_000;
 
-/** Whether the server recorded an opening of this thread less than five minutes before `nowMs`. */
+export function hotDeadline(
+  thread: Pick<SidebarThreadSummary, "opens" | "updatedAt" | "latestRun" | "latestUserMessageAt">,
+): number {
+  const activity = resolveThreadActivityTimestamp(thread);
+  const last = Math.max(thread.opens?.openedAt ?? 0, activity ? Date.parse(activity) : 0);
+  return last + HOT_RECENT_OPEN_MS;
+}
+
 export function threadOpenedRecently(
-  thread: Pick<SidebarThreadSummary, "opens">,
+  thread: Parameters<typeof hotDeadline>[0],
   nowMs: number,
 ): boolean {
-  const openedAt = thread.opens?.openedAt ?? 0;
-  return openedAt > 0 && nowMs - openedAt < HOT_RECENT_OPEN_MS;
+  return hotDeadline(thread) > nowMs;
 }
 
 export function firstValidTimestampMs(

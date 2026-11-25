@@ -1,3 +1,4 @@
+import { useSidebarAgeBasis } from "../sidebar/sidebarFilters";
 import { useAtomValue } from "@effect/atom-react";
 import { NotificationSettings } from "./NotificationSettings";
 import { PRIVACY_POLICY_URL } from "../../legalLinks";
@@ -789,6 +790,7 @@ function useTranslatedSearchableSetting() {
 }
 
 export function GeneralSettingsPanel() {
+  const [ageBasis, setAgeBasis] = useSidebarAgeBasis();
   const gt = useGT();
   const m = useMessages();
   const setting = useTranslatedSearchableSetting();
@@ -897,6 +899,27 @@ export function GeneralSettingsPanel() {
                 ))}
               </SelectPopup>
             </Select>
+          }
+        />
+        <SettingsRow
+          {...setting("thread-age-basis")}
+          description="Date utilisée pour filtrer les conversations de la barre latérale de ce Mac."
+          control={
+            <select
+              aria-label="Date du filtre d’âge"
+              className="max-w-56 rounded-md border bg-background p-1 text-sm"
+              value={ageBasis}
+              onChange={(event) =>
+                setAgeBasis(
+                  event.target.value === "conversation_activity"
+                    ? "conversation_activity"
+                    : "assistant_reply",
+                )
+              }
+            >
+              <option value="assistant_reply">Dernière réponse de l’agent</option>
+              <option value="conversation_activity">Dernière activité, mes messages compris</option>
+            </select>
           }
         />
         <SettingsRow
