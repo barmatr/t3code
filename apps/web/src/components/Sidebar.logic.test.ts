@@ -1774,19 +1774,29 @@ describe("shouldCreateNewThreadInCurrentProject", () => {
 
 describe("threadOpenedRecently", () => {
   const now = Date.parse("2026-11-12T10:00:00.000Z");
-  const opened = (openedAt: number) => ({ opens: { openedAt, score: 1, picks: [] } });
+  const idle = { updatedAt: "2020-01-01", latestRun: null, latestUserMessageAt: null };
+  const opened = (openedAt: number) => ({ ...idle, opens: { openedAt, score: 1, picks: [] } });
 
-  it("keeps a thread opened less than five minutes ago in hot", () => {
+  it("keeps a thread opened less than twenty minutes ago in hot", () => {
     expect(threadOpenedRecently(opened(now - 60_000), now)).toBe(true);
     expect(threadOpenedRecently(opened(now - HOT_RECENT_OPEN_MS + 1), now)).toBe(true);
   });
 
-  it("lets it go once five minutes have passed", () => {
+  it("lets it go once twenty minutes have passed", () => {
     expect(threadOpenedRecently(opened(now - HOT_RECENT_OPEN_MS), now)).toBe(false);
   });
 
-  it("ignores threads with no recorded opening", () => {
-    expect(threadOpenedRecently({ opens: null }, now)).toBe(false);
-    expect(threadOpenedRecently({}, now)).toBe(false);
+  it("keeps recent activity without an opening", () => {
+    expect(
+      threadOpenedRecently(
+        { ...idle, latestUserMessageAt: new Date(now - 19 * 60_000).toISOString() },
+        now,
+      ),
+    ).toBe(true);
+  });
+
+  it("ignores idle threads with no recorded opening", () => {
+    expect(threadOpenedRecently({ ...idle, opens: null }, now)).toBe(false);
+    expect(threadOpenedRecently(idle, now)).toBe(false);
   });
 });

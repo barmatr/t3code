@@ -1,0 +1,41 @@
+import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
+import { useLocalStorage } from "../../hooks/useLocalStorage";
+import { THREAD_AGE_OPTIONS } from "./thread-age";
+
+export const agentsProject = {
+  environmentId: EnvironmentId.make("0a16ae11-4b0b-47f1-851d-5c4272f6f64f"),
+  projectId: ProjectId.make("mcp:849be1d4-c343-428a-946d-a411d3f33a54"),
+};
+const roleLabels = ["Directeurs", "Agents", "Divers"] as const;
+
+export function agentRole(title: string) {
+  const start = title.trimStart().normalize("NFC");
+  if (
+    /^(?:directeurs?|directrices?|comité\s+de\s+direction)(?![\p{L}\p{M}\p{N}\p{Pc}])/iu.test(start)
+  )
+    return "Directeurs";
+  if (/^agente?s?(?![\p{L}\p{M}\p{N}\p{Pc}])/iu.test(start)) return "Agents";
+  return "Divers";
+}
+
+export function groupAgentThreads<T extends { readonly title: string }>(
+  threads: readonly T[],
+): T[] {
+  const groups: Record<(typeof roleLabels)[number], T[]> = {
+    Directeurs: [],
+    Agents: [],
+    Divers: [],
+  };
+  for (const thread of threads) groups[agentRole(thread.title)].push(thread);
+  return roleLabels.flatMap((role) => groups[role]);
+}
+
+const basisSchema = Schema.Literals(["assistant_reply", "conversation_activity"]);
+const ageSchema = Schema.Literals(THREAD_AGE_OPTIONS.map((option) => option.id));
+export const useSidebarAgeBasis = () =>
+  useLocalStorage("t4:sidebar-age-basis", "assistant_reply", basisSchema);
+export const useSidebarAge = () => useLocalStorage("t4:sidebar-age", "all", ageSchema);
+export const useSidebarMachine = () => useLocalStorage("t4:sidebar-machine", "", Schema.String);
+export const useAgentsView = () => useLocalStorage("t4:sidebar-agents-view", false, Schema.Boolean);
+export const useAgentsHot = () => useLocalStorage("t4:sidebar-agents-hot", false, Schema.Boolean);

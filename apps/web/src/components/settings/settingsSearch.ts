@@ -460,6 +460,12 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: ["usage quota rate limit reset recover continue"],
   },
   {
+    id: "thread-age-basis",
+    title: "Date du filtre d’âge",
+    to: "/settings/general",
+    searchTerms: ["age âge réponse agent dernière activité sidebar conversations"],
+  },
+  {
     id: "working-shelf",
     title: msg("Working section"),
     to: "/settings/general",
