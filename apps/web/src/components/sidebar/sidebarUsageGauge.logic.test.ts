@@ -2,7 +2,12 @@ import type { ServerProviderUsageWindow } from "@t3tools/contracts";
 import type { LimitAccount, LimitPresentations } from "@t3tools/shared/usageLimits";
 import { describe, expect, it } from "vite-plus/test";
 
-import { weeklyUsageChips } from "./sidebarUsageGauge.logic";
+import {
+  darkAccentShade,
+  groupChipsByProvider,
+  type WeeklyUsageChip,
+  weeklyUsageChips,
+} from "./sidebarUsageGauge.logic";
 
 const NOW = Date.parse("2026-11-17T12:00:00.000Z");
 const NONE: LimitPresentations = new Map();
@@ -98,5 +103,30 @@ describe("weeklyUsageChips", () => {
       ["env:claudeAgent", "claudeAgent", null],
       ["env:codex", "codex", 60],
     ]);
+  });
+});
+
+describe("groupChipsByProvider", () => {
+  it("puts each provider's accounts under one entry, in chip order", () => {
+    const chip = (key: string, driver: string) => ({ key, driver }) as unknown as WeeklyUsageChip;
+    const groups = groupChipsByProvider([
+      chip("a", "claudeAgent"),
+      chip("b", "claudeAgent"),
+      chip("c", "codex"),
+    ]);
+    expect(groups.map((group) => [group.driver, group.chips.map((c) => c.key)])).toEqual([
+      ["claudeAgent", ["a", "b"]],
+      ["codex", ["c"]],
+    ]);
+  });
+});
+
+describe("darkAccentShade", () => {
+  it("keeps the hue and brings the color to a very dark lightness", () => {
+    expect(darkAccentShade("#437005")).toBe("#294403");
+    expect(darkAccentShade("#a6e3a1")).toBe("#133710");
+    expect(darkAccentShade("#111111")).toBe("#111111");
+    expect(darkAccentShade(undefined)).toBeNull();
+    expect(darkAccentShade("green")).toBeNull();
   });
 });
