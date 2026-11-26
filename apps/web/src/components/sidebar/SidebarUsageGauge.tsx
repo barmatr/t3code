@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { providerInstanceInitials } from "@t3tools/client-runtime/state/provider-instance-display";
 import { collectLimitAccounts } from "@t3tools/shared/usageLimits";
 import { ChartNoAxesColumnIcon } from "lucide-react";
 import { memo } from "react";
@@ -9,7 +10,7 @@ import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { providerClients } from "../settings/providerDriverMeta";
 import { SidebarMenuButton, SidebarMenuItem } from "../ui/sidebar";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { weeklyUsageChips } from "./sidebarUsageGauge.logic";
+import { darkAccentShade, groupChipsByProvider, weeklyUsageChips } from "./sidebarUsageGauge.logic";
 
 function useWeeklyUsageChips() {
   const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
@@ -18,9 +19,9 @@ function useWeeklyUsageChips() {
 }
 
 /**
- * T4: in place of the Usage icon, each account's weekly share used ("60%") next to its
- * provider icon and instance initials, in the sidebar's neutral colors. The Usage icon
- * comes back when no account reports a week.
+ * T4: in place of the Usage icon, one grey logo per provider followed by each of its accounts:
+ * the instance initials on a very dark shade of the instance color, then the weekly share used
+ * ("60%"). The Usage icon comes back when no account reports a week.
  */
 export const SidebarUsageGauge = memo(function SidebarUsageGauge({
   onClick,
@@ -67,21 +68,45 @@ export const SidebarUsageGauge = memo(function SidebarUsageGauge({
               onClick={onClick}
             >
               <span className="flex min-w-0 items-center gap-1.5 overflow-hidden">
-                {named.map((chip) => (
-                  <span key={chip.key} className="inline-flex shrink-0 items-center gap-0.5">
+                {groupChipsByProvider(named).map((group) => (
+                  <span key={group.driver} className="inline-flex shrink-0 items-center gap-0.5">
                     <ProviderInstanceIcon
-                      driverKind={chip.driver}
-                      displayName={chip.iconName}
-                      showBadge={Boolean(chip.displayName)}
+                      driverKind={group.driver}
+                      displayName={group.chips[0]?.iconName ?? String(group.driver)}
                       size="compact"
-                      indicatorBackground="var(--sidebar)"
                       className="size-4 grayscale"
                       iconClassName="fill-current text-sidebar-foreground/80"
-                      badgeClassName="bg-sidebar text-sidebar-foreground"
                     />
-                    <span className="text-xs font-medium text-sidebar-foreground/80 tabular-nums">
-                      {chip.used}
-                    </span>
+                    {group.chips.map((chip) => {
+                      const shade = darkAccentShade(chip.accentColor);
+                      return (
+                        <span key={chip.key} className="inline-flex items-center gap-0.5">
+                          {chip.displayName ? (
+                            <span
+                              className={
+                                shade
+                                  ? "rounded-full px-0.75 text-4xs font-semibold leading-3.5 text-white"
+                                  : "rounded-full border border-sidebar-border px-0.75 text-4xs font-semibold leading-3 text-sidebar-foreground"
+                              }
+                              style={shade ? { backgroundColor: shade } : undefined}
+                              aria-hidden
+                            >
+                              {providerInstanceInitials(chip.displayName)}
+                            </span>
+                          ) : null}
+                          <span className="text-2xs font-medium tracking-tight text-sidebar-foreground/80 tabular-nums">
+                            {chip.usedPercent === null ? (
+                              chip.used
+                            ) : (
+                              <>
+                                {chip.usedPercent}
+                                <span className="text-4xs">%</span>
+                              </>
+                            )}
+                          </span>
+                        </span>
+                      );
+                    })}
                   </span>
                 ))}
               </span>
