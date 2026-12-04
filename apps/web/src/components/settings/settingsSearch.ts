@@ -514,6 +514,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("usage quota rate limit reset recover continue")],
   },
   {
+    id: "thread-age-basis",
+    // oxlint-disable-next-line t3code/no-untranslated-copy -- fixed T4 interface wording
+    title: "Thread age filter date",
+    to: "/settings/general",
+    searchTerms: ["age date latest reply activity sidebar threads"],
+  },
+  {
     id: "working-shelf",
     title: msg("Working section"),
     to: "/settings/general",

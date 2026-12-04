@@ -52,6 +52,7 @@ import { makeQuitShortcutHandler } from "./QuitHold.ts";
 import { copyContextMenuImage } from "./ContextMenuImage.ts";
 import { installMainWindowRemoteRequestHeaderPolicy } from "./RemoteRequestHeaders.ts";
 import { resolveSpellCheckerLanguages } from "./SpellCheckerLanguages.ts";
+import { installProjectSwitcherShortcuts } from "./ProjectSwitcherShortcuts.ts";
 
 const TITLEBAR_HEIGHT = 40;
 
@@ -853,6 +854,7 @@ export const make = Effect.gen(function* () {
         void runPromise(electronApp.quit);
       },
     });
+    if (environment.platform === "darwin") installProjectSwitcherShortcuts(window);
     window.webContents.on("before-input-event", (event, input) => {
       quitShortcutHandler(event, input);
       if (window.isDestroyed()) return;

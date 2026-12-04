@@ -277,6 +277,12 @@ function setSidebarProjectScopeKeys(state: UiState, projectKeys: readonly string
   };
 }
 
+export function includeSidebarProjectScopeKey(keys: string[], projectKey: string | null): string[] {
+  return projectKey === null || keys.length === 0 || keys.includes(projectKey)
+    ? keys
+    : [...keys, projectKey];
+}
+
 function setPullRequestMergeMethod(state: UiState, method: PullRequestMergeMethod): UiState {
   return state.pullRequestMergeMethod === method
     ? state
@@ -361,10 +367,17 @@ export function reorderProjects(
 }
 
 interface UiStateStore extends UiState {
+  // Focus is temporary; the persisted project checkboxes remain the navigation pool.
+  sidebarFocusedProjectKey: string | null;
+  setSidebarFocusedProjectKey: (key: string | null) => void;
+  // Lets Option+Tab fold the shelves even when the choice changes neither focus nor route.
+  sidebarShelfResetCount: number;
+  resetSidebarShelves: () => void;
   markThreadVisited: (threadId: string, visitedAt: string) => void;
   markThreadUnread: (threadId: string, latestTurnCompletedAt: string | null | undefined) => void;
   setDefaultAdvertisedEndpointKey: (key: string | null) => void;
   setSidebarProjectScopeKeys: (projectKeys: readonly string[]) => void;
+  revealSidebarProject: (projectKey: string) => void;
   setPullRequestMergeMethod: (method: PullRequestMergeMethod) => void;
   setProjectExpanded: (projectIds: string | readonly string[], expanded: boolean) => void;
   reorderProjects: (
@@ -376,6 +389,11 @@ interface UiStateStore extends UiState {
 
 export const useUiStateStore = create<UiStateStore>((set) => ({
   ...readPersistedState(),
+  sidebarFocusedProjectKey: null,
+  setSidebarFocusedProjectKey: (key) => set({ sidebarFocusedProjectKey: key }),
+  sidebarShelfResetCount: 0,
+  resetSidebarShelves: () =>
+    set((state) => ({ sidebarShelfResetCount: state.sidebarShelfResetCount + 1 })),
   markThreadVisited: (threadId, visitedAt) =>
     set((state) => markThreadVisited(state, threadId, visitedAt)),
   markThreadUnread: (threadId, latestTurnCompletedAt) =>
@@ -383,7 +401,18 @@ export const useUiStateStore = create<UiStateStore>((set) => ({
   setDefaultAdvertisedEndpointKey: (key) =>
     set((state) => setDefaultAdvertisedEndpointKey(state, key)),
   setSidebarProjectScopeKeys: (projectKeys) =>
-    set((state) => setSidebarProjectScopeKeys(state, projectKeys)),
+    set((state) => ({
+      ...setSidebarProjectScopeKeys(state, projectKeys),
+      sidebarFocusedProjectKey: null,
+    })),
+  revealSidebarProject: (projectKey) =>
+    set((state) => {
+      const keys = includeSidebarProjectScopeKey(state.sidebarProjectScopeKeys, projectKey);
+      const focusedKey = state.sidebarFocusedProjectKey === projectKey ? projectKey : null;
+      return keys === state.sidebarProjectScopeKeys && focusedKey === state.sidebarFocusedProjectKey
+        ? state
+        : { sidebarProjectScopeKeys: keys, sidebarFocusedProjectKey: focusedKey };
+    }),
   setPullRequestMergeMethod: (method) => set((state) => setPullRequestMergeMethod(state, method)),
   setProjectExpanded: (projectIds, expanded) =>
     set((state) => setProjectExpanded(state, projectIds, expanded)),
