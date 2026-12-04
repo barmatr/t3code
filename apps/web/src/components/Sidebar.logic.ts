@@ -1,3 +1,4 @@
+import { resolveThreadActivityTimestamp } from "@t3tools/client-runtime/state/thread-sort";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { threadKey as threadEntityKey } from "@t3tools/client-runtime/state/entities";
@@ -337,7 +338,9 @@ export function resolveSidebarSweepKeys(
 }
 
 export function sidebarThreadKeyAtY(list: HTMLElement, y: number): string | null {
-  const viewport = list.closest('[data-slot="scroll-area-viewport"]')?.getBoundingClientRect();
+  const viewport = list
+    .closest('[data-working-shelf], [data-slot="scroll-area-viewport"]')
+    ?.getBoundingClientRect();
   const visibleY = viewport ? Math.min(Math.max(y, viewport.top), viewport.bottom - 1) : y;
   let key: string | null = null;
   for (const row of list.querySelectorAll<HTMLElement>("li[data-thread-item]")) {
@@ -1137,6 +1140,81 @@ export type SidebarV2TopStatusKind =
   | "waiting"
   | "woke"
   | "working";
+
+function resolveSidebarV2TopStatus(input: {
+  readonly status: SidebarThreadStatus;
+  readonly isUnread: boolean;
+  readonly isWoke: boolean;
+}): SidebarV2TopStatusKind | null {
+  if (input.status === "working") {
+    return "working";
+  }
+  if (input.status === "waiting") {
+    return "waiting";
+  }
+  if (input.status === "approval") {
+    return "approval";
+  }
+  if (input.status === "input" || input.status === "request") {
+    return input.status;
+  }
+  if (input.status === "failed" || input.status === "limited") {
+    return input.status;
+  }
+  if (input.isWoke) {
+    return "woke";
+  }
+  return input.isUnread ? "done" : null;
+}
+
+/** The status a thread's sidebar row shows, given its resolved visit and wake times. */
+export function resolveThreadTopStatus(
+  thread: SidebarThreadSummary,
+  input: { readonly lastVisitedAt: string | undefined; readonly wokeAt: string | null },
+): SidebarV2TopStatusKind | null {
+  const isWoke =
+    input.wokeAt !== null &&
+    thread.settledOverride !== "settled" &&
+    (input.lastVisitedAt === undefined ||
+      Date.parse(input.lastVisitedAt) < Date.parse(input.wokeAt));
+  const status = resolveSidebarThreadStatus(thread);
+  if (status === "connecting" || status === "reconnecting" || status === "offline")
+    return "working";
+  return resolveSidebarV2TopStatus({
+    status,
+    isUnread: hasUnseenCompletion({ ...thread, lastVisitedAt: input.lastVisitedAt }),
+    isWoke,
+  });
+}
+
+/** Unread mode also keeps Working and Waiting threads so ongoing work stays visible. */
+export function matchesUnreadThreadFilter(
+  thread: SidebarThreadSummary,
+  input: { readonly lastVisitedAt: string | undefined; readonly wokeAt: string | null },
+): boolean {
+  if (thread.archivedAt !== null) return false;
+  // A thread still setting up counts as Working here, though its row says Setting up.
+  if (resolveSidebarThreadStatus(thread) === "preparing") return true;
+  return resolveThreadTopStatus(thread, input) !== null;
+}
+
+/** Hot keeps a thread opened in the last five minutes, so reading it does not drop it at once. */
+export const HOT_RECENT_OPEN_MS = 20 * 60_000;
+
+export function hotDeadline(
+  thread: Pick<SidebarThreadSummary, "opens" | "updatedAt" | "latestRun" | "latestUserMessageAt">,
+): number {
+  const activity = resolveThreadActivityTimestamp(thread);
+  const last = Math.max(thread.opens?.openedAt ?? 0, activity ? Date.parse(activity) : 0);
+  return last + HOT_RECENT_OPEN_MS;
+}
+
+export function threadOpenedRecently(
+  thread: Parameters<typeof hotDeadline>[0],
+  nowMs: number,
+): boolean {
+  return hotDeadline(thread) > nowMs;
+}
 
 export function firstValidTimestampMs(
   ...candidates: ReadonlyArray<string | null | undefined>

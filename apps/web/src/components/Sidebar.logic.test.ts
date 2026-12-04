@@ -15,6 +15,10 @@ import {
   deleteSelectedThreadEntries,
   getFallbackThreadIdAfterDelete,
   hasUnseenCompletion,
+  matchesUnreadThreadFilter,
+  resolveThreadTopStatus,
+  threadOpenedRecently,
+  HOT_RECENT_OPEN_MS,
   orderItemsByPreferredIds,
   pinOrderKeyBetween,
   resolveSidebarSweepKeys,
@@ -1117,6 +1121,115 @@ describe("unseen completion with background work", () => {
   });
 });
 
+describe("matchesUnreadThreadFilter", () => {
+  const completed = (overrides: Record<string, unknown> = {}) =>
+    presentThreadShell(localEnvironmentId, {
+      ...makeThreadFixture().source,
+      latestRunId: RunId.make("run-attention"),
+      status: "completed",
+      latestRunCompletedAt: DateTime.makeUnsafe("2026-06-20T01:00:00.000Z"),
+      ...overrides,
+    });
+
+  it("keeps a completion until the user visits it", () => {
+    const thread = completed();
+    expect(
+      matchesUnreadThreadFilter(thread, {
+        lastVisitedAt: "2026-06-20T00:59:00.000Z",
+        wokeAt: null,
+      }),
+    ).toBe(true);
+    expect(
+      matchesUnreadThreadFilter(thread, {
+        lastVisitedAt: "2026-06-20T01:01:00.000Z",
+        wokeAt: null,
+      }),
+    ).toBe(false);
+  });
+
+  it("keeps a pending input whether or not it was visited", () => {
+    const thread = { ...completed(), hasPendingUserInput: true };
+    expect(
+      matchesUnreadThreadFilter(thread, {
+        lastVisitedAt: "2026-06-20T01:01:00.000Z",
+        wokeAt: null,
+      }),
+    ).toBe(true);
+  });
+
+  it.each(["preparing", "queued", "starting", "running", "waiting"] as const)(
+    "keeps Working threads with a %s runtime even when already visited",
+    (status) => {
+      const thread = completed({ status });
+      // Upstream shows a preparing runtime as Setting up; hot treats it as Working.
+      expect(resolveSidebarThreadStatus(thread)).toBe(
+        status === "preparing" ? "preparing" : "working",
+      );
+      expect(
+        matchesUnreadThreadFilter(thread, {
+          lastVisitedAt: "2026-06-20T01:01:00.000Z",
+          wokeAt: null,
+        }),
+      ).toBe(true);
+    },
+  );
+
+  it.each([
+    ["blocked on another thread", { status: "running", blockedOnThreadWait: true }],
+    ["idle on a background task", { status: "idle" }],
+  ] as const)("keeps Waiting threads %s even when already visited", (_, overrides) => {
+    const thread = completed(overrides);
+    expect(resolveSidebarThreadStatus(thread)).toBe("waiting");
+    expect(
+      matchesUnreadThreadFilter(thread, {
+        lastVisitedAt: "2026-06-20T01:01:00.000Z",
+        wokeAt: null,
+      }),
+    ).toBe(true);
+  });
+
+  it.each(["connecting", "reconnecting", "offline"] as const)(
+    "counts active work as Working in Hot and the project switcher while %s",
+    (connectionPhase) => {
+      const thread = { ...completed({ status: "running" }), connectionPhase };
+      const visit = { lastVisitedAt: "2026-06-20T01:01:00.000Z", wokeAt: null };
+      expect(resolveThreadTopStatus(thread, visit)).toBe("working");
+      expect(matchesUnreadThreadFilter(thread, visit)).toBe(true);
+    },
+  );
+
+  it("does not restore archived Working threads", () => {
+    const thread = completed({
+      status: "running",
+      archivedAt: DateTime.makeUnsafe("2026-06-20T02:00:00.000Z"),
+    });
+    expect(matchesUnreadThreadFilter(thread, { lastVisitedAt: undefined, wokeAt: null })).toBe(
+      false,
+    );
+  });
+
+  it("keeps a woken thread until visited after its wake", () => {
+    const thread = completed();
+    const wokeAt = "2026-06-21T09:00:00.000Z";
+    expect(
+      matchesUnreadThreadFilter(thread, { lastVisitedAt: "2026-06-20T01:01:00.000Z", wokeAt }),
+    ).toBe(true);
+    expect(
+      matchesUnreadThreadFilter(thread, { lastVisitedAt: "2026-06-21T09:01:00.000Z", wokeAt }),
+    ).toBe(false);
+  });
+
+  it("drops archived threads", () => {
+    const thread = completed({
+      hasPendingUserInput: true,
+      archivedAt: DateTime.makeUnsafe("2026-06-20T02:00:00.000Z"),
+    });
+    expect(matchesUnreadThreadFilter(thread, { lastVisitedAt: undefined, wokeAt: null })).toBe(
+      false,
+    );
+  });
+});
+
 describe("Working shelf (beta)", () => {
   const runtime = {
     status: "running" as const,
@@ -1950,5 +2063,34 @@ describe("filterSidebarV2VisibleThreads", () => {
     expect(
       filterSidebarV2VisibleThreads([left, archived], null, new Set()).map((entry) => entry.id),
     ).toEqual(["thread-left"]);
+  });
+});
+
+describe("threadOpenedRecently", () => {
+  const now = Date.parse("2026-11-12T10:00:00.000Z");
+  const idle = { updatedAt: "2020-01-01", latestRun: null, latestUserMessageAt: null };
+  const opened = (openedAt: number) => ({ ...idle, opens: { openedAt, score: 1, picks: [] } });
+
+  it("keeps a thread opened less than twenty minutes ago in hot", () => {
+    expect(threadOpenedRecently(opened(now - 60_000), now)).toBe(true);
+    expect(threadOpenedRecently(opened(now - HOT_RECENT_OPEN_MS + 1), now)).toBe(true);
+  });
+
+  it("lets it go once twenty minutes have passed", () => {
+    expect(threadOpenedRecently(opened(now - HOT_RECENT_OPEN_MS), now)).toBe(false);
+  });
+
+  it("keeps recent activity without an opening", () => {
+    expect(
+      threadOpenedRecently(
+        { ...idle, latestUserMessageAt: new Date(now - 19 * 60_000).toISOString() },
+        now,
+      ),
+    ).toBe(true);
+  });
+
+  it("ignores idle threads with no recorded opening", () => {
+    expect(threadOpenedRecently({ ...idle, opens: null }, now)).toBe(false);
+    expect(threadOpenedRecently(idle, now)).toBe(false);
   });
 });

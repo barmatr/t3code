@@ -420,6 +420,62 @@ export function pickSnoozePreset(input: {
   );
 }
 
+/**
+ * T4 Code: Raoul's fixed menu, in this order. It ignores the server's presets, which the official
+ * clients share, because "This weekend" and the one-hour evening cutoff are not expressible there.
+ */
+export function resolveT4SnoozePresets(
+  now: Date,
+  formatTime: (date: Date) => string = snoozeTimeOfDayLabel,
+): ReadonlyArray<SnoozePreset> {
+  const day = now.getDay();
+  const presets: SnoozePreset[] = [];
+  const evening = resolveSnoozePreset({ kind: "at", day: "today", time: "19:00" }, now, formatTime);
+  if (evening && Date.parse(evening.snoozedUntil) - now.getTime() >= HOUR_MS) {
+    presets.push(evening);
+  }
+  const tomorrow = resolveSnoozePreset(
+    { kind: "at", day: "tomorrow", time: "09:00" },
+    now,
+    formatTime,
+  );
+  if (tomorrow) presets.push(tomorrow);
+  // Offered on weekdays only: from Saturday on, the weekend has already begun.
+  if (day !== WEEKDAY_INDEX.saturday && day !== WEEKDAY_INDEX.sunday) {
+    const weekend = resolveSnoozePreset(
+      { kind: "at", day: "saturday", time: "08:00" },
+      now,
+      formatTime,
+    );
+    if (weekend) {
+      const wake = new Date(weekend.snoozedUntil);
+      presets.push({
+        ...weekend,
+        // oxlint-disable-next-line t3code/no-untranslated-copy -- fixed T4 interface wording
+        label: "This weekend",
+        whenLabel: `${wake.toLocaleDateString(undefined, { weekday: "short" })} ${formatTime(wake)}`,
+      });
+    }
+  }
+  // On Sundays it would land on the same Monday as "Tomorrow".
+  if (day !== WEEKDAY_INDEX.sunday) {
+    const nextWeek = resolveSnoozePreset(
+      { kind: "at", day: "monday", time: "09:00" },
+      now,
+      formatTime,
+    );
+    if (nextWeek) presets.push(nextWeek);
+  }
+  presets.push({
+    id: "indefinite",
+    // oxlint-disable-next-line t3code/no-untranslated-copy -- fixed T4 interface wording
+    label: "Indefinitely",
+    whenLabel: "",
+    snoozedUntil: INDEFINITE_SNOOZE_UNTIL,
+  });
+  return presets;
+}
+
 export function snoozeWakeLabel(
   snoozedUntil: string,
   options: { readonly now: string },
