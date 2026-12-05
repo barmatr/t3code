@@ -3,11 +3,16 @@
 Demande de Raoul du 25 novembre 2026 : livrer un build TestFlight sans compiler ni
 signer sur le Mac. Préparé sur la branche `t4-mobile-xcode-cloud`.
 
-**État au 5 décembre 2026 : workflow créé, premier build non lancé.** Le produit
+**État au 5 décembre 2026 : premier run 33 en échec avant compilation.** Le produit
 T4Mobile est relié à `barmatr/t3code`. Le workflow `TestFlight interne`, vérifié
 par API, utilise Xcode 27.2, un démarrage manuel et une archive `INTERNAL_ONLY`.
-Les deux variables privées restent à renseigner dans l’interface : la session
-Apple demande une reconnexion (`authResult=FAILED`). Raoul a confirmé le
+Le journal du run 33 confirme que `T4_AMPHETAMINE_STATUS_ORIGIN` contient encore
+la valeur de remplissage. Les deux variables privées sont à vérifier et renseigner
+dans l’interface : la session Apple demande une reconnexion (`authResult=FAILED`).
+L’essai a consommé 36 secondes et n’a créé aucun build TestFlight. Le prochain
+numéro est **34 au minimum**. Preuve locale :
+`build/xcode-cloud/build-33/xcode-cloud-run.json` et `post-clone-redacted.log`.
+Raoul a confirmé le
 renouvellement de son adhésion et autorisé la livraison. La chaîne locale de
 [T4-TESTFLIGHT-REPRISE.md](../../../T4-TESTFLIGHT-REPRISE.md) reste la voie de
 livraison tant qu’un build Xcode Cloud n’est pas arrivé **VALID** dans **T4 Interne**.
@@ -63,8 +68,9 @@ variables d’environnement et les post-actions d’un workflow.
 ## Numéro de build
 
 Xcode Cloud numérote lui-même et remplace `CFBundleVersion` à l’envoi. Son compteur
-part de 1 : avant le premier build, régler **Next Build Number** à 33 dans App
-Store Connect (fiche T4 Mobile → Xcode Cloud → Settings → Build Number). Chaque
+part de 1 : le premier run a utilisé 33 le 5 décembre. Avant le prochain essai,
+vérifier **Next Build Number**, au moins 34, dans App Store Connect
+(fiche T4 Mobile → Xcode Cloud → Settings → Build Number). Chaque
 run consomme un numéro, même en échec.
 
 Les deux chaînes partagent la même suite. Après un build local, relever **Next
