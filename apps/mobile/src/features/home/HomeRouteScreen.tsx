@@ -30,7 +30,10 @@ import {
 import { buildHomeProjectScopes } from "./homeThreadList";
 import { usePendingTaskListActions } from "./usePendingTaskListActions";
 import { useThreadListActions } from "./useThreadListActions";
-import { useWorkspaceTabs } from "../layout/workspace/WorkspaceTabsContext";
+import {
+  useWorkspaceTabControls,
+  useWorkspaceTabsSelector,
+} from "../layout/workspace/WorkspaceTabsContext";
 import { openSettings } from "../settings/settings-navigation";
 import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab";
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
@@ -70,13 +73,14 @@ export function HomeRouteScreen(props: { readonly agents?: boolean; readonly sid
   const { savedConnectionsById } = useSavedRemoteConnections();
   const navigation = useNavigation();
   const selectTab = useSelectWorkspaceTab();
-  const workspace = useWorkspaceTabs();
+  const workspace = useWorkspaceTabControls();
   const workspaceTab = props.agents ? "pullRequests" : "threads";
+  const tabState = useWorkspaceTabsSelector((state) => state.tabs[workspaceTab]);
   const [localSearchQuery, setLocalSearchQuery] = useState("");
   const searchQuery =
     Platform.OS === "android" && !props.agents
       ? primarySidebarSearchQuery
-      : (workspace?.state.tabs[workspaceTab].query ?? localSearchQuery);
+      : (tabState?.query ?? localSearchQuery);
   const setSearchQuery = (query: string) => {
     if (Platform.OS === "android" && !props.agents) setPrimarySidebarSearchQuery(query);
     else if (workspace) workspace.dispatch({ type: "query", query, tab: workspaceTab });
@@ -189,8 +193,8 @@ export function HomeRouteScreen(props: { readonly agents?: boolean; readonly sid
         <WorkspaceListHeader
           accessibilityLabel={
             props.agents
-              ? gt("{product}, Agents", { product: "T4 Mobile" })
-              : gt("{product}, Threads", { product: "T4 Mobile" })
+              ? gt`${{ product: "T4 Mobile" }}, Agents`
+              : gt`${{ product: "T4 Mobile" }}, Threads`
           }
           workspaceTab={workspaceTab}
           hot={hot}
@@ -200,9 +204,9 @@ export function HomeRouteScreen(props: { readonly agents?: boolean; readonly sid
             value: searchQuery,
             onChangeText: setSearchQuery,
             placeholder: props.agents
-              ? gt("Search agents")
-              : gt("Search", { $context: "search field placeholder" }),
-            accessibilityLabel: props.agents ? gt("Search agents") : gt("Search threads"),
+              ? gt`Search agents`
+              : gt({ context: "search field placeholder" })`Search`,
+            accessibilityLabel: props.agents ? gt`Search agents` : gt`Search threads`,
           }}
           filter={{
             customized:
@@ -234,11 +238,9 @@ export function HomeRouteScreen(props: { readonly agents?: boolean; readonly sid
           <ScreenContent>
             <View className="flex-1 justify-center px-8">
               <EmptyState
-                title={gt("{project} is unavailable", { project: AGENTS_PROJECT.title })}
-                detail={gt("Connect the MacBook hosting {project} to find your agents.", {
-                  project: AGENTS_PROJECT.title,
-                })}
-                actionLabel={gt("Connections")}
+                title={gt`${{ project: AGENTS_PROJECT.title }} is unavailable`}
+                detail={gt`Connect the MacBook hosting ${{ project: AGENTS_PROJECT.title }} to find your agents.`}
+                actionLabel={gt`Connections`}
                 onAction={() => openSettings(navigation, "SettingsEnvironments")}
               />
             </View>
@@ -297,7 +299,7 @@ export function HomeRouteScreen(props: { readonly agents?: boolean; readonly sid
             threads={threads}
           />
         )}
-        <ThreadUndoNotice visible={visible} />
+        <ThreadUndoNotice visible={visible} onOpenThread={selectThreadRoute} />
       </>
     </AndroidHomeFabLayout>
   );

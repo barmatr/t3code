@@ -14,10 +14,10 @@ export function ThreadAgeFilterNotice(props: {
     <View className="gap-2 px-4 py-3">
       <Text className="text-sm text-foreground-muted">
         {props.failed
-          ? gt("Some conversations could not be checked for recent replies.")
-          : gt("Checking recent replies…")}
+          ? gt`Some conversations could not be checked for recent replies.`
+          : gt`Checking recent replies…`}
       </Text>
-      {props.failed ? <Button label={gt("Retry")} tone="secondary" onPress={props.retry} /> : null}
+      {props.failed ? <Button label={gt`Retry`} tone="secondary" onPress={props.retry} /> : null}
     </View>
   );
 }

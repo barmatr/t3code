@@ -49,7 +49,7 @@ export function CompactBrandTitle(
         if (props.fit && showStage) setFullWidth(width);
       }}
       aria-level={1}
-      accessibilityLabel={`${props.accessibilityLabel ?? gt("{product}, Threads", { product: "T4 Mobile" })}${props.continuousFire ? `, ${gt("Hot")}` : ""}`}
+      accessibilityLabel={`${props.accessibilityLabel ?? gt`${{ product: "T4 Mobile" }}, Threads`}${props.continuousFire ? `, ${gt`Hot`}` : ""}`}
       accessible
       role="heading"
       className="flex-row items-center gap-1.5"

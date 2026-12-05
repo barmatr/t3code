@@ -26,15 +26,13 @@ export function ProjectSettleSelectionControl(props: {
   readonly onSettle: () => void;
 }) {
   const gt = useGT();
-  const label = gt("Settle selection ({count})", { count: props.checkedCount });
+  const label = gt`Settle selection (${{ count: props.checkedCount }})`;
   if (!props.selecting) {
     return (
       <View style={CONTROL_ROW_STYLE} className="justify-center">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Select threads to settle in {project}", {
-            project: props.projectTitle,
-          })}
+          accessibilityLabel={gt`Select threads to settle in ${{ project: props.projectTitle }}`}
           accessibilityState={{ disabled: props.disabled }}
           disabled={props.disabled}
           hitSlop={10}
@@ -77,7 +75,7 @@ export function ProjectSettleSelectionControl(props: {
       </Pressable>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={gt("Cancel selection")}
+        accessibilityLabel={gt`Cancel selection`}
         disabled={props.settling}
         hitSlop={10}
         onPress={props.onCancel}

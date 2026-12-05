@@ -65,10 +65,8 @@ export function SettingsProjectVisibilitySection(props: {
   const to = drag === null ? -1 : dropIndex(from, drag.translation);
   return (
     <SettingsSection
-      title={gt("Project visibility and order")}
-      footer={gt(
-        "Uncheck a project to hide it from menus and conversations on this device. Drag its handle to reorder it. New projects remain visible.",
-      )}
+      title={gt`Project visibility and order`}
+      footer={gt`Uncheck a project to hide it from menus and conversations on this device. Drag its handle to reorder it. New projects remain visible.`}
     >
       {scopes.map((scope, index) => {
         const checked = scope.projectRefs.some(
@@ -131,13 +129,13 @@ export function SettingsProjectVisibilitySection(props: {
       ) : null}
       <View className="flex-row flex-wrap gap-2 px-3 py-2">
         <Button
-          label={gt("Show all projects")}
+          label={gt`Show all projects`}
           tone="text"
           disabled={!ready || hidden.size === 0}
           onPress={() => save({ hiddenProjectKeys: [] })}
         />
         <Button
-          label={gt("Default order")}
+          label={gt`Default order`}
           tone="text"
           disabled={!ready}
           onPress={() => save({ projectPickerOrder: [] })}

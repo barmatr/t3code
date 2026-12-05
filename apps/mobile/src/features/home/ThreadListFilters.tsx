@@ -49,13 +49,13 @@ export function ThreadListFilters(props: {
         contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 2, paddingBottom: 10, gap: 8 }}
       >
         <ListFilterMenu
-          label={selectedEnvironment?.label ?? gt("All env")}
-          accessibilityLabel={gt("Filter threads by environment")}
+          label={selectedEnvironment?.label ?? gt`All env`}
+          accessibilityLabel={gt`Filter threads by environment`}
           active={selectedEnvironment !== undefined}
           actions={[
             {
               id: "all",
-              title: gt("All env"),
+              title: gt`All env`,
               state: props.selectedEnvironmentId === null ? "on" : "off",
             },
             ...props.environments.map((environment) => ({
@@ -78,13 +78,13 @@ export function ThreadListFilters(props: {
           }}
         />
         <ListFilterMenu
-          label={selectedProject?.label ?? gt("All projects")}
-          accessibilityLabel={gt("Filter threads by project")}
+          label={selectedProject?.label ?? gt`All projects`}
+          accessibilityLabel={gt`Filter threads by project`}
           active={selectedProject !== undefined}
           actions={[
             {
               id: "all",
-              title: gt("All projects"),
+              title: gt`All projects`,
               state: props.selectedProjectKey === null ? "on" : "off",
             },
             ...props.projects.map((project) => ({
@@ -104,14 +104,14 @@ export function ThreadListFilters(props: {
           }}
         />
         <ListFilterMenu
-          label={props.hot ? gt("All Ages · hot") : ageLabel}
+          label={props.hot ? gt`All Ages · hot` : ageLabel}
           disabled={props.hot}
           accessibilityHint={
             props.hot
-              ? gt("Hot ignores age. {age} will return when hot is off.", { age: ageLabel })
+              ? gt`Hot ignores age. ${{ age: ageLabel }} will return when hot is off.`
               : undefined
           }
-          accessibilityLabel={gt("Filter threads by age")}
+          accessibilityLabel={gt`Filter threads by age`}
           active={!props.hot && props.selectedAge !== "all"}
           actions={THREAD_AGE_OPTIONS.map((option) => ({
             id: option.id,
@@ -128,7 +128,7 @@ export function ThreadListFilters(props: {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={
-              props.hot ? gt("Reset environment and project filters") : gt("Reset thread filters")
+              props.hot ? gt`Reset environment and project filters` : gt`Reset thread filters`
             }
             className="h-8 w-8 items-center justify-center"
             onPress={() => {
@@ -155,8 +155,8 @@ export function HotFilterButton(props: {
       <GlassSurface chrome="none" style={{ width: 44, height: 44, borderRadius: 22 }}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Hot conversations")}
-          accessibilityHint={gt("Shows actions, unread replies and agents at work, at any age")}
+          accessibilityLabel={gt`Hot conversations`}
+          accessibilityHint={gt`Shows actions, unread replies and agents at work, at any age`}
           accessibilityState={{ selected: props.hot }}
           onPress={() => props.onChange(!props.hot)}
           className={cn(

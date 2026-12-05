@@ -55,7 +55,7 @@ export function SettingsProjectGroupingRouteScreen() {
     : "assistant_reply";
 
   return (
-    <SettingsScreen title={gt("General")}>
+    <SettingsScreen title={gt`General`}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
@@ -64,7 +64,7 @@ export function SettingsProjectGroupingRouteScreen() {
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         <LanguageSettingsSection />
-        <SettingsSection title={gt("Project grouping")}>
+        <SettingsSection title={gt`Project grouping`}>
           {GROUPING_OPTIONS.map((option, index) => (
             <SettingsChoiceRow
               key={option.mode}
@@ -80,19 +80,17 @@ export function SettingsProjectGroupingRouteScreen() {
           ))}
         </SettingsSection>
         <WorkingSectionSettings />
-        <SettingsSection title={gt("Age filter")}>
+        <SettingsSection title={gt`Age filter`}>
           <SettingsChoiceRow
-            label={gt("Last agent reply")}
-            description={gt(
-              "Count from the agent’s last response. Your messages do not reset the age.",
-            )}
+            label={gt`Last agent reply`}
+            description={gt`Count from the agent’s last response. Your messages do not reset the age.`}
             selected={ageBasis === "assistant_reply"}
             disabled={!preferencesReady}
             onPress={() => savePreferences({ threadAgeBasis: "assistant_reply" })}
           />
           <SettingsChoiceRow
-            label={gt("Last conversation activity")}
-            description={gt("Count from the latest message, including your own.")}
+            label={gt`Last conversation activity`}
+            description={gt`Count from the latest message, including your own.`}
             selected={ageBasis === "conversation_activity"}
             separated
             disabled={!preferencesReady}

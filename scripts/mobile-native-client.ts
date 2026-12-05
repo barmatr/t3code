@@ -715,13 +715,24 @@ const build = Effect.fn("nativeClient.build")(function* (
   const path = yield* Path.Path;
   const { repo, mobile } = yield* roots;
   const tracked = yield* command("git", ["ls-files", `apps/mobile/${platform}`], false, repo);
-  if (tracked)
+  // T4 keeps its Xcode Cloud entry point beside the generated native project.
+  const cloudEntryOnly =
+    platform === "ios" && tracked.trim() === "apps/mobile/ios/ci_scripts/ci_post_clone.sh";
+  if (tracked && !cloudEntryOnly)
     return yield* new NativeClientError({
       message: "Native directory contains tracked files; clean prebuild would overwrite them.",
     });
   const prebuild = command(
     "vp",
-    ["exec", "expo", "prebuild", "--clean", "--platform", platform, "--no-install"],
+    [
+      "exec",
+      "expo",
+      "prebuild",
+      ...(cloudEntryOnly ? [] : ["--clean"]),
+      "--platform",
+      platform,
+      "--no-install",
+    ],
     true,
   ).pipe(Effect.asVoid);
   const onEas = platform === "ios" && !(yield* hasXcode);
