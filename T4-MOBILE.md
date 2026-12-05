@@ -11,10 +11,10 @@ partagés. Les noms internes `@t3tools/*` restent compatibles.
 - iOS et Android : `fr.emaxconseils.t4`. Dev : suffixe `.dev`, preview : `.preview`.
 - Signature iOS : équipe `emax conseils`, `GY9P9U75F3`.
 - Première version locale : `0.1.0`, build `1` (modifiable avec `T4_IOS_BUILD_NUMBER`).
-- Sources courantes : branche `t4-mobile-4682`, poussée sur `fork` (`barmatr/t3code`),
-  base `v0.1.12-nightly.20261120.4994` (tag `t4-mobile-nightly-4994-20261120`) depuis le
-  20 novembre 2026. États précédents protégés par les tags locaux
-  `t4-mobile-before-4682-20261114` et `t4-mobile-before-upgrade-20261120`.
+- Sources courantes : branche `t4-mobile-5706`, base
+  `v0.1.14-nightly.20261204.5706` (`5c9b36d97d`). Les personnalisations T4
+  sont reprises sur cette base ; la branche précédente `t4-mobile-4682`
+  reste disponible comme référence de la base 4994 et du build 32.
 - Historique : à partir du build 7, branche `t4-mobile-4515`, partie de T3
   `v0.1.9-nightly.20261111.4515` avec les seules personnalisations mobiles reprises
   (commit du build 6 `7cc84fd38a`, tag `t4-mobile-build-6`). Les builds 1 à 6
@@ -41,6 +41,17 @@ Aucun serveur ni appairage existant n’a été modifié pendant cette préparat
 Les mises à jour Expo de T3 sont désactivées et leur projet EAS a été retiré.
 Chaque mise à jour de T4 se fait par un nouveau build. Aucun profil EAS hérité ne
 permet d’envoyer accidentellement ce client vers la fiche d’app officielle.
+
+## Livrer avec Xcode Cloud
+
+Le build 34 a validé le 5 décembre 2026 l’archive, la signature et la distribution
+au groupe **T4 Interne**. La voie normale est désormais le workflow manuel
+**TestFlight interne**, sur une branche dédiée poussée vers `fork`.
+La procédure et la commande de livraison sont dans
+[docs/t4/xcode-cloud/README.md](docs/t4/xcode-cloud/README.md).
+Les deux variables Amphetamine sont des secrets du workflow ; elles ne se copient
+pas dans Git. Depuis un worktree, `T4_ASC_ENV_FILE` désigne la configuration privée
+existante du dépôt principal. La chaîne locale ci-dessous reste un repli.
 
 ## Préparer et compiler sur le Mac
 
