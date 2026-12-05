@@ -45,7 +45,7 @@ export function ThreadListFilters(props: {
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        style={{ flex: 1, overflow: "visible" }}
+        style={{ flex: 1, overflow: "hidden" }}
         contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 2, paddingBottom: 10, gap: 8 }}
       >
         <ListFilterMenu
