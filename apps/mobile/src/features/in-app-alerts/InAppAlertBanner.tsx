@@ -1,3 +1,4 @@
+import { plural, part } from "gt-react-native";
 // T4 : bandeau d'alerte en haut de l'écran, au-dessus de tout (feuilles natives comprises).
 import { useAtomValue } from "@effect/atom-react";
 import * as Haptics from "expo-haptics";
@@ -80,33 +81,28 @@ const FAMILY_STYLE: Record<
 function kindTitle(kind: InAppAlertKind, gt: Translate): string {
   switch (kind) {
     case "approval":
-      return gt("Approval needed", { $context: "in-app banner title" });
+      return gt({ context: "in-app banner title" })`Approval needed`;
     case "input":
-      return gt("Answer needed", { $context: "in-app banner title, the agent asked a question" });
+      return gt({ context: "in-app banner title, the agent asked a question" })`Answer needed`;
     case "request":
-      return gt("Guest request", { $context: "in-app banner title" });
+      return gt({ context: "in-app banner title" })`Guest request`;
     case "failed":
-      return gt("Thread failed", { $context: "in-app banner title" });
+      return gt({ context: "in-app banner title" })`Thread failed`;
     case "limited":
-      return gt("Usage limit reached", { $context: "in-app banner title" });
+      return gt({ context: "in-app banner title" })`Usage limit reached`;
     case "completion":
-      return gt("Thread finished", { $context: "in-app banner title, the agent's turn ended" });
+      return gt({ context: "in-app banner title, the agent's turn ended" })`Thread finished`;
   }
 }
 
 function groupTitle(family: InAppAlertFamily, count: number, gt: Translate): string {
   switch (family) {
     case "attention":
-      return gt(
-        "{count, plural, one {# thread is waiting for you} other {# threads are waiting for you}}",
-        {
-          count,
-        },
-      );
+      return gt`${plural({ count: count }, { one: part`${{ count: count }} thread is waiting for you`, other: part`${{ count: count }} threads are waiting for you` })}`;
     case "failure":
-      return gt("{count, plural, one {# thread failed} other {# threads failed}}", { count });
+      return gt`${plural({ count: count }, { one: part`${{ count: count }} thread failed`, other: part`${{ count: count }} threads failed` })}`;
     case "completion":
-      return gt("{count, plural, one {# thread finished} other {# threads finished}}", { count });
+      return gt`${plural({ count: count }, { one: part`${{ count: count }} thread finished`, other: part`${{ count: count }} threads finished` })}`;
   }
 }
 
@@ -128,8 +124,8 @@ function bannerText(banner: Banner, gt: Translate): BannerText {
       title: kindTitle(alert.kind, gt),
       body: alert.threadTitle,
       detail: alert.detail,
-      action: gt("Open", { $context: "in-app banner button, opens the thread" }),
-      hint: gt("Opens the thread"),
+      action: gt({ context: "in-app banner button, opens the thread" })`Open`,
+      hint: gt`Opens the thread`,
     };
   }
   return {
@@ -137,8 +133,8 @@ function bannerText(banner: Banner, gt: Translate): BannerText {
     title: groupTitle(banner.family, banner.alerts.length, gt),
     body: banner.alerts.map((alert) => alert.threadTitle).join(" · "),
     detail: null,
-    action: gt("View", { $context: "in-app banner button, shows the waiting threads" }),
-    hint: gt("Shows Chats"),
+    action: gt({ context: "in-app banner button, shows the waiting threads" })`View`,
+    hint: gt`Shows Chats`,
   };
 }
 
@@ -240,7 +236,7 @@ function InAppAlertBannerView(props: { readonly banner: Banner }) {
                   : `${text.title}. ${text.body}`
               }
               accessibilityHint={text.hint}
-              accessibilityActions={[{ name: "dismiss", label: gt("Dismiss") }]}
+              accessibilityActions={[{ name: "dismiss", label: gt`Dismiss` }]}
               onAccessibilityAction={({ nativeEvent }) => {
                 if (nativeEvent.actionName === "dismiss") dismiss();
               }}

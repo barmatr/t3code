@@ -1,3 +1,4 @@
+import { plural, part } from "gt-react-native";
 import { msg, useGT, useMessages } from "gt-react-native";
 
 import { useContentTopInset } from "../../components/ui/useBarInset";
@@ -64,15 +65,19 @@ import { useNativeWorkspaceColumnsSupported } from "../../native/NativeWorkspace
 import { useThreadSearch } from "../../state/queries";
 import { requestThreadMessageJump } from "../threads/threadMessageJump";
 import { useThreadListSearchMatches } from "../threads/useThreadListSearchMatches";
-import { useThreadListV2 } from "../threads/useThreadListV2";
+import { useThreadListV2, useThreadListV2SnoozePresets } from "../threads/useThreadListV2";
 import { useSidebarRowThreadKey } from "../threads/useSidebarRowThreadKey";
 import { useThreadListNow } from "../threads/use-thread-list-now";
 import { useSearchScrollRestoration } from "../layout/workspace/useSearchScrollRestoration";
 import { useThreadJumpShortcuts } from "../keyboard/threadKeyboardShortcuts";
 import { usePendingThreadOrder } from "../../state/thread-order";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
+import { threadRowPermissionsAtom } from "../../state/thread-row-permissions-atom";
+import { DEFAULT_THREAD_ROW_PERMISSIONS } from "../../state/thread-row-permissions";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
+import { showMoreOlderSettled } from "../../state/olderSettledShelf";
+import { useThreadRowLayout } from "../threads/thread-row-layout";
 import {
   ThreadListV2PendingRow,
   ThreadListV2ProjectHeader,
@@ -109,7 +114,10 @@ import { checkedThreadsForSettle, settleGroupsByProjectHeader } from "./threadSe
 import * as Dialog from "../../components/ui/Dialog";
 import { useFabScroll } from "./FabScrollContext";
 import { holdLaunchSplashForHomeRows, settleLaunchSplashHomeRows } from "./home-launch-splash";
-import { useWorkspaceTabs } from "../layout/workspace/WorkspaceTabsContext";
+import {
+  useWorkspaceTabControls,
+  useWorkspaceTabsSelector,
+} from "../layout/workspace/WorkspaceTabsContext";
 import { ThreadListFilters } from "./ThreadListFilters";
 import { AppText as Text } from "../../components/ui/AppText";
 import { ThreadAgeFilterNotice } from "./ThreadAgeFilterNotice";
@@ -123,10 +131,10 @@ import {
 } from "./agents-home-sections";
 
 const AGENTS_SECTION_TITLES = {
-  directors: msg("Directors", { $context: "Agents tab section" }),
+  directors: msg({ context: "Agents tab section" })`Directors`,
   agents: msg("Agents"),
-  miscellaneous: msg("Miscellaneous", { $context: "Agents tab section" }),
-  snoozed: msg("Snoozed", { $context: "thread list section" }),
+  miscellaneous: msg({ context: "Agents tab section" })`Miscellaneous`,
+  snoozed: msg({ context: "thread list section" })`Snoozed`,
 };
 
 function AgentsSectionHeader({
@@ -233,10 +241,13 @@ function renderHomeScrollView(props: ScrollViewProps) {
 
 export function HomeScreen(props: HomeScreenProps) {
   const gt = useGT();
+  const rowLayout = useThreadRowLayout();
   const m = useMessages();
   const usesNativeWorkspaceColumns = useNativeWorkspaceColumnsSupported();
-  const workspace = useWorkspaceTabs();
-  const [initialScrollOffset] = useState(() => workspace?.getScrollOffset("threads") ?? 0);
+  const workspace = useWorkspaceTabControls();
+  const workspaceTab = props.workspaceTab ?? "threads";
+  const threadsTab = useWorkspaceTabsSelector((state) => state.tabs[workspaceTab]);
+  const [initialScrollOffset] = useState(() => workspace?.getScrollOffset(workspaceTab) ?? 0);
   const primaryColumn = use(NativePrimaryColumnContext);
   const sidebarSurface = usePaneRole() === "sidebar" && primaryColumn !== null;
   const contentBackground = sidebarSurface ? "bg-drawer" : "bg-screen";
@@ -313,9 +324,8 @@ export function HomeScreen(props: HomeScreenProps) {
   };
   const onFabScroll = useFabScroll();
   const listRef = useRef<LegendListRef>(null);
-  const workspaceTab = props.workspaceTab ?? "threads";
-  const searchMode = workspace?.state.tabs[workspaceTab].searchMode;
-  const restoredOffset = workspace?.state.tabs[workspaceTab].scrollOffset;
+  const searchMode = threadsTab?.searchMode;
+  const restoredOffset = threadsTab?.scrollOffset;
   useSearchScrollRestoration(searchMode, () => {
     if (restoredOffset === undefined) return;
     void listRef.current?.scrollToOffset({
@@ -436,6 +446,7 @@ export function HomeScreen(props: HomeScreenProps) {
   } = useThreadListV2ShelfPreferences();
   const now = useThreadListNow(props.threads);
   const listEnvironments = useAtomValue(threadListEnvironmentsAtom);
+  const rowPermissionsByEnvironmentId = useAtomValue(threadRowPermissionsAtom);
   const {
     providersByEnvironmentId,
     machineByEnvironmentId,
@@ -448,6 +459,8 @@ export function HomeScreen(props: HomeScreenProps) {
     activeReorderEnvironmentIds,
     titleRegenerationEnvironmentIds,
   } = listEnvironments;
+  const { locale: snoozeMenuLocale, presetsByEnvironment: resolvedSnoozePresets } =
+    useThreadListV2SnoozePresets(snoozePresetsByEnvironmentId, now);
   const resolveProviderInstance = useThreadRowProviderInstanceResolver(providersByEnvironmentId);
   const pendingOrder = usePendingThreadOrder();
   const {
@@ -511,7 +524,7 @@ export function HomeScreen(props: HomeScreenProps) {
     }
     onSelectThread(thread);
   };
-  useThreadJumpShortcuts(shortcutItems, selectThread);
+  useThreadJumpShortcuts(shortcutItems, selectThread, props.onSelectPendingTask);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- reads the list's visible range after commit to enable swipe gestures on those rows
   useEffect(() => {
     if (swipeEnabled) activateVisibleRows(threadListV2Items);
@@ -558,11 +571,8 @@ export function HomeScreen(props: HomeScreenProps) {
     const failed = results.filter((settled) => !settled).length;
     if (failed > 0) {
       Dialog.alert(
-        gt(
-          "{count, plural, one {{count} thread was not settled} other {{count} threads were not settled}}",
-          { count: failed },
-        ),
-        gt("Please try again."),
+        gt`${plural({ count: failed }, { one: part`${{ count: failed }} thread was not settled`, other: part`${{ count: failed }} threads were not settled` })}`,
+        gt`Please try again.`,
       );
     }
   };
@@ -683,10 +693,13 @@ export function HomeScreen(props: HomeScreenProps) {
   };
   const renderV2ThreadRow = (item: Extract<ThreadListV2ListItem, { type: "v2-thread" }>) => {
     const thread = item.item.thread;
+    const rowPermissions =
+      rowPermissionsByEnvironmentId.get(thread.environmentId) ?? DEFAULT_THREAD_ROW_PERMISSIONS;
     return (
       <ThreadListV2Row
+        rowLayout={rowLayout}
         pane={sidebarSurface ? "sidebar" : "screen"}
-        inlineProviderWithStatus
+        inlineProviderWithStatus={!multipleEnvironments}
         selected={scopedThreadKey(thread.environmentId, thread.id) === selectedThreadKey}
         fullSwipeWidth={fullSwipeWidth}
         onNewThreadOnBranch={props.onNewThreadOnBranch}
@@ -696,7 +709,12 @@ export function HomeScreen(props: HomeScreenProps) {
         snoozed={item.item.snoozed}
         pinned={item.item.pinned}
         wokeAt={item.item.wokeAt}
-        snoozePresetMinute={item.snoozePresetMinute ?? ""}
+        snoozePresetMinute={item.snoozePresetMinute}
+        resolvedSnoozePresets={
+          item.snoozePresetMinute === undefined
+            ? undefined
+            : resolvedSnoozePresets.get(thread.environmentId)
+        }
         snoozeWakeLabelText={item.snoozeWakeLabelText}
         timeLabel={item.timeLabel}
         showTrailingDivider={item.showTrailingDivider}
@@ -727,6 +745,10 @@ export function HomeScreen(props: HomeScreenProps) {
         onRenameThread={handleRenameThread}
         onRegenerateThreadTitle={handleRegenerateThreadTitle}
         titleRegenerationSupported={titleRegenerationEnvironmentIds.has(thread.environmentId)}
+        canOperateThread={rowPermissions.canOperateThread}
+        triageOnly={rowPermissions.triageOnly}
+        canShareWithGuest={rowPermissions.canShareWithGuest}
+        canMoveThreads={rowPermissions.canMoveThreads}
         settlementSupported={settlementEnvironmentIds.has(thread.environmentId)}
         onSettleThread={handleSettleThread}
         snoozeSupported={snoozeEnvironmentIds.has(thread.environmentId)}
@@ -754,10 +776,12 @@ export function HomeScreen(props: HomeScreenProps) {
 
   // extraData changes invalidate every visible row; put the minute clock on items to limit updates.
   const v2ExtraData = {
+    snoozeMenuLocale,
     activeNewTask,
     projectByKey,
     projectTitleByProjectKey: v2ProjectTitleByProjectKey,
     listEnvironments,
+    rowPermissionsByEnvironmentId,
     savedConnectionsById: props.savedConnectionsById,
     searchQuery: props.searchQuery,
     selectedThreadKey,
@@ -767,6 +791,7 @@ export function HomeScreen(props: HomeScreenProps) {
     settleProjectKey,
     uncheckedForSettle,
     settlingSelection,
+    rowLayout,
   };
 
   const hasAnyThreads =
@@ -838,12 +863,12 @@ export function HomeScreen(props: HomeScreenProps) {
               <EmptyState
                 title={emptyState.title}
                 detail={emptyState.detail}
-                actionLabel={emptyState.showsAddEnvironment ? gt("Add environment") : undefined}
+                actionLabel={emptyState.showsAddEnvironment ? gt`Add environment` : undefined}
                 onAction={emptyState.showsAddEnvironment ? props.onAddConnection : undefined}
                 action={
                   Platform.OS === "android" && emptyState.showsAddEnvironment ? (
                     <FloatingActionButton
-                      label={gt("Add environment")}
+                      label={gt`Add environment`}
                       icon="plus"
                       variant="extended"
                       tone="primary"
@@ -878,58 +903,56 @@ export function HomeScreen(props: HomeScreenProps) {
   const v2ListEmpty =
     hasSearchQuery && threadSearch.isPending ? (
       <EmptyState
-        title={gt("Searching thread messages…")}
-        detail={gt('Looking for "{query}" in messages.', { query: props.searchQuery })}
+        title={gt`Searching thread messages…`}
+        detail={gt`Looking for "${{ query: props.searchQuery }}" in messages.`}
         variant={Platform.OS === "android" ? "plain" : undefined}
       />
     ) : hasSearchQuery && threadSearch.failed ? (
       <EmptyState
-        title={gt("Search failed")}
-        detail={gt('Couldn\'t search messages for "{query}". Change the search to try again.', {
-          query: props.searchQuery,
-        })}
+        title={gt`Search failed`}
+        detail={gt`Couldn't search messages for "${{ query: props.searchQuery }}". Change the search to try again.`}
         variant={Platform.OS === "android" ? "plain" : undefined}
       />
     ) : hasSearchQuery ? (
       <EmptyState
-        title={gt("No results")}
-        detail={gt('No threads matching "{query}".', { query: props.searchQuery })}
+        title={gt`No results`}
+        detail={gt`No threads matching "${{ query: props.searchQuery }}".`}
         variant={Platform.OS === "android" ? "plain" : undefined}
       />
     ) : props.hot ? (
       <EmptyState
-        title={gt("Nothing hot")}
-        detail={gt("No actions, unread replies or agents at work in this scope.")}
+        title={gt`Nothing hot`}
+        detail={gt`No actions, unread replies or agents at work in this scope.`}
         variant={Platform.OS === "android" ? "plain" : undefined}
       />
     ) : props.selectedAge === "older5d" ? (
       <EmptyState
-        title={gt("No older conversations")}
-        detail={gt("No conversation in this scope is older than 5 days.")}
+        title={gt`No older conversations`}
+        detail={gt`No conversation in this scope is older than 5 days.`}
         variant={Platform.OS === "android" ? "plain" : undefined}
       />
     ) : props.selectedAge !== "all" ? (
       <EmptyState
-        title={gt("No recent conversations")}
-        detail={gt("Choose a longer period or All Ages to see older conversations.")}
+        title={gt`No recent conversations`}
+        detail={gt`Choose a longer period or All Ages to see older conversations.`}
         variant={Platform.OS === "android" ? "plain" : undefined}
       />
     ) : v2ScopedProjectGroup !== null ? (
       <EmptyState
-        title={gt("No threads in {name}", { name: v2ScopedProjectGroup.title })}
-        detail={gt("Choose another project or create a new task.")}
+        title={gt`No threads in ${{ name: v2ScopedProjectGroup.title }}`}
+        detail={gt`Choose another project or create a new task.`}
         variant={Platform.OS === "android" ? "plain" : undefined}
       />
     ) : selectedEnvironmentLabel ? (
       <EmptyState
-        title={gt("No threads in {name}", { name: selectedEnvironmentLabel })}
-        detail={gt("Choose another environment or create a new task.")}
+        title={gt`No threads in ${{ name: selectedEnvironmentLabel }}`}
+        detail={gt`Choose another environment or create a new task.`}
         variant={Platform.OS === "android" ? "plain" : undefined}
       />
     ) : (
       <EmptyState
-        title={gt("No threads yet")}
-        detail={gt("Create a task to start a new coding session.")}
+        title={gt`No threads yet`}
+        detail={gt`Create a task to start a new coding session.`}
         variant={Platform.OS === "android" ? "plain" : undefined}
       />
     );
@@ -982,8 +1005,8 @@ export function HomeScreen(props: HomeScreenProps) {
                     <Button
                       label={
                         olderSettledShelf.failed
-                          ? gt("Retry older conversations")
-                          : gt("Check older conversations")
+                          ? gt`Retry older conversations`
+                          : gt`Check older conversations`
                       }
                       tone="secondary"
                       loading={olderSettledShelf.loading || ageFilter.pending}
@@ -1001,10 +1024,7 @@ export function HomeScreen(props: HomeScreenProps) {
                         : olderSettledShelf.failed
                           ? { state: "failed" as const }
                           : {})}
-                      onPress={() => {
-                        olderSettledShelf.retry();
-                        showMoreSettled();
-                      }}
+                      onPress={() => showMoreOlderSettled(olderSettledShelf, showMoreSettled)}
                     />
                   ) : null
                 }

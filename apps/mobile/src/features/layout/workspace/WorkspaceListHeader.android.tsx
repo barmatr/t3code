@@ -9,7 +9,7 @@ import { useWorkspaceConnectionState } from "../../../state/workspace";
 import { useHardwareKeyboardCommand } from "../../keyboard/hardwareKeyboardCommands";
 import { SharedSlotTitle } from "./SharedSlotTitle";
 import { WorkspaceBrandTitle } from "./WorkspaceBrandTitle";
-import { useWorkspaceTabs } from "./WorkspaceTabsContext";
+import { useWorkspaceTabControls, useWorkspaceTabsSelector } from "./WorkspaceTabsContext";
 import {
   workspaceListFilterIcon,
   type WorkspaceListHeaderProps,
@@ -18,11 +18,12 @@ import {
 export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
   const gt = useGT();
   const navigation = useNavigation();
-  const workspace = useWorkspaceTabs();
+  const workspace = useWorkspaceTabControls();
+  const tab = props.workspaceTab ?? "threads";
+  const tabSelected = useWorkspaceTabsSelector((state) => state.selectedTab === tab);
   const isTabActive = workspace?.isTabActive;
   const homeFocused = useNavigationState((state) => state.routes[state.index]?.name === "Home");
-  const tab = props.workspaceTab ?? "threads";
-  const listFocused = homeFocused && (workspace === null || workspace.state.selectedTab === tab);
+  const listFocused = homeFocused && (workspace === null || tabSelected === true);
   const connectionState = useWorkspaceConnectionState();
   const { search, sidebar } = props;
   const onSearchQueryChange = search.onChangeText;
@@ -58,7 +59,7 @@ export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
 
   return (
     <AppBar
-      title={tab === "pullRequests" ? gt("Agents") : T4_MOBILE_NAME}
+      title={tab === "pullRequests" ? gt`Agents` : T4_MOBILE_NAME}
       titleContent={
         tab === "pullRequests" ? (
           <SharedSlotTitle tab={tab} />
@@ -82,7 +83,7 @@ export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
         connectionState.hasConnections && props.filter.items.length > 0
           ? [
               {
-                title: gt("Filter threads"),
+                title: gt`Filter threads`,
                 icon: workspaceListFilterIcon(props.filter.customized),
                 items: props.filter.items,
               },

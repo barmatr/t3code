@@ -87,32 +87,32 @@ export function AmphetamineSettingsRow({ label }: { readonly label: string }) {
       const hours = Math.floor(minutes / 60);
       value =
         seconds === 0
-          ? gt("Estimated end reached")
+          ? gt`Estimated end reached`
           : hours > 0
-            ? gt("{hours} h {minutes} min remaining", { hours, minutes: minutes % 60 })
-            : gt("{minutes} min remaining", { minutes });
+            ? gt`${{ hours: hours }} h ${{ minutes: minutes % 60 }} min remaining`
+            : gt`${{ minutes: minutes }} min remaining`;
       break;
     }
     case "unlimited":
-      value = gt("No time limit");
+      value = gt`No time limit`;
       break;
     case "trigger":
-      value = gt("Started by a trigger");
+      value = gt`Started by a trigger`;
       break;
     case "conditional":
-      value = gt("Ends when its condition is met");
+      value = gt`Ends when its condition is met`;
       break;
     case "inactive":
-      value = gt("No active session");
+      value = gt`No active session`;
       break;
     case "closed":
-      value = gt("App closed");
+      value = gt`App closed`;
       break;
     case "unavailable":
-      value = gt("Status unavailable");
+      value = gt`Status unavailable`;
       break;
     default:
-      value = gt("Checking…");
+      value = gt`Checking…`;
   }
 
   return <ListRowLayout icon="desktopcomputer" label={label} description={value} />;

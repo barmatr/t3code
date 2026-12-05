@@ -29,13 +29,24 @@ Xcode Cloud. La clé de signature reste hors dépôt sous
 `~/.config/t4mobile/signing/20261205/`, en accès privé.
 
 Raoul a confirmé son adhésion renouvelée et approuvé la montée vers la Nightly
-5706, après validation d’un premier build Xcode Cloud du code actuel. Le run 33
-a échoué avant compilation : le journal confirme une variable privée encore
-à sa valeur de remplissage. Ses deux variables sont à renseigner dans l’interface,
-qui demande une connexion Apple. Le prochain essai utilisera au moins le numéro 34.
-Voir [la procédure Xcode Cloud](docs/t4/xcode-cloud/README.md).
+5706, après validation d’un premier build Xcode Cloud du code actuel.
 
-## Dernière livraison — 0.1.0 (32), marge de six heures sur les filtres récents
+## Dernière livraison — 0.1.0 (34), validation de Xcode Cloud
+
+Le 5 décembre 2026 à 17 h 52 (Paris), le build **34** est confirmé disponible dans
+**T4 Interne**, UUID `5113e8d2-ad8c-4c62-b3db-1e1a91cd576c`. Xcode Cloud a archivé,
+signé et distribué le commit `5a05777994` de `t4-mobile-xcode-cloud`, avec Xcode
+27.2. Ce build valide la nouvelle chaîne sur le code précédent ; il ne contient
+pas encore la Nightly 5706. Preuve locale dans le worktree Xcode Cloud :
+`build/xcode-cloud/build-34/deployment.json` et `apple-final-status.json`.
+
+Le run 33 avait échoué avant compilation sur une variable de remplissage.
+Les deux variables Amphetamine ont ensuite été enregistrées comme secrets dans
+le workflow. Aucun contournement de signature non signée n’a été nécessaire.
+La livraison Cloud est désormais utilisable ; la chaîne locale signée reste
+un repli. Voir [la procédure Xcode Cloud](docs/t4/xcode-cloud/README.md).
+
+## Historique — 0.1.0 (32), marge de six heures sur les filtres récents
 
 Apple a confirmé la disponibilité du build 32 dans **T4 Interne** le 25 novembre 2026 à 14 h 51 (Paris). État **VALID / INTERNAL_ONLY / IN_BETA_TESTING**, UUID `9e1ef577-14f6-41bb-8411-9077bb235cf6`, groupe associé avec un testeur, notifications automatiques désactivées. [État Apple](build/ios-local/build-32/apple-final-status.json) · [Association au groupe](build/ios-local/build-32/apple-distribution.jsonl) · [Livraison](build/ios-local/build-32/deployment.json).
 

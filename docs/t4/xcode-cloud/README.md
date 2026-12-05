@@ -3,19 +3,18 @@
 Demande de Raoul du 25 novembre 2026 : livrer un build TestFlight sans compiler ni
 signer sur le Mac. Préparé sur la branche `t4-mobile-xcode-cloud`.
 
-**État au 5 décembre 2026 : premier run 33 en échec avant compilation.** Le produit
-T4Mobile est relié à `barmatr/t3code`. Le workflow `TestFlight interne`, vérifié
-par API, utilise Xcode 27.2, un démarrage manuel et une archive `INTERNAL_ONLY`.
-Le journal du run 33 confirme que `T4_AMPHETAMINE_STATUS_ORIGIN` contient encore
-la valeur de remplissage. Les deux variables privées sont à vérifier et renseigner
-dans l’interface : la session Apple demande une reconnexion (`authResult=FAILED`).
-L’essai a consommé 36 secondes et n’a créé aucun build TestFlight. Le prochain
-numéro est **34 au minimum**. Preuve locale :
-`build/xcode-cloud/build-33/xcode-cloud-run.json` et `post-clone-redacted.log`.
-Raoul a confirmé le
-renouvellement de son adhésion et autorisé la livraison. La chaîne locale de
-[T4-TESTFLIGHT-REPRISE.md](../../../T4-TESTFLIGHT-REPRISE.md) reste la voie de
-livraison tant qu’un build Xcode Cloud n’est pas arrivé **VALID** dans **T4 Interne**.
+**État au 5 décembre 2026 : build 34 disponible dans T4 Interne.** Le workflow
+`TestFlight interne`, relié à `barmatr/t3code`, a réussi l’archive, la signature
+et la distribution avec Xcode 27.2, en lancement manuel et audience
+`INTERNAL_ONLY`. Les deux variables Amphetamine sont enregistrées comme secrets.
+Preuve locale : `build/xcode-cloud/build-34/deployment.json` dans le worktree
+`t4mobile-xcode-cloud`. Le run 33 avait échoué sur une valeur de remplissage.
+
+La livraison Cloud est validée sur le code précédent (commit `5a05777994`).
+La mise à niveau 5706 est préparée sur `t4-mobile-5706` ; le prochain numéro
+sera **35 au minimum**. Le compte Apple et la signature locale ont été renouvelés.
+La chaîne locale de [T4-TESTFLIGHT-REPRISE.md](../../../T4-TESTFLIGHT-REPRISE.md)
+reste disponible en repli.
 
 ## Ce qui tourne où
 
@@ -38,8 +37,8 @@ projet généré « peut échouer »
 ([Setting up your project](https://developer.apple.com/documentation/xcode/setting-up-your-project-to-use-xcode-cloud)).
 Le projet n’est pas commité : la chaîne locale le réécrit à chaque build (numéro,
 signature manuelle), et d’autres dépôts Expo publics construisent ainsi.
-Si le premier build échoue sur « Workspace … does not exist », commiter
-`apps/mobile/ios` (sans `Pods` ni `build`) est le repli.
+Le build 34 a confirmé que le script post-clone est exécuté avant la recherche
+du workspace : cette génération fonctionne sur le workflow actuel.
 
 ## Livrer
 

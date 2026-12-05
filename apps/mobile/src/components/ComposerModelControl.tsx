@@ -41,7 +41,7 @@ export function ComposerModelControl(props: {
       ).label
     : "";
   const badge = props.modelOption?.providerBadge;
-  const label = props.modelOption?.label ?? props.selection?.model ?? gt("Choose model");
+  const label = props.modelOption?.label ?? props.selection?.model ?? gt`Choose model`;
   const providerNameLabel = badge
     ? providerInstanceNameLabel({
         provider: props.modelOption?.providerDriver,
@@ -54,7 +54,7 @@ export function ComposerModelControl(props: {
   const compactReasoning = summary.toLowerCase().replace(/\b(?:extra[ -]high|xhigh)\b/g, "extra-h");
   return (
     <ComposerInlineControl
-      accessibilityLabel={[gt("Model and reasoning settings"), label, providerNameLabel, summary]
+      accessibilityLabel={[gt`Model and reasoning settings`, label, providerNameLabel, summary]
         .filter(Boolean)
         .join(", ")}
       size={props.size}
