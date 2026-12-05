@@ -81,9 +81,11 @@ archive de distribution T4, employer les commandes `t4:ios:*` ci-dessus.
 Préparation Apple effectuée le 10 novembre 2026 : l’App ID explicite
 `fr.emaxconseils.t4` est enregistré, la fiche **T4 Mobile** existe sous l’Apple ID
 `6832960692`, et le groupe **T4 Interne** est créé sans distribution automatique.
-Le profil **T4 Mobile App Store 2026-11** est installé et correspond au certificat
-EMAX présent avec sa clé privée dans le Trousseau. `t4:ios:doctor` passe.
-Le certificat et ce profil expirent le **4 décembre 2026**.
+Le certificat Apple Distribution EMAX et le profil **T4 Mobile App Store 2026-12**
+ont été renouvelés et installés le 5 décembre 2026, sur accord de Raoul.
+L’identité avec clé privée est valide dans le Trousseau ; `ios-signing.py`
+retrouve le profil App Store propre à T4. Ils expirent le **5 décembre 2027**.
+L’ancien certificat expiré le 4 décembre 2026 n’a pas été révoqué.
 
 La clé d’équipe **T4 Mobile CLI**, rôle Admin, a été créée après confirmation
 écrite de Raoul. Sa clé privée est stockée hors dépôt sur ce Mac ; sa configuration

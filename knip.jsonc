@@ -126,6 +126,7 @@
       // T4 : l'onglet Agents remplace la liste des pull requests ; ces fichiers
       // upstream restent intacts pour limiter les conflits des prochaines mises à niveau.
       "ignore": [
+        "src/features/layout/useOpenWorkspaceDetail.ts",
         "src/features/pull-requests/PullRequestListRow.tsx",
         "src/features/pull-requests/pullRequestSelection.ts",
         "src/features/pull-requests/PullRequestsScreen.tsx",
