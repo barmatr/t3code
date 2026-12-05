@@ -9,6 +9,7 @@ import { cn } from "../../lib/cn";
 
 // Both states share one height so the heading keeps its size when selection opens.
 const CONTROL_ROW_STYLE = { height: 44, flexShrink: 0 } as const;
+const ICON_CONTROL_STYLE = { width: 44, height: 44 } as const;
 
 /**
  * T4 : a project heading's selection control. At rest, a round check beside the
@@ -37,7 +38,8 @@ export function ProjectSettleSelectionControl(props: {
           disabled={props.disabled}
           hitSlop={10}
           onPress={props.onStart}
-          className="h-11 w-11 items-center justify-center active:opacity-60"
+          style={ICON_CONTROL_STYLE}
+          className="items-center justify-center active:opacity-60"
         >
           <SymbolView name="checkmark.circle" size={22} tintColorClassName="accent-icon-muted" />
         </Pressable>
@@ -79,7 +81,8 @@ export function ProjectSettleSelectionControl(props: {
         disabled={props.settling}
         hitSlop={10}
         onPress={props.onCancel}
-        className="h-11 w-11 items-center justify-center active:opacity-60"
+        style={ICON_CONTROL_STYLE}
+        className="items-center justify-center active:opacity-60"
       >
         <SymbolView name="xmark" size={16} tintColorClassName="accent-icon-muted" />
       </Pressable>
