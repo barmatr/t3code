@@ -24,8 +24,8 @@ T3 Nightly `v0.1.8-nightly.20261104.4165`.
   TestFlight.** Un signalement de bug vaut demande de correction et de livraison,
   sauf instruction explicite contraire concernant ce bug.
   La demande de développement autorise toute la chaîne : vérifications
-  et recette adaptées, nouveau numéro de build, compilation locale signée, export,
-  validation Apple, upload et distribution au groupe **T4 Interne**. Ne pas demander
+  et recette adaptées, nouveau numéro de build, archive et signature Xcode Cloud
+  (ou compilation locale signée en repli), validation Apple et distribution au groupe **T4 Interne**. Ne pas demander
   une confirmation supplémentaire et ne pas s’arrêter à « validé localement ».
   Le travail est terminé après vérification de la disponibilité effective du build
   pour le groupe dans TestFlight ; un upload réussi ne suffit pas. Suivre
@@ -45,7 +45,8 @@ T3 Nightly `v0.1.8-nightly.20261104.4165`.
   (`../t4mobile-recette-*`) se retire en entier à la fin de la recette, une fois ses
   modifications enregistrées ailleurs.
 - Les remotes servent à lire les sources. Aucun commit, push ou build EAS sans
-  demande explicite. La livraison automatique ci-dessus utilise Xcode sur ce Mac.
+  demande explicite. La livraison automatique utilise désormais Xcode Cloud, validé par le build 34.
+  La signature locale reste disponible en repli ; voir la procédure de reprise.
 
 Les conventions techniques amont ci-dessous s’appliquent dans ce périmètre.
 

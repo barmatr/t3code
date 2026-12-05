@@ -28,8 +28,9 @@ un serveur contre les données réelles de T3.
 - **Tout développement mobile se livre systématiquement sur TestFlight**, sans
   redemander confirmation (consigne permanente de Raoul du 11 novembre 2026).
   Un bug signalé déclenche par défaut sa correction et cette livraison.
-  Après les vérifications et la recette adaptées, compiler, signer, exporter,
-  valider auprès d’Apple, envoyer et distribuer le nouveau build à **T4 Interne**.
+  Après les vérifications et la recette adaptées, lancer Xcode Cloud via
+  `node scripts/t4/xcode-cloud.mjs deliver --confirm-app-id 6832960692` depuis la racine.
+  La chaîne locale reste un repli. Distribuer le nouveau build à **T4 Interne**.
   Vérifier sa disponibilité effective et conserver les preuves avant de conclure.
   Procédure : [T4-TESTFLIGHT-REPRISE.md](../../T4-TESTFLIGHT-REPRISE.md) ; portée et
   gestion des blocages : [AGENTS.md racine](../../AGENTS.md).
