@@ -15,6 +15,24 @@ Relire l’état Apple et l’association au groupe, et enregistrer la preuve de
 Un build local ou un upload réussi seul ne termine pas le travail. En cas de blocage
 technique non résolu, indiquer l’étape restante sans annoncer le build comme livré.
 
+## Signature renouvelée le 5 décembre 2026
+
+Sur accord de Raoul, un nouveau certificat Apple Distribution EMAX a été créé
+par l’API et importé avec sa clé privée dans le Trousseau du Mac. Le profil
+**T4 Mobile App Store 2026-12**, UUID `712ab2cd-aeb9-429c-9f7a-e53dc09fbf0f`, est
+installé dans `~/Library/Developer/Xcode/UserData/Provisioning Profiles/`.
+Les deux expirent le **5 décembre 2027 à 14:24:59 UTC**. L’identité de signature
+et le profil propre à `fr.emaxconseils.t4` ont été vérifiés ; cette vérification
+ne constitue pas un nouveau build signé. Aucun ancien certificat n’a été révoqué.
+Preuve locale : `../t4mobile/build/signing-20261205/renewal.json` depuis le worktree
+Xcode Cloud. La clé de signature reste hors dépôt sous
+`~/.config/t4mobile/signing/20261205/`, en accès privé.
+
+Raoul a confirmé son adhésion renouvelée et approuvé la montée vers la Nightly
+5706, après un premier build Xcode Cloud du code actuel. Le workflow existe ;
+ses deux variables privées attendent une connexion Apple dans l’interface.
+Voir [la procédure Xcode Cloud](docs/t4/xcode-cloud/README.md).
+
 ## Dernière livraison — 0.1.0 (32), marge de six heures sur les filtres récents
 
 Apple a confirmé la disponibilité du build 32 dans **T4 Interne** le 25 novembre 2026 à 14 h 51 (Paris). État **VALID / INTERNAL_ONLY / IN_BETA_TESTING**, UUID `9e1ef577-14f6-41bb-8411-9077bb235cf6`, groupe associé avec un testeur, notifications automatiques désactivées. [État Apple](build/ios-local/build-32/apple-final-status.json) · [Association au groupe](build/ios-local/build-32/apple-distribution.jsonl) · [Livraison](build/ios-local/build-32/deployment.json).

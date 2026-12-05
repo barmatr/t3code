@@ -3,8 +3,12 @@
 Demande de Raoul du 25 novembre 2026 : livrer un build TestFlight sans compiler ni
 signer sur le Mac. Préparé sur la branche `t4-mobile-xcode-cloud`.
 
-**État au 25 novembre 2026 : préparé, pas en service.** Aucun produit Xcode Cloud
-n’existe encore pour T4 Mobile. La chaîne locale de
+**État au 5 décembre 2026 : workflow créé, premier build non lancé.** Le produit
+T4Mobile est relié à `barmatr/t3code`. Le workflow `TestFlight interne`, vérifié
+par API, utilise Xcode 27.2, un démarrage manuel et une archive `INTERNAL_ONLY`.
+Les deux variables privées restent à renseigner dans l’interface : la session
+Apple demande une reconnexion (`authResult=FAILED`). Raoul a confirmé le
+renouvellement de son adhésion et autorisé la livraison. La chaîne locale de
 [T4-TESTFLIGHT-REPRISE.md](../../../T4-TESTFLIGHT-REPRISE.md) reste la voie de
 livraison tant qu’un build Xcode Cloud n’est pas arrivé **VALID** dans **T4 Interne**.
 

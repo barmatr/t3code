@@ -63,7 +63,8 @@ with zipfile.ZipFile(sys.argv[1]) as z:
       throw new Error("Refus : cette IPA ne correspond pas à T4 Mobile.");
     console.log(JSON.stringify({ ipa, ...metadata }));
   }
-  const envFile = NodePath.resolve(root, ".env.app-store-connect.local");
+  const envFile =
+    process.env.T4_ASC_ENV_FILE ?? NodePath.resolve(root, ".env.app-store-connect.local");
   if ((NodeFS.statSync(envFile).mode & 0o077) !== 0)
     throw new Error("Le fichier .env.app-store-connect.local doit être en mode 600.");
   const config = Object.fromEntries(
