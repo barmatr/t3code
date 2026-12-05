@@ -45,7 +45,7 @@ permet d’envoyer accidentellement ce client vers la fiche d’app officielle.
 ## Livrer avec Xcode Cloud
 
 Le build 34 a validé le 5 décembre 2026 l’archive, la signature et la distribution
-au groupe **T4 Interne**. La voie normale est désormais le workflow manuel
+au groupe **T4 Interne**. La Nightly 5706 est livrée dans le build **36**. La voie normale est désormais le workflow manuel
 **TestFlight interne**, sur une branche dédiée poussée vers `fork`.
 La procédure et la commande de livraison sont dans
 [docs/t4/xcode-cloud/README.md](docs/t4/xcode-cloud/README.md).

@@ -3,18 +3,24 @@
 Demande de Raoul du 25 novembre 2026 : livrer un build TestFlight sans compiler ni
 signer sur le Mac. Préparé sur la branche `t4-mobile-xcode-cloud`.
 
-**État au 5 décembre 2026 : build 34 disponible dans T4 Interne.** Le workflow
+**État au 5 décembre 2026 : build 36 disponible dans T4 Interne.** Le workflow
 `TestFlight interne`, relié à `barmatr/t3code`, a réussi l’archive, la signature
 et la distribution avec Xcode 27.2, en lancement manuel et audience
-`INTERNAL_ONLY`. Les deux variables Amphetamine sont enregistrées comme secrets.
-Preuve locale : `build/xcode-cloud/build-34/deployment.json` dans le worktree
-`t4mobile-xcode-cloud`. Le run 33 avait échoué sur une valeur de remplissage.
+`INTERNAL_ONLY`. Les deux variables Amphetamine sont enregistrées comme secrets
+et leur présence dans l’IPA a été vérifiée sans les afficher.
+Preuve locale : `build/xcode-cloud/build-36/deployment.json` dans le dépôt principal.
 
-La livraison Cloud est validée sur le code précédent (commit `5a05777994`).
-La mise à niveau 5706 est préparée sur `t4-mobile-5706` ; le prochain numéro
-sera **35 au minimum**. Le compte Apple et la signature locale ont été renouvelés.
+La montée 5706 est livrée sur `t4-mobile-5706` (source `c0e5529d7a`).
+Le prochain numéro sera **37 au minimum**. Le build 34 avait validé la chaîne
+sur le code précédent ; le 33 avait échoué sur une valeur de remplissage.
+Le compte Apple et la signature locale ont été renouvelés.
 La chaîne locale de [T4-TESTFLIGHT-REPRISE.md](../../../T4-TESTFLIGHT-REPRISE.md)
 reste disponible en repli.
+
+Le run 36 a demandé 19 min 44 s écoulées et 16 min 58 s cumulées sur ses actions.
+À cette cadence, 25 heures représentent environ 88 builds : c’est un ordre de
+grandeur fondé sur ce run, sans déduire les échecs ni les autres workflows.
+Le décompte facturé reste celui d’App Store Connect.
 
 ## Ce qui tourne où
 
@@ -67,8 +73,8 @@ variables d’environnement et les post-actions d’un workflow.
 ## Numéro de build
 
 Xcode Cloud numérote lui-même et remplace `CFBundleVersion` à l’envoi. Son compteur
-part de 1 : le premier run a utilisé 33 le 5 décembre. Avant le prochain essai,
-vérifier **Next Build Number**, au moins 34, dans App Store Connect
+part de 1 : le premier run a utilisé 33 le 5 décembre. Avant une livraison,
+vérifier **Next Build Number**, supérieur au dernier build livré, dans App Store Connect
 (fiche T4 Mobile → Xcode Cloud → Settings → Build Number). Chaque
 run consomme un numéro, même en échec.
 
@@ -96,19 +102,34 @@ numéro ne dépasserait pas le dernier build TestFlight.
 Xcode Cloud archive avec une signature ad hoc, puis signe à l’export avec des
 certificats gérés par Apple : ni le certificat ni le profil du Mac ne servent.
 
-Rejouée sur le Mac avec Xcode 27.2, cette archive ad hoc s’arrête sur « "T4Mobile"
-has entitlements that require signing with a development certificate ». Un projet
-public au même réglage (fichier de droits, signature automatique) construit
-pourtant sur Xcode Cloud avec Xcode 27.2
-([ticket](https://github.com/Marcorable/app-recite_scripts/issues/103)) : seul le
-premier build dira ce qu’il en est pour T4.
+Le build 34 a confirmé la signature normale sur Xcode Cloud, sans
+`T4_XCODE_CLOUD_UNSIGNED_ARCHIVE`. L’erreur d’archive ad hoc rencontrée lors de la
+simulation locale n’a pas été reproduite dans le service Apple. Ne pas activer
+ce contournement dans le workflow validé : l’export local de ce mode perdait le
+droit explicite `keychain-access-groups`.
 
-Si le premier build s’arrête sur ce message, ajouter au workflow la variable
-`T4_XCODE_CLOUD_UNSIGNED_ARCHIVE=1` (non secrète) et relancer. L’archive n’est
-alors plus signée et l’export signe l’application. Essayé sur le Mac : l’IPA
-exportée est valide mais perd le droit `keychain-access-groups`. Le groupe déclaré
-est celui que l’application reçoit par défaut ; vérifier quand même sur l’iPhone
-que la session Clerk survit à la mise à jour avant d’en faire la voie normale.
+## Conserver les artefacts et nettoyer le Mac
+
+Après la preuve **VALID / T4 Interne**, conserver aussi l’archive et l’IPA. La
+commande `deliver` conserve les preuves JSON, mais ne télécharge pas ces deux
+artefacts. Les récupérer dans les artefacts du run Xcode Cloud : l’archive
+`.xcarchive.zip` et l’export `app-store.zip`. L’API expose les actions via
+`ciBuildRuns/<run>/actions`, leurs artefacts via `ciBuildActions/<archive>/artifacts`
+et le lien temporaire de téléchargement via `ciArtifacts/<id>` ; ne pas journaliser
+ce lien.
+
+Vérifier le bundle `fr.emaxconseils.t4`, le numéro du build et l’équipe EMAX dans
+l’export. Extraire l’archive avec `ditto -x -k` sous
+`~/Library/Developer/Xcode/Archives/<date>/` et conserver l’IPA dans
+`build/ios-local/build-N/export/T4Mobile.ipa`. Le nettoyage existant peut alors
+identifier la paire à garder :
+
+```bash
+T4_IOS_DELIVERED_BUILD=N vp run t4:ios:clean
+```
+
+Il retire les anciennes archives T4 et IPA, les Pods et les produits de compilation,
+mais conserve la dernière paire livrée. Relever l’espace libre avant et après.
 
 ## Mettre à jour après un changement de dépendances
 
