@@ -231,6 +231,7 @@ export function SettingsThreadRowsRouteScreen() {
   const [formKey, setFormKey] = useState<string | null>(null);
   const layout = resolveSidebarRowLayout(
     AsyncResult.isSuccess(preferences) ? (preferences.value.threadRowLayout ?? {}) : {},
+    T4_DEFAULT_THREAD_ROW_LAYOUT,
   );
   // The thread list does not track terminals, so the preview leaves them out as the list does.
   const rowLayout = withoutSidebarRowItem(layout, "terminals");
