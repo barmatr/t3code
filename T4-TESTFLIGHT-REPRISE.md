@@ -29,8 +29,10 @@ Xcode Cloud. La clé de signature reste hors dépôt sous
 `~/.config/t4mobile/signing/20261205/`, en accès privé.
 
 Raoul a confirmé son adhésion renouvelée et approuvé la montée vers la Nightly
-5706, après un premier build Xcode Cloud du code actuel. Le workflow existe ;
-ses deux variables privées attendent une connexion Apple dans l’interface.
+5706, après validation d’un premier build Xcode Cloud du code actuel. Le run 33
+a échoué avant compilation : le journal confirme une variable privée encore
+à sa valeur de remplissage. Ses deux variables sont à renseigner dans l’interface,
+qui demande une connexion Apple. Le prochain essai utilisera au moins le numéro 34.
 Voir [la procédure Xcode Cloud](docs/t4/xcode-cloud/README.md).
 
 ## Dernière livraison — 0.1.0 (32), marge de six heures sur les filtres récents
