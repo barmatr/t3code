@@ -24,20 +24,65 @@ installé dans `~/Library/Developer/Xcode/UserData/Provisioning Profiles/`.
 Les deux expirent le **5 décembre 2027 à 14:24:59 UTC**. L’identité de signature
 et le profil propre à `fr.emaxconseils.t4` ont été vérifiés ; cette vérification
 ne constitue pas un nouveau build signé. Aucun ancien certificat n’a été révoqué.
-Preuve locale : `../t4mobile/build/signing-20261205/renewal.json` depuis le worktree
-Xcode Cloud. La clé de signature reste hors dépôt sous
+Preuve locale : `build/signing-20261205/renewal.json`. La clé de signature reste hors dépôt sous
 `~/.config/t4mobile/signing/20261205/`, en accès privé.
 
 Raoul a confirmé son adhésion renouvelée et approuvé la montée vers la Nightly
 5706, après validation d’un premier build Xcode Cloud du code actuel.
 
-## Dernière livraison — 0.1.0 (34), validation de Xcode Cloud
+## Dernière livraison — 0.1.0 (36), Nightly 5706
+
+Le **5 décembre 2026 à 18 h 43 (Paris)**, Apple confirme **VALID / INTERNAL_ONLY /
+IN_BETA_TESTING** pour le build **36** dans **T4 Interne**, UUID
+`fda3c101-3811-4b34-afa2-d6134e35ceab`. Notifications automatiques activées.
+[Livraison](build/xcode-cloud/build-36/deployment.json) ·
+[État Apple](build/xcode-cloud/build-36/apple-final-status.json).
+
+- Source : `c0e5529d7aab3fe4541fb4df907ff1d8d4584106`, branche
+  `t4-mobile-5706`, base `v0.1.14-nightly.20261204.5706` (`5c9b36d97d`).
+  Le dossier principal est maintenant sur cette branche ; `t4-mobile-4682`
+  reste le point de retour, inchangé.
+- Les filtres récents et leur marge de six heures, HOT, Direction agentique,
+  les bandeaux, Amphetamine, le composeur et l’identité T4 sont conservés.
+  Les lignes personnalisables et les polices amont sont reprises avec les
+  valeurs par défaut T4. La recette corrige aussi le nom de la machine avec
+  un seul environnement, les zones de sélection de 44 points et l’aperçu des réglages.
+- Xcode Cloud 27.2 a archivé, signé et livré en **19 min 44 s** écoulées,
+  dont **16 min 58 s** cumulées sur les actions. Aucun build de production
+  n’a été compilé ou signé sur le Mac. Le build 35 précédait le dernier
+  correctif d’aperçu ; le 36 est la version finale de cette montée.
+- Contrôle final : **461 tests**, types de 44 packages, format, lint, Knip et
+  React Compiler réussis ; contrôles incrémentaux réussis après les correctifs
+  visuels. Recette native iPhone Duo / iOS 27.2 sur backend isolé : appairage,
+  questions et réponses, filtres, HOT, classement et réouverture, bandeaux,
+  grand texte, thème sombre, réglages et statut Amphetamine.
+  [Recette et limites](build/upgrades/5706-20261205/RECETTE.md) ·
+  [Audit visuel](build/upgrades/5706-20261205/audit/report/report.md).
+- IPA **66 057 834 octets**, SHA-256
+  `a08aab9ed61d011b16f7a212d1f2752fc05e51675687e02a82ecccdb860f18cc`.
+  Signature EMAX vérifiée, configuration Amphetamine identique à la source privée,
+  OTA et cloud T3 désactivés.
+  [Vérification](build/xcode-cloud/build-36/verification-ipa.json).
+- Archive conservée sous
+  `~/Library/Developer/Xcode/Archives/2026-12-05/T4Mobile Build 36 Archive for T4Mobile on iOS.xcarchive` ;
+  IPA dans `build/ios-local/build-36/export/T4Mobile.ipa`.
+- Nettoyage effectué après disponibilité : **25,9 Gio avant**, **30,5 Gio après**,
+  y compris le retrait des deux worktrees temporaires. Archive et IPA du 36,
+  dépendances du dépôt principal et unique runtime iOS conservés.
+  [Nettoyage](build/xcode-cloud/build-36/cleanup-main.log) ·
+  [Retrait des worktrees](build/xcode-cloud/build-36/cleanup-worktrees.json).
+- Les performances sur le téléphone physique n’ont pas été remesurées : aucun
+  gain chiffré face au build 32 n’est affirmé. La liste ne présente plus d’alerte
+  d’audit automatique ; le bouton Retour natif des réglages garde un avertissement
+  de nom accessible. Aucun serveur réel n’a été modifié.
+
+## Historique — 0.1.0 (34), validation de Xcode Cloud
 
 Le 5 décembre 2026 à 17 h 52 (Paris), le build **34** est confirmé disponible dans
 **T4 Interne**, UUID `5113e8d2-ad8c-4c62-b3db-1e1a91cd576c`. Xcode Cloud a archivé,
 signé et distribué le commit `5a05777994` de `t4-mobile-xcode-cloud`, avec Xcode
 27.2. Ce build valide la nouvelle chaîne sur le code précédent ; il ne contient
-pas encore la Nightly 5706. Preuve locale dans le worktree Xcode Cloud :
+pas encore la Nightly 5706. Preuve conservée dans le dépôt principal :
 `build/xcode-cloud/build-34/deployment.json` et `apple-final-status.json`.
 
 Le run 33 avait échoué avant compilation sur une variable de remplissage.
