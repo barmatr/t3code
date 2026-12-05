@@ -8,7 +8,7 @@ import { AppText } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
 
 // Both states share one height so the heading keeps its size when selection opens.
-const CONTROL_ROW_STYLE = { height: 44 } as const;
+const CONTROL_ROW_STYLE = { height: 44, flexShrink: 0 } as const;
 
 /**
  * T4 : a project heading's selection control. At rest, a round check beside the
