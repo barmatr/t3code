@@ -722,9 +722,7 @@ export function HomeScreen(props: HomeScreenProps) {
         providerInstance={resolveProviderInstance(thread)}
         providers={providersByEnvironmentId.get(thread.environmentId)}
         environmentLabel={
-          multipleEnvironments
-            ? (props.savedConnectionsById[thread.environmentId]?.environmentLabel ?? null)
-            : null
+          props.savedConnectionsById[thread.environmentId]?.environmentLabel ?? null
         }
         environmentMachine={machineByEnvironmentId.get(thread.environmentId)}
         searchMatch={
