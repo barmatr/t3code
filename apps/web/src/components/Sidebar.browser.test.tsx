@@ -1591,8 +1591,7 @@ describe("sidebar thread card layout", () => {
         </div>
       </SidebarProvider>,
     );
-    const working = screen.getByRole("button", { name: "Working 1" });
-    if (working.element().getAttribute("aria-expanded") !== "true") await userEvent.click(working);
+    await expect.element(screen.getByTestId("sidebar-project-folder").first()).toBeVisible();
     for (const state of states) {
       await expect.element(screen.getByText(thread(state).title).first()).toBeVisible();
     }
@@ -1652,6 +1651,87 @@ describe("sidebar thread card layout", () => {
   });
 });
 
+it("folds ordinary projects independently, keeps all their threads and groups multi-project search results", async () => {
+  using stack = new DisposableStack();
+  const previous = getClientSettings();
+  stack.defer(() => __setClientSettingsForTests(previous));
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: false });
+  const first = project("Atlas");
+  const second = project("Vega");
+  vi.mocked(useProjects).mockReturnValue([first, second, project("Empty")]);
+  vi.mocked(useQuietThreadShells).mockReturnValue([
+    ...Array.from({ length: 8 }, (_, i) => threadShell(first.id, i)),
+    threadShell(second.id, 8),
+  ]);
+  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+  await using screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  const atlas = screen.getByRole("button", { name: /^Atlas/ });
+  const vega = screen.getByRole("button", { name: /^Vega/ });
+  await expect.element(atlas).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByTestId("sidebar-project-folder").elements()).toHaveLength(2);
+  await expect.element(screen.getByText("Thread 7", { exact: true }).first()).toBeVisible();
+  await userEvent.click(atlas);
+  await expect.element(atlas).toHaveAttribute("aria-expanded", "false");
+  await expect.element(screen.getByText("Thread 7", { exact: true })).not.toBeInTheDocument();
+  await expect.element(screen.getByText("Thread 8", { exact: true }).first()).toBeVisible();
+  const search = screen.getByRole("combobox", { name: "Search threads" });
+  await search.fill("Thread");
+  await expect.element(atlas).toHaveAttribute("aria-expanded", "true");
+  await userEvent.click(atlas);
+  await userEvent.click(vega);
+  await expect.element(vega).toHaveAttribute("aria-expanded", "false");
+  const results = screen.getByRole("listbox", { name: "Thread search results" });
+  expect(results.getByRole("option").elements()).toHaveLength(0);
+  await userEvent.click(vega);
+  await expect.element(results.getByRole("option")).toBeVisible();
+  await search.fill("Thread 8");
+  expect(screen.getByTestId("sidebar-project-folder").elements()).toHaveLength(0);
+  await search.fill("");
+  await expect.element(atlas).toHaveAttribute("aria-expanded", "false");
+  await userEvent.click(atlas);
+  await expect.element(screen.getByText("Thread 7", { exact: true }).first()).toBeVisible();
+});
+
+it("groups the active and settled shelves when opening Settled reveals a second project", async () => {
+  using stack = new DisposableStack();
+  const previous = getClientSettings();
+  stack.defer(() => __setClientSettingsForTests(previous));
+  __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: false });
+  const atlas = project("Atlas");
+  const vega = project("Vega");
+  vi.mocked(useProjects).mockReturnValue([atlas, vega]);
+  vi.mocked(useQuietThreadShells).mockReturnValue([
+    threadShell(atlas.id, 0),
+    { ...threadShell(vega.id, 1), settledOverride: "settled" },
+  ]);
+  vi.mocked(useServerConfigs).mockReturnValue(
+    new Map([
+      [atlas.environmentId, { environment: { capabilities: {} } } as EnvironmentServerConfig],
+    ]),
+  );
+  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+  await using screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  const shelf = screen.getByRole("button", { name: /^Settled/ });
+  await expect.element(shelf).toHaveAttribute("aria-expanded", "false");
+  expect(screen.getByTestId("sidebar-project-folder").elements()).toHaveLength(0);
+  await userEvent.click(shelf);
+  const vegaHeader = screen.getByRole("button", { name: /^Vega/ });
+  await expect.element(vegaHeader).toHaveAttribute("aria-expanded", "true");
+  await userEvent.click(vegaHeader);
+  await expect.element(screen.getByText("Thread 1", { exact: true })).not.toBeInTheDocument();
+  await expect.element(screen.getByText("Thread 0", { exact: true }).first()).toBeVisible();
+  await userEvent.click(shelf);
+  await expect.element(screen.getByTestId("sidebar-project-folder")).not.toBeInTheDocument();
+});
+
 it("preserves the machine, age, search and independent Hot toggles across Direction agentique", async () => {
   using stack = new DisposableStack();
   stack.defer(() => {
@@ -1661,7 +1741,8 @@ it("preserves the machine, age, search and independent Hot toggles across Direct
   const { agentsProject } = await import("./sidebar/sidebarFilters");
   const { useEnvironmentIdentities } = await import("../state/environments");
   const mac = { ...project(agentsProject.projectId), environmentId: agentsProject.environmentId };
-  const distant = { ...project("remote-project"), environmentId: EnvironmentId.make("remote") };
+  // This remote copy has the exact same id and title as the Mac project.
+  const distant = { ...mac, environmentId: EnvironmentId.make("remote") };
   vi.mocked(useEnvironmentIdentities).mockReturnValue([
     { environmentId: mac.environmentId, label: "Mac" },
     { environmentId: distant.environmentId, label: "T3 distant" },
@@ -1708,9 +1789,13 @@ it("preserves the machine, age, search and independent Hot toggles across Direct
   );
   const machine = screen.getByRole("combobox", { name: "Machine", exact: true });
   const age = screen.getByRole("combobox", { name: "Thread age" });
-  const agents = screen.getByRole("button", { name: "Direction agentique" });
+  const agents = screen.getByRole("button", { name: "Agents", exact: true });
   const hot = screen.getByRole("button", { name: /^Hot:/ });
   const search = screen.getByRole("combobox", { name: "Search threads" });
+  await expect
+    .element(screen.getByText("Remote active", { exact: true }).first())
+    .toBeInTheDocument();
+  expect(screen.getByText(titles[1]!, { exact: true }).query()).toBeNull();
   await machine.selectOptions("remote");
   await age.selectOptions("older5d");
   await userEvent.click(hot);
@@ -1723,6 +1808,8 @@ it("preserves the machine, age, search and independent Hot toggles across Direct
   await userEvent.click(agents);
   await expect.element(hot).toHaveAttribute("aria-pressed", "false");
   await expect.element(search).toHaveValue("");
+  expect(screen.getByText("Remote active", { exact: true }).query()).toBeNull();
+  await expect.element(agents).toHaveAttribute("aria-pressed", "true");
   const list = screen.container.querySelector('[data-slot="scroll-area-viewport"]')!;
   const order = ["Directeurs", titles[2], "Agents", titles[1], "Divers", titles[0]].map((text) =>
     list.textContent!.indexOf(text!),
@@ -1741,6 +1828,34 @@ it("preserves the machine, age, search and independent Hot toggles across Direct
   await expect.element(hot).toHaveAttribute("aria-pressed", "true");
 });
 
+it("keeps Agents available as a destination when only its remote namesake is connected", async () => {
+  using stack = new DisposableStack();
+  stack.defer(() => localStorage.removeItem("t4:sidebar-agents-view"));
+  const { agentsProject } = await import("./sidebar/sidebarFilters");
+  const remote = {
+    ...project(agentsProject.projectId),
+    environmentId: EnvironmentId.make("remote"),
+  };
+  vi.mocked(useProjects).mockReturnValue([remote]);
+  vi.mocked(useQuietThreadShells).mockReturnValue([
+    { ...threadShell(remote.id, 0), environmentId: remote.environmentId },
+  ]);
+  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+  await using screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  const toggle = screen.getByRole("button", { name: "Agents", exact: true });
+  await userEvent.click(toggle);
+  await expect.element(screen.getByText("Environment unavailable")).toBeVisible();
+  expect(screen.getByText("Thread 0", { exact: true }).query()).toBeNull();
+  await expect
+    .element(screen.getByRole("button", { name: "New thread", exact: true }))
+    .toBeDisabled();
+  await userEvent.click(toggle);
+  await expect.element(screen.getByText("Thread 0", { exact: true }).first()).toBeVisible();
+});
 it("filters at each age using the selected message clock and restores all rows", async () => {
   using stack = new DisposableStack();
   vi.setSystemTime(new Date("2026-11-25T10:00:00Z"));

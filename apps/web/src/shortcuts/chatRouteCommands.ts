@@ -1,3 +1,8 @@
+import {
+  agentsProject,
+  isAgentsProject,
+  readAgentsView,
+} from "../components/sidebar/sidebarFilters";
 import { AuthPreviewOperateScope, type EnvironmentId } from "@t3tools/contracts";
 import type { AnyRouter } from "@tanstack/react-router";
 import { msg } from "gt-react";
@@ -73,6 +78,20 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
       ? selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, threadRef) === "preview"
       : false;
   };
+  const readChatProjects = () =>
+    readProjects().filter(
+      (p) => !isAgentsProject({ environmentId: p.environmentId, projectId: p.id }),
+    );
+  const newAgentsThread = () => {
+    if (!readAgentsView()) return false;
+    if (
+      readProjects().some((p) =>
+        isAgentsProject({ environmentId: p.environmentId, projectId: p.id }),
+      )
+    )
+      void handleNewThread(agentsProject);
+    return true;
+  };
   const readThreadContext = () => {
     const lastUsedProjectKey = readLastUsedProjectKey();
     const target = readRouteTarget();
@@ -84,10 +103,10 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
         : drafts.getDraftSession(target.draftId)
       : null;
     return {
-      activeDraftThread,
-      activeThread: activeThread ?? undefined,
+      activeDraftThread: isAgentsProject(activeDraftThread) ? null : activeDraftThread,
+      activeThread: isAgentsProject(activeThread) ? undefined : (activeThread ?? undefined),
       defaultProjectRef: resolveDefaultProjectRef(
-        readProjects(),
+        readChatProjects(),
         useUiStateStore.getState().projectOrder,
         lastUsedProjectKey,
         appAtomRegistry.get(defaultProjectFallbackReadyAtom(lastUsedProjectKey)),
@@ -99,7 +118,7 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
   // Grouped like the sidebar, so the shortcut and the New thread button agree.
   const readProjectGroups = () =>
     buildSidebarProjectSnapshots({
-      projects: readProjects(),
+      projects: readChatProjects(),
       groupScratchProjects: true,
       settings: selectProjectGroupingSettings(getClientSettings()),
       primaryEnvironmentId: appAtomRegistry.get(primaryEnvironmentIdAtom),
@@ -115,6 +134,7 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
 
   const startNewLocal: CommandHandler = (event) => {
     claim(event);
+    if (newAgentsThread()) return;
     // With no current or open project, such as when every project is archived, pick one.
     void startNewThreadFromContext(readThreadContext()).then((started) => {
       if (!started) openCommandPalette({ open: "new-thread-in" });
@@ -149,6 +169,10 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
         void scratch.startScratchThread(environmentId);
       },
       "chat.new": (event) => {
+        if (newAgentsThread()) {
+          claim(event);
+          return;
+        }
         const groups = readProjectGroups();
         if (
           !shouldCreateNewThreadInCurrentProject(

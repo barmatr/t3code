@@ -1,3 +1,4 @@
+import { agentsProject, useAgentsView } from "../sidebar/sidebarFilters";
 import { useNavigate } from "@tanstack/react-router";
 import {
   scopeProjectRef,
@@ -105,7 +106,8 @@ function ThreadCountRows({ counts, id }: { counts: ThreadCounts; id?: string }) 
 }
 
 export function ProjectSwitcher() {
-  const projects = useSidebarProjectGroups();
+  const [agentsView, setAgentsView] = useAgentsView();
+  const projects = useSidebarProjectGroups(agentsProject);
   const filterKeys = useUiStateStore((state) => state.sidebarProjectScopeKeys);
   const recentProjectKeys = useRecentProjectKeys(projects);
   const focusedKey = useUiStateStore((state) => state.sidebarFocusedProjectKey);
@@ -173,6 +175,7 @@ export function ProjectSwitcher() {
         key,
       );
     }
+    if (agentsView) setAgentsView(false);
     clearThreadSelection();
     setFocusedKey(key === ALL_PROJECTS_KEY ? null : key);
     resetSidebarShelves();

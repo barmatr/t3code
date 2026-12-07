@@ -1,5 +1,9 @@
 # Changelog — maintenir-t4
 
+## 2026-12-07 — Dossiers dans les conversations et vue Agents
+
+À la demande de Raoul, Codex a ajouté à la référence de maintenance les règles de regroupement hors Hot et le périmètre de la Direction agentique, aligné sur T4 Mobile. Les prochains portages pourront vérifier le repli des projets et l’aller-retour entre les deux vues.
+
 ## 2026-12-05 — Portage sur la Nightly 5706
 
 À la demande de Raoul, Codex a actualisé les comportements à préserver sur la base 5706. La référence précise la place de l’action « Add project », le report sans date, les dossiers hot complets, le décompte pendant une reconnexion et la priorité de la jauge sur l’icône Issues.

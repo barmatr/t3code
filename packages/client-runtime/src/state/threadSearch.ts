@@ -86,6 +86,9 @@ export interface ThreadSearchResultsState {
  */
 export const ThreadSearchScope = Schema.Struct({
   projectIds: Schema.optionalKey(Schema.Array(ProjectId)),
+  projectIdsByEnvironment: Schema.optionalKey(
+    Schema.Record(Schema.String, Schema.Array(ProjectId)),
+  ),
   environmentLabels: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
   titlesOnly: Schema.optionalKey(Schema.Boolean),
 });
@@ -159,11 +162,15 @@ export function createThreadSearchResultsAtomFamily<E>(options: {
           ? get(options.olderSettledBefore(environmentId))
           : null;
         if (!searchMessages && before === null) continue;
+        const projectIds = scope.projectIdsByEnvironment
+          ? scope.projectIdsByEnvironment[environmentId]
+          : scope.projectIds;
+        if (scope.projectIdsByEnvironment && !projectIds?.length) continue;
         const label = scope.environmentLabels?.[environmentId];
         const result = get(
           options.getSearchAtom(environmentId, {
             query,
-            ...(scope.projectIds === undefined ? {} : { projectIds: scope.projectIds }),
+            ...(projectIds === undefined ? {} : { projectIds }),
             ...(before === null
               ? {}
               : {

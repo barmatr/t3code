@@ -1,3 +1,4 @@
+import type { ScopedProjectRef } from "@t3tools/contracts";
 import { useMessages } from "gt-react";
 
 import { orderItemsByPreferredIds, sortSidebarV2ProjectGroups } from "../components/Sidebar.logic";
@@ -11,8 +12,13 @@ import { useDelegatedUnderParent, useProjects, useQuietThreadShells } from "../s
 import { legacyProjectCwdPreferenceKey, useUiStateStore } from "../uiStateStore";
 import { useClientSettings } from "./useSettings";
 
-export function useSidebarProjectGroups() {
-  const projects = useProjects();
+export function useSidebarProjectGroups(exclude?: ScopedProjectRef) {
+  const allProjects = useProjects();
+  const projects = exclude
+    ? allProjects.filter(
+        (p) => p.id !== exclude.projectId || p.environmentId !== exclude.environmentId,
+      )
+    : allProjects;
   // Activity order lags a running thread's streaming ticks until its next
   // real change; reading every tick re-rendered the whole sidebar with it.
   const threads = useQuietThreadShells();

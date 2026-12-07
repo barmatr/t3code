@@ -1,12 +1,20 @@
 import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { useLocalStorage } from "../../hooks/useLocalStorage";
+import { readLocalStorageValue, useLocalStorage } from "../../hooks/useLocalStorage";
 import { THREAD_AGE_OPTIONS } from "./thread-age";
 
 export const agentsProject = {
   environmentId: EnvironmentId.make("0a16ae11-4b0b-47f1-851d-5c4272f6f64f"),
   projectId: ProjectId.make("mcp:849be1d4-c343-428a-946d-a411d3f33a54"),
 };
+export function isAgentsProject(
+  ref: { environmentId: EnvironmentId; projectId: ProjectId } | undefined | null,
+) {
+  return (
+    ref?.environmentId === agentsProject.environmentId && ref.projectId === agentsProject.projectId
+  );
+}
+
 const roleLabels = ["Directeurs", "Agents", "Divers"] as const;
 
 export function agentRole(title: string) {
@@ -40,5 +48,7 @@ export const useSidebarAgeBasis = () =>
   useLocalStorage("t4:sidebar-age-basis", "assistant_reply", basisSchema);
 export const useSidebarAge = () => useLocalStorage("t4:sidebar-age", "all", ageSchema);
 export const useSidebarMachine = () => useLocalStorage("t4:sidebar-machine", "", Schema.String);
-export const useAgentsView = () => useLocalStorage("t4:sidebar-agents-view", false, Schema.Boolean);
+const agentsViewKey = "t4:sidebar-agents-view";
+export const useAgentsView = () => useLocalStorage(agentsViewKey, false, Schema.Boolean);
+export const readAgentsView = () => readLocalStorageValue(agentsViewKey, false, Schema.Boolean);
 export const useAgentsHot = () => useLocalStorage("t4:sidebar-agents-hot", false, Schema.Boolean);
