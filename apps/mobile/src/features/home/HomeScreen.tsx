@@ -465,7 +465,10 @@ export function HomeScreen(props: HomeScreenProps) {
   const pendingOrder = usePendingThreadOrder();
   const {
     layout: threadListV2Layout,
-    items: baseThreadListItems,
+    allItems: baseThreadListItems,
+    items: visibleThreadListItems,
+    toggleProjectGroup,
+    expandProjectGroup,
     contentOnlyThreadKeys,
     olderSettledShelf,
     ageFilter,
@@ -499,8 +502,8 @@ export function HomeScreen(props: HomeScreenProps) {
   });
   const agentsTab = props.fixedScope !== undefined;
   const threadListV2Items = useMemo(
-    () => groupAgentsHomeItems(baseThreadListItems, agentsTab),
-    [baseThreadListItems, agentsTab],
+    () => groupAgentsHomeItems(visibleThreadListItems, agentsTab),
+    [visibleThreadListItems, agentsTab],
   );
   const shortcutItems = useMemo(
     () =>
@@ -552,6 +555,7 @@ export function HomeScreen(props: HomeScreenProps) {
   );
   const checkedForSettle = checkedThreadsForSettle(selectableForSettle, uncheckedForSettle);
   const startSettleSelection = (projectKey: string) => {
+    expandProjectGroup(projectKey);
     setUncheckedForSettle(new Set());
     setSettleProjectKey(projectKey);
   };
@@ -606,6 +610,12 @@ export function HomeScreen(props: HomeScreenProps) {
       return (
         <ThreadListV2ProjectHeader
           title={item.title}
+          expanded={item.expanded}
+          disabled={settlingSelection}
+          onToggle={() => {
+            if (selecting) setSettleProjectKey(null);
+            toggleProjectGroup(item.key);
+          }}
           dimmed={settleGroup !== undefined && !selecting}
           trailing={
             canSettle || selecting ? (

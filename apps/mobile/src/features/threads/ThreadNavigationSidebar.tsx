@@ -282,6 +282,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const {
     layout: threadListV2Layout,
     items: threadListV2Items,
+    toggleProjectGroup,
     contentOnlyThreadKeys,
     olderSettledShelf,
     ageFilter,
@@ -395,7 +396,13 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   const renderListItem = ({ item }: { readonly item: SidebarListItem }) => {
     switch (item.type) {
       case "v2-project-header":
-        return <ThreadListV2ProjectHeader title={item.title} />;
+        return (
+          <ThreadListV2ProjectHeader
+            title={item.title}
+            expanded={item.expanded}
+            onToggle={() => toggleProjectGroup(item.key)}
+          />
+        );
       case "v2-pending": {
         const pendingScopeKey = scopedProjectKey(
           item.pendingTask.environmentId,

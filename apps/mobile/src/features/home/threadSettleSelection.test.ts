@@ -14,7 +14,7 @@ const row = (environmentId: EnvironmentId, id: string) =>
     item: { thread: { environmentId, id: ThreadId.make(id) } },
   }) as unknown as ThreadListV2ListItem;
 const header = (key: string) =>
-  ({ type: "v2-project-header", key, title: key }) satisfies ThreadListV2ListItem;
+  ({ type: "v2-project-header", key, title: key, expanded: true }) satisfies ThreadListV2ListItem;
 
 it("groups each project's listed rows under its heading, above Settled only", () => {
   const items = [

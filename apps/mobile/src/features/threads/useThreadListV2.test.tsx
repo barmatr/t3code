@@ -783,6 +783,35 @@ it("hot ignores age, preserves project/environment/search, and reacts to real Do
   expect(current!.ageFiltered).toBe(false);
   expect(current!.projectGrouped).toBe(true);
   expect(current!.items.filter((item) => item.type === "v2-project-header")).toHaveLength(3);
+  const allHotItems = current!.allItems;
+  await act(async () => current!.toggleProjectGroup("v2-project:local"));
+  expect(new Set(ids())).toEqual(new Set(["waiting", "other-project"]));
+  expect(current!.allItems).toBe(allHotItems);
+  expect(current!.items.find((item) => item.key === "v2-project:local")).toMatchObject({
+    expanded: false,
+  });
+  // Repli de présentation : un filtre de projet explicite (comme Agents) reste complet.
+  await render({ ...hot, projectRefs: [{ environmentId: env, projectId }] });
+  expect(ids()).toEqual(["approval", "unread", "local-draft", "local-queued"]);
+  await render(input);
+  expect(ids()).toEqual([]);
+  await render(hot);
+  expect(new Set(ids())).toEqual(new Set(["waiting", "other-project"]));
+  await render({ ...hot, searchQuery: "unread", searchMatches: new Map([[`${env}:unread`, {}]]) });
+  expect(ids()).toEqual([]);
+  expect(current!.items).toEqual([
+    expect.objectContaining({ key: "v2-project:local", expanded: false }),
+  ]);
+  // Changer de vue puis revenir conserve le repli dans le registre de la session.
+  await act(async () => root.render(null));
+  await render(hot);
+  expect(new Set(ids())).toEqual(new Set(["waiting", "other-project"]));
+  await act(async () => current!.expandProjectGroup("v2-project:local"));
+  expect(current!.items).toBe(current!.allItems);
+  expect(new Set(ids())).toEqual(
+    new Set(["approval", "unread", "waiting", "other-project", "local-draft", "local-queued"]),
+  );
+
   await act(async () =>
     registry.set(
       testPreferencesAtom,

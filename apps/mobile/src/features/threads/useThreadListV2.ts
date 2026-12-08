@@ -1,4 +1,6 @@
 import { useFormattingLocale } from "../../i18n/formattingLocale";
+import { useAtomSet, useAtomValue } from "@effect/atom-react";
+import { collapsedProjectGroupsAtom } from "../../state/project-group-collapse";
 import type { OlderSettledScope } from "@t3tools/client-runtime/state/threads";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { SnoozePresetSetting } from "@t3tools/contracts/settings";
@@ -13,6 +15,7 @@ import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import {
   buildThreadListV2Items,
   buildThreadListV2ListItems,
+  collapseThreadListV2ProjectGroups,
   getThreadListV2OrderedSection,
   groupThreadListV2ItemsByProject,
   resolveThreadListV2SnoozePresetsByEnvironment,
@@ -389,7 +392,7 @@ export function useThreadListV2(input: {
       messages,
     ],
   );
-  const items = useMemo(() => {
+  const allItems = useMemo(() => {
     const orderedItems = input.prioritizeFollowUp
       ? sortFollowUpListItems(ungroupedItems)
       : ungroupedItems;
@@ -420,9 +423,33 @@ export function useThreadListV2(input: {
     projectGroups,
     projectOrder,
   ]);
+  const collapsedProjectGroups = useAtomValue(collapsedProjectGroupsAtom);
+  const setCollapsedProjectGroups = useAtomSet(collapsedProjectGroupsAtom);
+  const items = useMemo(
+    () => collapseThreadListV2ProjectGroups(allItems, collapsedProjectGroups),
+    [allItems, collapsedProjectGroups],
+  );
+  const toggleProjectGroup = (key: string) => {
+    setCollapsedProjectGroups((current) => {
+      const next = new Set(current);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+  };
+  const expandProjectGroup = (key: string) => {
+    setCollapsedProjectGroups((current) => {
+      if (!current.has(key)) return current;
+      const next = new Set(current);
+      next.delete(key);
+      return next;
+    });
+  };
   return {
     layout,
     items,
+    allItems,
+    toggleProjectGroup,
+    expandProjectGroup,
     projectGrouped: groupByProject,
     ageFiltered,
     contentOnlyThreadKeys,
