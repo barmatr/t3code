@@ -76,8 +76,8 @@ autoriser APNs **Production** pour `fr.emaxconseils.t4` dans l’équipe EMAX.
 Depuis le Mac, garder ces fichiers dans `~/.config/t4mobile/apns/`, hors dépôt,
 avec des permissions `600` :
 
-- `credentials.json`, par exemple `{"keyId":"ABCDEFGHIJ","teamId":"GY9P9U75F3"}`
-  avec l’identifiant réel de la clé.
+- `credentials.json`, avec les champs `keyId` et `teamId` renseignés avec
+  les identifiants de la clé et de l’équipe EMAX.
 - `AuthKey_<keyId>.p8`, téléchargé chez Apple.
 - Un fichier d’essai, par exemple `duo-token.txt`, contenant uniquement le
   jeton obtenu lors de la recette du build 37 sur le Duo.
@@ -214,8 +214,8 @@ requiert une session systemd qui reste active après déconnexion, comme T3.
    Copier uniquement `credentials.json` et la clé APNs `.p8` associée depuis le
    Mac par SSH/SCP. Ne pas copier la session du Mac ni la clé App Store Connect.
 2. Copier `build/t4-push/service.mjs` dans `~/.local/share/t4-push/service.mjs`.
-   Créer `~/.local/share/t4-push/node` comme lien vers un Node 26 disponible
-   pour `agent`. Installer `scripts/t4/notifications/t4-push.service` dans
+   Créer `~/.local/share/t4-push/node` comme lien vers Node avec `WebSocket`
+   global. Node 22.23.3 (`/usr/bin/node`) a été vérifié sur ce VPS. Installer `scripts/t4/notifications/t4-push.service` dans
    `~/.config/systemd/user/`, puis exécuter `systemctl --user daemon-reload` et
    `systemctl --user enable --now t4-push.service`.
 3. Sur le Mac, ajouter au JSON `emitter.json` la propriété

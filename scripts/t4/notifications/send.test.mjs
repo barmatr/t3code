@@ -11,13 +11,13 @@ NodeTest.test("the APNs JWT uses ES256 with an IEEE P1363 signature and Apple cl
   const jwt = providerToken({
     key: privateKey,
     keyId: "ABCDEFGHIJ",
-    teamId: "GY9P9U75F3",
+    teamId: "ZXYWVUTSRQ",
     now: 1_800_000_000_999,
   });
   const [header, claims, signature] = jwt.split(".");
   const decode = (part) => JSON.parse(Buffer.from(part, "base64url").toString("utf8"));
   NodeAssert.deepEqual(decode(header), { alg: "ES256", kid: "ABCDEFGHIJ" });
-  NodeAssert.deepEqual(decode(claims), { iss: "GY9P9U75F3", iat: 1_800_000_000 });
+  NodeAssert.deepEqual(decode(claims), { iss: "ZXYWVUTSRQ", iat: 1_800_000_000 });
   const bytes = Buffer.from(signature, "base64url");
   NodeAssert.equal(bytes.length, 64);
   NodeAssert.ok(
