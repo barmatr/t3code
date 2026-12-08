@@ -55,6 +55,7 @@ import {
   threadListShowsMultipleEnvironments,
   sortFollowUpListItems,
   groupThreadListV2ItemsByProject,
+  collapseThreadListV2ProjectGroups,
   type ThreadListV2ListItem,
 } from "./threadListV2";
 
@@ -2369,6 +2370,22 @@ it("preserves follow-up order when grouping with local work, and counts displaye
           : "header",
     ),
   ).toEqual(["header", "approval", "local", "ready"]);
+
+  expect(grouped[0]).toMatchObject({ expanded: true });
+  expect(collapseThreadListV2ProjectGroups(grouped, new Set())).toBe(grouped);
+  const settled = {
+    type: "v2-settled-shelf",
+    key: "v2-settled-shelf",
+    count: 1,
+    expanded: true,
+    disabled: false,
+  } as const;
+  const folded = collapseThreadListV2ProjectGroups(
+    [...grouped, settled, ...threadRows],
+    new Set(["v2-project:project"]),
+  );
+  expect(folded).toEqual([{ ...grouped[0], expanded: false }, settled, ...threadRows]);
+  expect(threadListV2ListItemsAreEqual(grouped[0]!, folded[0]!)).toBe(false);
   expect(threadListShowsMultipleEnvironments(grouped)).toBe(false);
   expect(threadListShowsMultipleEnvironments([])).toBe(false);
   expect(

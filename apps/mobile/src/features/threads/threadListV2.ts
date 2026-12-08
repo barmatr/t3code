@@ -703,7 +703,28 @@ export type ThreadListV2ListItem =
   | ThreadListV2WorkingShelfListItem
   | ThreadListV2SnoozedShelfListItem
   | ThreadListV2SettledShelfListItem
-  | { readonly type: "v2-project-header"; readonly key: string; readonly title: string };
+  | {
+      readonly type: "v2-project-header";
+      readonly key: string;
+      readonly title: string;
+      readonly expanded: boolean;
+    };
+
+export function collapseThreadListV2ProjectGroups(
+  items: ReadonlyArray<ThreadListV2ListItem>,
+  collapsedKeys: ReadonlySet<string>,
+): ReadonlyArray<ThreadListV2ListItem> {
+  if (collapsedKeys.size === 0) return items;
+  let collapsed = false;
+  return items.flatMap<ThreadListV2ListItem>((item) => {
+    if (item.type === "v2-project-header") {
+      collapsed = collapsedKeys.has(item.key);
+      return [collapsed ? { ...item, expanded: false } : item];
+    }
+    if (item.type !== "v2-thread" && item.type !== "v2-pending") collapsed = false;
+    return collapsed ? [] : [item];
+  });
+}
 
 export function groupThreadListV2ItemsByProject(
   items: ReadonlyArray<ThreadListV2ListItem>,
@@ -751,7 +772,12 @@ export function groupThreadListV2ItemsByProject(
         compareStableKeys(left, right),
     );
   return orderedGroups.flatMap(([key, group]) => [
-    { type: "v2-project-header" as const, key: `v2-project:${key}`, title: group.title },
+    {
+      type: "v2-project-header" as const,
+      key: `v2-project:${key}`,
+      title: group.title,
+      expanded: true,
+    },
     ...group.rows.map((item, index) =>
       item.type === "v2-thread" || item.type === "v2-pending"
         ? { ...item, showTrailingDivider: index < group.rows.length - 1 }
@@ -781,7 +807,10 @@ export function threadListV2ListItemsAreEqual(
   switch (item.type) {
     case "v2-project-header":
       return (
-        previous.type === item.type && previous.key === item.key && previous.title === item.title
+        previous.type === item.type &&
+        previous.key === item.key &&
+        previous.title === item.title &&
+        previous.expanded === item.expanded
       );
     case "v2-thread":
       return (

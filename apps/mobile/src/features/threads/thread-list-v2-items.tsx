@@ -118,7 +118,39 @@ export function ThreadListV2ProjectHeader(props: {
   /** T4 : the project's settle-selection control, beside its name. */
   readonly trailing?: ReactNode;
   readonly dimmed?: boolean;
+  readonly expanded?: boolean;
+  readonly onToggle?: () => void;
+  readonly disabled?: boolean;
 }) {
+  if (props.onToggle) {
+    return (
+      <View
+        className="flex-row items-center gap-2 px-5 pt-2"
+        style={props.dimmed ? { opacity: 0.4 } : undefined}
+      >
+        <Pressable
+          className="min-w-0 flex-1 flex-row items-center gap-2 active:opacity-70"
+          style={{ minHeight: 44 }}
+          accessibilityRole="button"
+          accessibilityLabel={props.title}
+          accessibilityState={{ expanded: props.expanded, disabled: props.disabled === true }}
+          disabled={props.disabled}
+          onPress={props.onToggle}
+        >
+          <SymbolView
+            name={props.expanded ? "chevron.down" : "chevron.right"}
+            size={12}
+            tintColorClassName="accent-foreground-muted"
+          />
+          <Text className="min-w-0 shrink text-sm font-t3-bold text-foreground-muted">
+            {props.title}
+          </Text>
+          <View className="h-px min-w-6 flex-1 bg-border" />
+        </Pressable>
+        {props.trailing}
+      </View>
+    );
+  }
   return (
     <View
       className="flex-row items-center gap-3 px-5 pb-2 pt-4"
