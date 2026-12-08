@@ -40,7 +40,70 @@ droit APNs du profil local. Xcode Cloud signe avec ses propres profils.
 Raoul a confirmé son adhésion renouvelée et approuvé la montée vers la Nightly
 5706, après validation d’un premier build Xcode Cloud du code actuel.
 
-## Dernière livraison — 0.1.0 (37), notifications système et groupes repliables
+## Dernière livraison — 0.1.0 (38), émetteur de notifications système T4
+
+Le **8 décembre 2026 à 23 h 14 (Paris)**, Apple confirme le build **38**
+**VALID / INTERNAL_ONLY / IN_BETA_TESTING**, associé à **T4 Interne** avec
+le compte de Raoul. UUID Apple `66021a88-718b-4719-9f6b-2c523faee9dd`.
+Les notifications automatiques de TestFlight sont activées.
+[État du groupe](build/xcode-cloud/build-38/testflight-group.json) ·
+[Livraison](build/xcode-cloud/build-38/deployment.json).
+
+Le build ajoute l’inscription à l’émetteur T4 et les quatre réglages dans
+**Réglages → Notifications système**. L’écran indique l’état de l’inscription
+sur le Mac, la copie vers le serveur distant et la dernière erreur. Le jeton
+APNs est transmis par HTTPS dans le tailnet et reste privé.
+
+- Source iOS `9da41f5d479b04afdc961ade4cbf44fa879f7561`, branche
+  `t4-mobile-push` sur `fork`. Run Xcode Cloud 27.2
+  `21c8c1f3-f164-4c90-8700-8f3c41f48105`. La réinstallation des émetteurs
+  est fiabilisée par `5be818b6e6`, qui concerne uniquement le service et sa
+  procédure. Les actions Archive et TestFlight sont réussies en **40 min
+  23 s** écoulées, dont **39 min 52 s** cumulées sur les actions.
+  [Run Xcode Cloud](build/xcode-cloud/build-38/xcode-cloud-run.json).
+- Le LaunchAgent du Mac et l’unité `t4-push.service` de `agent` sur le VPS
+  sont synchronisés avec leur T3 officiel. Un vrai tour terminé sur chaque
+  machine a produit l’événement attendu dans son journal. L’inscription
+  d’essai, ses quatre préférences et son retrait ont été répliqués par SSH.
+  [Recette Mac](build/xcode-cloud/build-38/mac-emitter.log) ·
+  [Recette VPS](build/xcode-cloud/build-38/remote-real-turn.log) ·
+  [Réplication](build/xcode-cloud/build-38/replication.log).
+- La clé APNs de production, limitée à T4, est installée sur le Mac et sous
+  `agent` sur le VPS. Depuis chaque machine, Apple a renvoyé le rejet attendu
+  `BadDeviceToken` avec un jeton factice. Puis un tour réel sur chaque
+  serveur a déclenché une requête automatique vers APNs et obtenu le rejet
+  attendu pour un appareil de recette fictif. Cette inscription a été retirée.
+  [Recette T3 → APNs](build/xcode-cloud/build-38/emitter-apns-integration.log) ·
+  [Essai APNs du Mac](build/xcode-cloud/build-38/apns-mac.log) ·
+  [Essai APNs du VPS](build/xcode-cloud/build-38/apns-vps.log).
+- Avec le build 37 installé sur le Duo et l’iPhone verrouillé, un tour du
+  Mac et un tour du VPS ont déclenché des notifications automatiques
+  acceptées par APNs aux heures 23 h 14 et 23 h 15 (Paris). Le jeton réel
+  a été inscrit temporairement pour cet essai, puis retiré des deux
+  registres. L’affichage sur l’écran verrouillé reste à confirmer. L’autre
+  fil de recette signale que le build 37 au premier plan a reçu un push
+  manuel sans bannière système. Le passage au build 38, son inscription
+  par Tailscale et le comportement au premier plan du 38 restent à vérifier.
+  [Livraison automatique à APNs](build/xcode-cloud/build-38/duo-automated-delivery.log) ·
+  [Installation, vérification et retrait](docs/t4/notifications-push/README.md).
+- Format, lint, Knip, typecheck des 44 paquets, React Compiler et tests
+  incrémentaux réussis. Les tests hors réseau couvrent le contrat APNs, le
+  registre, les quatre événements, le démarrage et la reconnexion.
+  [Contrôles du dépôt](build/xcode-cloud/build-38/check-final-branch.log) ·
+  [Tests hors réseau](build/xcode-cloud/build-38/push-offline.log).
+- L’IPA et le profil de distribution portent `aps-environment = production`.
+  La signature et l’origine Tailscale embarquée ont été vérifiées. IPA
+  **66 074 259 octets**, conservée dans
+  `build/ios-local/build-38/export/T4Mobile.ipa`. Archive sous
+  `~/Library/Developer/Xcode/Archives/2026-12-08/T4Mobile Build 38 Archive for T4Mobile on iOS.xcarchive`.
+  [Vérification de l’IPA](build/xcode-cloud/build-38/verification-ipa.json) ·
+  [Empreintes des artefacts Apple](build/xcode-cloud/build-38/artifact-checksums.json).
+- Nettoyage après confirmation Apple. Espace libre de **9,0 à 9,7 Gio**,
+  avec retrait de la paire 37 et des téléchargements en double. La paire 38
+  et l’unique runtime iOS 27.2 sont conservés.
+  [Journal du nettoyage](build/xcode-cloud/build-38/cleanup-main.log).
+
+## Historique — 0.1.0 (37), notifications système et groupes repliables
 
 Le **8 décembre 2026 à 20 h 42 (Paris)**, Apple confirme **VALID / INTERNAL_ONLY /
 IN_BETA_TESTING** pour le build **37**. Le build et le compte de Raoul figurent
