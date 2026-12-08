@@ -1,0 +1,14 @@
+[Unit]
+Description=T4 Mobile system notifications
+
+[Service]
+Type=simple
+ExecStart=%h/.local/share/t4-push/node %h/.local/share/t4-push/service.mjs
+Restart=always
+RestartSec=10
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=default.target
