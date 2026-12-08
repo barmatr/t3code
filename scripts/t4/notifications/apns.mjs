@@ -5,7 +5,6 @@ import * as NodePath from "node:path";
 
 const ORIGIN = "https://api.push.apple.com";
 const TOPIC = "fr.emaxconseils.t4";
-const TEAM = "GY9P9U75F3";
 const TITLES = new Map([
   ["approval", "Validation en attente"],
   ["question", "Question en attente"],
@@ -85,8 +84,8 @@ export function credentials(directory) {
   const { keyId, teamId } = JSON.parse(
     readPrivateFile(NodePath.join(directory, "credentials.json")),
   );
-  if (teamId !== TEAM || !/^[A-Z0-9]{10}$/.test(keyId)) {
-    throw new Error("Identifiants de clé APNs et d’équipe EMAX attendus.");
+  if (![keyId, teamId].every((id) => typeof id === "string" && /^[A-Z0-9]{10}$/.test(id))) {
+    throw new Error("Identifiants de clé APNs et d’équipe Apple attendus.");
   }
   const key = NodeCrypto.createPrivateKey(
     readPrivateFile(NodePath.join(directory, `AuthKey_${keyId}.p8`)),
