@@ -480,6 +480,7 @@ const config: ExpoConfig = {
     t4SystemPushEnabled: enableT4SystemPush,
     amphetamineStatusOrigin: repoEnv.T4_AMPHETAMINE_STATUS_ORIGIN,
     amphetamineEnvironmentId: repoEnv.T4_AMPHETAMINE_ENVIRONMENT_ID,
+    t4PushOrigin: repoEnv.T4_PUSH_ORIGIN ?? repoEnv.T4_AMPHETAMINE_STATUS_ORIGIN,
     relay: {},
     clerk: {},
     observability: {},

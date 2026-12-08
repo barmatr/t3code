@@ -47,6 +47,9 @@
         "verify-windows-desktop-artifact.ts",
         // T4 : appelés par t4/ios-local.sh et la reprise TestFlight.
         "t4/*.mjs",
+        "t4/notifications/send.mjs",
+        "t4/notifications/service.mjs",
+        "t4/notifications/vite.config.ts",
       ],
       "ignoreDependencies": ["esbuild"],
       // The `t3` npm package's files: copied into the package, never imported.
