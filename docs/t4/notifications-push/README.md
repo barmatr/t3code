@@ -95,7 +95,7 @@ retardé. Les tests hors réseau se lancent avec
 
 Le prochain lot créera l’émetteur T4, écoutera les serveurs T3 officiels et
 enregistrera le jeton via Tailscale. Dans l’app, `publishDeviceToken` dans
-[`deviceToken.ts`](../../../apps/mobile/src/features/system-push/deviceToken.ts)
+[deviceToken.ts](../../../apps/mobile/src/features/system-push/deviceToken.ts)
 est le point commun au premier jeton et à ses renouvellements. Le service pourra
 s’abonner à cet état en tenant compte du retrait de l’autorisation. Le jeton
 reste actuellement dans la mémoire de l’app et sa copie est manuelle.

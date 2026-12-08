@@ -3,15 +3,17 @@
 Demande de Raoul du 25 novembre 2026 : livrer un build TestFlight sans compiler ni
 signer sur le Mac. Préparé sur la branche `t4-mobile-xcode-cloud`.
 
-**État au 5 décembre 2026 : build 36 disponible dans T4 Interne.** Le workflow
+**Le build 37 est disponible dans T4 Interne depuis le 8 décembre 2026.** Le workflow
 `TestFlight interne`, relié à `barmatr/t3code`, a réussi l’archive, la signature
 et la distribution avec Xcode 27.2, en lancement manuel et audience
 `INTERNAL_ONLY`. Les deux variables Amphetamine sont enregistrées comme secrets
 et leur présence dans l’IPA a été vérifiée sans les afficher.
-Preuve locale : `build/xcode-cloud/build-36/deployment.json` dans le dépôt principal.
+Preuves locales dans `build/xcode-cloud/build-37/`. `deployment.json` décrit
+la livraison, `testflight-group.json` confirme le groupe, et
+`verification-ipa.json` détaille la signature et le droit APNs.
 
-La montée 5706 est livrée sur `t4-mobile-5706` (source `c0e5529d7a`).
-Le prochain numéro sera **37 au minimum**. Le build 34 avait validé la chaîne
+Le build 37 vient de `t4-mobile-push` (source `ba3bcbde65`) et inclut les
+notifications système APNs et les groupes repliables sur la base de la Nightly 5706. Le prochain numéro sera **38 au minimum**. Le build 34 avait validé la chaîne
 sur le code précédent ; le 33 avait échoué sur une valeur de remplissage.
 Le compte Apple et la signature locale ont été renouvelés.
 La chaîne locale de [T4-TESTFLIGHT-REPRISE.md](../../../T4-TESTFLIGHT-REPRISE.md)
@@ -102,6 +104,11 @@ numéro ne dépasserait pas le dernier build TestFlight.
 Xcode Cloud archive avec une signature ad hoc, puis signe à l’export avec des
 certificats gérés par Apple : ni le certificat ni le profil du Mac ne servent.
 
+Depuis l’activation de Push sur l’App ID EMAX, l’IPA signée pour TestFlight
+porte `aps-environment = production`. Le profil Apple embarqué porte la même
+valeur. Les prochains exports doivent être vérifiés après signature.
+[Configuration des notifications système](../notifications-push/README.md).
+
 Le build 34 a confirmé la signature normale sur Xcode Cloud, sans
 `T4_XCODE_CLOUD_UNSIGNED_ARCHIVE`. L’erreur d’archive ad hoc rencontrée lors de la
 simulation locale n’a pas été reproduite dans le service Apple. Ne pas activer
@@ -118,8 +125,8 @@ artefacts. Les récupérer dans les artefacts du run Xcode Cloud : l’archive
 et le lien temporaire de téléchargement via `ciArtifacts/<id>` ; ne pas journaliser
 ce lien.
 
-Vérifier le bundle `fr.emaxconseils.t4`, le numéro du build et l’équipe EMAX dans
-l’export. Extraire l’archive avec `ditto -x -k` sous
+Vérifier le bundle `fr.emaxconseils.t4`, le numéro du build, l’équipe EMAX et
+les droits signés dans l’export. Extraire l’archive avec `ditto -x -k` sous
 `~/Library/Developer/Xcode/Archives/<date>/` et conserver l’IPA dans
 `build/ios-local/build-N/export/T4Mobile.ipa`. Le nettoyage existant peut alors
 identifier la paire à garder :

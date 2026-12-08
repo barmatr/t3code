@@ -59,8 +59,8 @@ son fil parent comme sur le Mac.
 
 ## Fonctionnement
 
-Aucun service ni push : T4 lit l’état des fils dans le flux que l’app ouvre déjà
-vers chaque environnement (`orchestration.subscribeShell`), via Tailscale. À
+Les bandeaux lisent l’état des fils dans le flux que T4 ouvre directement vers
+chaque environnement (`orchestration.subscribeShell`), via Tailscale. À
 chaque mise à jour, le coordinateur compare l’état précédent et le nouvel état de
 chaque fil, puis le filtre décide s’il y a une alerte.
 
@@ -137,8 +137,9 @@ de 8 à 16 secondes. Le contraste du liseré sur l’écran du Duo reste à vér
 
 ## Limites
 
-- Rien n’arrive quand T4 est fermé ou en arrière-plan : iOS suspend l’app et le
-  flux. Les notifications système exigeraient le circuit push, absent de T4.
+- iOS peut suspendre le flux des bandeaux lorsque T4 passe en arrière-plan.
+  La réception par APNs est prévue pour ce cas. L’émetteur des événements T3
+  reste à réaliser. [Notifications système](../notifications-push/README.md).
 - La pastille est posée sur la barre d’onglets de l’iPhone. La colonne d’onglets
   latérale (iPad, Duo) ne l’affiche pas encore.
 - Sur iOS, la pastille sans chiffre est une pastille rouge vide : React Native
