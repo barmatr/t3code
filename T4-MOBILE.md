@@ -27,13 +27,16 @@ le formulaire ou le scan QR dans l’app, avec un nouvel appairage par environne
 Les liens/QR d’appairage officiels T3 sont lisibles par le scan T4. Un lien `t4code://`
 peut ouvrir directement T4. Ne pas publier de lien d’appairage contenant un jeton.
 
-Le client conserve le flux de conversation temps réel lorsque l’app est active ;
-son fonctionnement sur l’iPhone de Raoul reste à vérifier. Cette
-version ne déclare pas les capacités push, widgets, Live Activities, réception par
-extension ou Sign in with Apple. Depuis le build 29, T4 affiche ses propres alertes
-quand l’app est ouverte (bandeau, pastille sur Discussions, réglages) :
-[docs/t4/alertes-dans-l-app](docs/t4/alertes-dans-l-app/README.md). L’app officielle conserve ces usages. Le service
-T3 Connect/Clerk et la télémétrie cloud ne sont pas configurés ici. Si un serveur
+Le client conserve le flux de conversation en temps réel lorsque l’app est active.
+Depuis le build 29, T4 affiche ses propres alertes quand l’app est ouverte
+(bandeau, pastille sur Discussions, réglages).
+[Alertes dans l’app](docs/t4/alertes-dans-l-app/README.md). L’app officielle conserve
+ces usages. À partir du build 37, T4 prépare la réception des notifications système
+via APNs en production. L’émetteur des événements T3 reste à réaliser.
+[Notifications système](docs/t4/notifications-push/README.md).
+Widgets, Live Activities, réception par extension et Sign in with Apple restent
+désactivés. Le service T3 Connect/Clerk et la télémétrie cloud restent désactivés.
+Si un serveur
 n’est accessible que via T3 Connect, son accès depuis ce build reste à valider ;
 prévoir une route directe accessible à l’iPhone (réseau local, VPN/tailnet ou HTTPS).
 Aucun serveur ni appairage existant n’a été modifié pendant cette préparation.

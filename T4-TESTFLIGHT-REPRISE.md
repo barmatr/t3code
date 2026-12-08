@@ -19,9 +19,9 @@ technique non résolu, indiquer l’étape restante sans annoncer le build comme
 
 Sur accord de Raoul, un nouveau certificat Apple Distribution EMAX a été créé
 par l’API et importé avec sa clé privée dans le Trousseau du Mac. Le profil
-**T4 Mobile App Store 2026-12**, UUID `712ab2cd-aeb9-429c-9f7a-e53dc09fbf0f`, est
-installé dans `~/Library/Developer/Xcode/UserData/Provisioning Profiles/`.
-Les deux expirent le **5 décembre 2027 à 14:24:59 UTC**. L’identité de signature
+**T4 Mobile App Store 2026-12**, UUID `712ab2cd-aeb9-429c-9f7a-e53dc09fbf0f`, avait
+été installé dans `~/Library/Developer/Xcode/UserData/Provisioning Profiles/`.
+Le certificat expire le **5 décembre 2027 à 14:24:59 UTC**. L’identité de signature
 et le profil propre à `fr.emaxconseils.t4` ont été vérifiés ; cette vérification
 ne constitue pas un nouveau build signé. Aucun ancien certificat n’a été révoqué.
 Preuve locale : `build/signing-20261205/renewal.json`. La clé de signature reste hors dépôt sous
@@ -40,7 +40,60 @@ droit APNs du profil local. Xcode Cloud signe avec ses propres profils.
 Raoul a confirmé son adhésion renouvelée et approuvé la montée vers la Nightly
 5706, après validation d’un premier build Xcode Cloud du code actuel.
 
-## Dernière livraison — 0.1.0 (36), Nightly 5706
+## Dernière livraison — 0.1.0 (37), notifications système et groupes repliables
+
+Le **8 décembre 2026 à 20 h 42 (Paris)**, Apple confirme **VALID / INTERNAL_ONLY /
+IN_BETA_TESTING** pour le build **37**. Le build et le compte de Raoul figurent
+dans **T4 Interne**. UUID Apple `3af407c8-80ed-4178-8439-d8ebd1fbc4fa`.
+Les notifications automatiques de TestFlight sont activées côté Apple.
+[État du groupe](build/xcode-cloud/build-37/testflight-group.json) ·
+[Livraison](build/xcode-cloud/build-37/deployment.json).
+
+- Source `ba3bcbde65522373a08534bf0e5aaef546d12e82`, branche
+  `t4-mobile-push` sur `fork`. Elle inclut les groupes repliables
+  (`39444538d12`) et la réception APNs (`bd7f4b3634f`). Xcode Cloud 27.2
+  a terminé le run `a4c57a6e-2149-487f-95e3-0a62e4adbb1d` en **32 min 09 s**
+  écoulées, dont **29 min 12 s** cumulées sur les actions.
+  [Run Xcode Cloud](build/xcode-cloud/build-37/xcode-cloud-run.json).
+- Le build ajoute **Réglages → Notifications système** pour demander l’autorisation
+  iOS et copier le jeton APNs. Les bandeaux restent l’affichage au premier plan.
+  Les en-têtes de projet replient et déplient les groupes de fils des listes
+  récentes et HOT, et le repli est conservé pendant la session.
+  [Contrat APNs et outil d’envoi](docs/t4/notifications-push/README.md).
+- Vérification de l’IPA exportée par Xcode Cloud et de son profil embarqué.
+  Tous deux portent `aps-environment = production`, donc l’hôte est
+  `api.push.apple.com`. Le reste des droits signés correspond à ceux du
+  build 36. Apple Sign-In, App Groups, domaines associés, Live Activities,
+  widgets, Clerk, T3 Connect et mises à jour Expo restent désactivés.
+  [Vérification de l’IPA](build/xcode-cloud/build-37/verification-ipa.json) ·
+  [Droits signés](build/xcode-cloud/build-37/signed-entitlements.plist).
+- Contrôles réussis, avec **106 tests** pour les groupes avant commit,
+  **145 tests** pour les changements cumulés, **22 vérifications React Compiler**,
+  et **4 tests hors réseau** pour le script APNs. Format, lint, Knip,
+  typecheck, contrôle i18n, prebuild et contrôle du profil local réussis.
+  Le lint retrouve les six avertissements de mémoïsation déjà relevés sur
+  les groupes.
+  [Groupes](build/xcode-cloud/build-37/project-collapse-check.log) ·
+  [Contrôles du dépôt](build/xcode-cloud/build-37/check-final-branch.log) ·
+  [Tests APNs](build/xcode-cloud/build-37/apns-offline.log).
+- L’iPhone Duo était utilisé avant la livraison et verrouillé au dernier
+  contrôle. Le build installé observé à 20 h 42 est le 36. L’installation
+  du 37, l’autorisation iOS, la lecture du jeton et le repli sur de vrais fils
+  restent à vérifier sur l’appareil. Aucun fichier `.p8` n’a été trouvé
+  dans `~/.config/t4mobile/apns/`. Les deux envois réels de recette restent
+  à faire une fois la clé disponible. Le service d’écoute T3 et la transmission
+  du jeton via Tailscale relèvent du lot suivant.
+  [Constat sur le Duo](build/xcode-cloud/build-37/duo-recipe.json).
+- IPA **66 067 283 octets**, SHA-256
+  `bafb92a56b6554cfbc709b8de203d83f93ea8b885c0a7fe3dc15446352ad3c04`,
+  conservée dans `build/ios-local/build-37/export/T4Mobile.ipa`. Archive sous
+  `~/Library/Developer/Xcode/Archives/2026-12-08/T4Mobile Build 37 Archive for T4Mobile on iOS.xcarchive`.
+  Le nettoyage a libéré **2,0 Gio**, de **9,1 à 11,1 Gio**. Il a retiré les
+  anciens artefacts 36 et les Pods et a conservé l’unique runtime iOS 27.2.
+  [Nettoyage](build/xcode-cloud/build-37/cleanup-main.log) ·
+  [État final](build/xcode-cloud/build-37/cleanup-final.log).
+
+## Historique — 0.1.0 (36), Nightly 5706
 
 Le **5 décembre 2026 à 18 h 43 (Paris)**, Apple confirme **VALID / INTERNAL_ONLY /
 IN_BETA_TESTING** pour le build **36** dans **T4 Interne**, UUID
@@ -50,8 +103,8 @@ IN_BETA_TESTING** pour le build **36** dans **T4 Interne**, UUID
 
 - Source : `c0e5529d7aab3fe4541fb4df907ff1d8d4584106`, branche
   `t4-mobile-5706`, base `v0.1.14-nightly.20261204.5706` (`5c9b36d97d`).
-  Le dossier principal est maintenant sur cette branche ; `t4-mobile-4682`
-  reste le point de retour, inchangé.
+  Le dossier principal était alors sur cette branche. `t4-mobile-4682`
+  restait le point de retour.
 - Les filtres récents et leur marge de six heures, HOT, Direction agentique,
   les bandeaux, Amphetamine, le composeur et l’identité T4 sont conservés.
   Les lignes personnalisables et les polices amont sont reprises avec les
@@ -73,9 +126,10 @@ IN_BETA_TESTING** pour le build **36** dans **T4 Interne**, UUID
   Signature EMAX vérifiée, configuration Amphetamine identique à la source privée,
   OTA et cloud T3 désactivés.
   [Vérification](build/xcode-cloud/build-36/verification-ipa.json).
-- Archive conservée sous
+- Archive conservée à l’époque sous
   `~/Library/Developer/Xcode/Archives/2026-12-05/T4Mobile Build 36 Archive for T4Mobile on iOS.xcarchive` ;
-  IPA dans `build/ios-local/build-36/export/T4Mobile.ipa`.
+  IPA dans `build/ios-local/build-36/export/T4Mobile.ipa`. Les deux fichiers
+  ont été retirés au nettoyage du build 37. Les preuves JSON restent disponibles.
 - Nettoyage effectué après disponibilité : **25,9 Gio avant**, **30,5 Gio après**,
   y compris le retrait des deux worktrees temporaires. Archive et IPA du 36,
   dépendances du dépôt principal et unique runtime iOS conservés.
