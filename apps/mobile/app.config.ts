@@ -13,6 +13,7 @@ const APP_VARIANT = resolveAppVariant(repoEnv.APP_VARIANT);
 const isIosPersonalTeamBuild = repoEnv.T3CODE_IOS_PERSONAL_TEAM === "1";
 // EMAX signs this client; cloud capabilities stay with the official T3 app.
 const isIosLocalOnlyBuild = true;
+const enableT4SystemPush = APP_VARIANT === "production" && !isIosPersonalTeamBuild;
 const omitIosCloudCapabilities = isIosPersonalTeamBuild || isIosLocalOnlyBuild;
 const runtimeVersionPolicy = "appVersion";
 
@@ -226,6 +227,11 @@ const sharingPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
   },
 ];
 
+const stripIosCloudEntitlements: NonNullable<ExpoConfig["plugins"]>[number] = [
+  "./plugins/withoutIosPersonalTeamCapabilities.cjs",
+  { keepPush: enableT4SystemPush },
+];
+
 // Match iOS PostScript names on Android so RN and the native composer share fonts before runtime loading.
 
 const config: ExpoConfig = {
@@ -364,7 +370,7 @@ const config: ExpoConfig = {
         icon: variant.assets.androidNotificationIcon,
         color: variant.assets.androidNotificationColor,
         mode: APP_VARIANT === "development" ? "development" : "production",
-        enableRemoteNotifications: !omitIosCloudCapabilities,
+        enableRemoteNotifications: enableT4SystemPush,
       },
     ],
     // Gate Clerk here: withoutIosPersonalTeamCapabilities runs too early to strip its entitlement.
@@ -465,12 +471,13 @@ const config: ExpoConfig = {
     // MainActivity mods run in reverse order; extend the tablet-orientation override.
     "./plugins/withAndroidWindowDisplayMetrics.cjs",
     "./plugins/withAndroidTabletOrientation.cjs",
-    ...(omitIosCloudCapabilities ? ["./plugins/withoutIosPersonalTeamCapabilities.cjs"] : []),
+    ...(omitIosCloudCapabilities ? [stripIosCloudEntitlements] : []),
   ],
   extra: {
     appVariant: APP_VARIANT,
     iosPersonalTeamBuild: isIosPersonalTeamBuild,
     iosLocalOnlyBuild: isIosLocalOnlyBuild,
+    t4SystemPushEnabled: enableT4SystemPush,
     amphetamineStatusOrigin: repoEnv.T4_AMPHETAMINE_STATUS_ORIGIN,
     amphetamineEnvironmentId: repoEnv.T4_AMPHETAMINE_ENVIRONMENT_ID,
     relay: {},

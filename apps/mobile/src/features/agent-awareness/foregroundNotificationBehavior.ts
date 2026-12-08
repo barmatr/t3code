@@ -1,5 +1,6 @@
 import type { Notification, NotificationBehavior } from "expo-notifications";
 
+import { isRemoteNotification } from "../system-push/payload";
 import { extractAgentNotificationDeepLink } from "./notificationPayload";
 
 const SHOW: NotificationBehavior = {
@@ -19,7 +20,9 @@ const SUPPRESS: NotificationBehavior = {
 export function foregroundNotificationBehavior(
   notification: Notification,
   deepLinkOnScreen: string | null,
+  t4SystemPush = false,
 ): NotificationBehavior {
+  if (t4SystemPush && isRemoteNotification(notification)) return SUPPRESS;
   const target = extractAgentNotificationDeepLink({ notification });
   if (target !== null && target === deepLinkOnScreen) {
     return SUPPRESS;

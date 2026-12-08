@@ -26,6 +26,7 @@ for folder in (
         if (
             TEAM in data.get("TeamIdentifier", [])
             and entitlements.get("application-identifier") == f"{TEAM}.{BUNDLE}"
+            and entitlements.get("aps-environment") == "production"
             and not entitlements.get("get-task-allow", False)
             and not data.get("ProvisionedDevices")
             and not data.get("ProvisionsAllDevices", False)
@@ -36,7 +37,7 @@ for folder in (
 
 if not profiles:
     print(
-        f"Profil App Store manquant pour {BUNDLE}, équipe {TEAM}. "
+        f"Profil App Store avec APNs production manquant pour {BUNDLE}, équipe {TEAM}. "
         "Créer cet identifiant et son profil de distribution dans le compte Apple EMAX, "
         "puis installer le .mobileprovision sur ce Mac. Le profil de Plume ne convient pas.",
         file=sys.stderr,

@@ -12741,5 +12741,22 @@
   "729aee320c60dae6": "Hide all",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Tool calls in chat",
-  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show."
+  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
+  "a61dd7d9cea9c104": "System notifications",
+  "ec796c80943edb77": "Not requested",
+  "9c3dbc6f7042f4bc": "Denied",
+  "f9b2b1de6e5fba04": "Allowed",
+  "50fee72a2b55b8d6": "Provisional",
+  "3baceb3b0d400472": "Temporary",
+  "05a42e2c72cbabf2": "System notifications are unavailable in this build.",
+  "8696c26fde2ed8f3": "Could not read iOS permission",
+  "c19894ff0557081f": "iOS permission",
+  "62a827437ac8f8f7": "Allow notifications",
+  "837265e4f144e6d2": "Open iOS Settings",
+  "2536e5f47d6174b6": "APNs device token",
+  "33074c4a4a62e577": "Token copied",
+  "baf374e724db3b36": "Copy token",
+  "2ba7b17a1f2a285e": "Could not copy the token.",
+  "102a5c0c8e93e21f": "Could not get the APNs token.",
+  "1ea314109aec3c64": "Waiting for an APNs token…"
 }

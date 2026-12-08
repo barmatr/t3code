@@ -13,6 +13,7 @@ NodeAssert.equal(config.updates.url, undefined);
 NodeAssert.equal(config.extra.eas?.projectId, undefined);
 NodeAssert.equal(config.owner, undefined);
 NodeAssert.equal(config.extra.iosLocalOnlyBuild, true);
+NodeAssert.equal(config.extra.t4SystemPushEnabled, true);
 NodeAssert.equal(config.extra.relay.url, undefined);
 NodeAssert.equal(config.extra.clerk.publishableKey, undefined);
 NodeAssert.equal(config.extra.eas.observe.endpointUrl, "https://observe.invalid");
