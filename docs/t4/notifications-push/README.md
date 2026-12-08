@@ -60,7 +60,8 @@ avec `apns-topic: fr.emaxconseils.t4` et `apns-push-type: alert`.
 Apple permet d’activer Push sur un App ID par App Store Connect API.
 La création de la clé APNs .p8 suit la procédure Apple Developer
 **Certificates, Identifiers & Profiles → Keys**. La référence publique App Store
-Connect n’expose pas d’opération de création de cette clé. Pour T4, la clé doit
+Connect et sa spécification OpenAPI 4.6.1 n’exposent pas d’opération de création
+de cette clé. Pour T4, la clé doit
 autoriser APNs **Production** pour `fr.emaxconseils.t4` dans l’équipe EMAX.
 [Activation](https://developer.apple.com/documentation/appstoreconnectapi/post-v1-bundleidcapabilities) ·
 [Référence API](https://developer.apple.com/documentation/appstoreconnectapi) ·

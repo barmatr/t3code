@@ -27,6 +27,16 @@ ne constitue pas un nouveau build signé. Aucun ancien certificat n’a été r�
 Preuve locale : `build/signing-20261205/renewal.json`. La clé de signature reste hors dépôt sous
 `~/.config/t4mobile/signing/20261205/`, en accès privé.
 
+Depuis le **8 décembre 2026**, la capacité Push est activée sur
+`fr.emaxconseils.t4`. Apple a invalidé le profil **T4 Mobile App Store 2026-12**.
+Le profil de remplacement **T4 Mobile App Store 2026-12 Push** est actif, installé
+au même emplacement et porte `aps-environment = production`. Son UUID est
+`d1134328-1445-4000-95db-ee0a718cf789`. Il utilise le certificat de distribution
+du 5 décembre et expire à la même date. `t4:ios:doctor` vérifie maintenant le
+droit APNs du profil local. Xcode Cloud signe avec ses propres profils.
+[État de la capacité](build/notifications-push-20261208/apple-capability.jsonl) ·
+[Profil de remplacement](build/notifications-push-20261208/local-provisioning-profile.json).
+
 Raoul a confirmé son adhésion renouvelée et approuvé la montée vers la Nightly
 5706, après validation d’un premier build Xcode Cloud du code actuel.
 
