@@ -133,6 +133,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`approvals`,
     msg({ context: "settings search keyword" })`errors`,
   ],
+  SettingsSystemPush: ["apns", msg({ context: "settings search keyword" })`push`],
   SettingsFollowUp: [
     msg({ context: "settings search keyword" })`follow-ups`,
     msg({ context: "settings search keyword" })`queue`,

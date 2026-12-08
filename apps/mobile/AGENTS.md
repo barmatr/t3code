@@ -16,7 +16,8 @@ un serveur contre les données réelles de T3.
   [T4-TESTFLIGHT-REPRISE.md](../../T4-TESTFLIGHT-REPRISE.md). La configuration locale
   et les secrets de ce Mac y sont localisés ; commencer par ses contrôles en lecture.
 - Ni mises à jour OTA, ni projet EAS, ni connexion cloud T3 dans cette version.
-  `iosLocalOnlyBuild` désactive push, Live Activities et réception par extension.
+  `iosLocalOnlyBuild` désactive le relais T3, les Live Activities et la réception par extension.
+  Les [notifications système T4](../../docs/t4/notifications-push/README.md) utilisent APNs dans la variante iOS de production EMAX.
   Les flux temps réel au premier plan passent toujours par les serveurs appairés.
 - Valider la config Expo et les fichiers natifs avec `scripts/t4/verify-*`.
   Tester les changements de liens et de capacités dans les suites existantes ciblées.

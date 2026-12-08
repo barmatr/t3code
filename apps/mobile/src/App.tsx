@@ -111,6 +111,7 @@ import {
 import { pruneNewTaskFlowStates } from "./features/threads/new-task-flow-state";
 import { pruneNewTaskBranchCheckouts } from "./features/threads/NewTaskDraftRouteScreen";
 import { installAppUpdateChecks } from "./features/updates/app-updates";
+import { installT4DeviceTokenRegistration } from "./features/system-push/deviceToken";
 import { perfProbe } from "./features/development/perf-probe-hooks";
 
 import "../global.css";
@@ -219,6 +220,7 @@ const appServiceDisposers = [
   installComposerAttachmentUploads(),
   startIncomingShareInbox(),
   installAgentNotificationNavigation(linkToAppPath),
+  installT4DeviceTokenRegistration(),
   installInAppAlerts({ registry: appAtomRegistry, navigate: linkToAppPath }),
   installAppShortcuts(linkToAppPath),
   installAppUpdateChecks(),

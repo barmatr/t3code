@@ -15,9 +15,10 @@ const schemes = info.CFBundleURLTypes.flatMap((entry) => entry.CFBundleURLScheme
 NodeAssert.ok(schemes.includes("t4code"));
 NodeAssert.ok(!schemes.some((scheme) => scheme.startsWith("t3code")));
 NodeAssert.ok(!info.NSSupportsLiveActivities);
+NodeAssert.ok(!info.UIBackgroundModes?.includes("remote-notification"));
 const entitlements = plist(NodePath.join(root, "T4Mobile/T4Mobile.entitlements"));
+NodeAssert.equal(entitlements["aps-environment"], "production");
 for (const key of [
-  "aps-environment",
   "com.apple.developer.applesignin",
   "com.apple.security.application-groups",
   "com.apple.developer.associated-domains",
@@ -42,5 +43,5 @@ for (const forbidden of [
   NodeAssert.ok(!project.includes(forbidden), forbidden);
 }
 console.log(
-  "Projet Xcode T4 vérifié : équipe EMAX configurée, liens T4 et absence des extensions cloud.",
+  "Projet Xcode T4 vérifié : équipe EMAX configurée, APNs production, liens T4 et absence des extensions cloud.",
 );

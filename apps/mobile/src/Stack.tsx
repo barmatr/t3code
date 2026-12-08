@@ -117,6 +117,7 @@ import {
 } from "./features/settings/SettingsSourceControlDetailRouteScreens";
 import { SettingsEnvironmentsRouteScreen } from "./features/settings/SettingsEnvironmentsRouteScreen";
 import { SettingsFollowUpRouteScreen } from "./features/settings/SettingsFollowUpRouteScreen";
+import { SettingsSystemPushRouteScreen } from "./features/settings/SettingsSystemPushRouteScreen";
 import { SettingsInAppAlertsRouteScreen } from "./features/settings/SettingsInAppAlertsRouteScreen";
 import { SettingsLanguageRouteScreen } from "./features/settings/SettingsLanguageRouteScreen";
 import {
@@ -204,6 +205,7 @@ const ROUTE_TITLES: Readonly<Record<string, string | Msg>> = {
   SettingsVoice: msg("Voice"),
   SettingsFollowUp: msg({ context: "noun, settings page title" })`Chat`,
   SettingsInAppAlerts: msg("In-app notifications"),
+  SettingsSystemPush: msg("System notifications"),
   SettingsScheduledTasks: msg("Scheduled tasks"),
   SettingsScheduledTaskNew: msg("New scheduled task"),
   SettingsScheduledTaskEdit: msg("Edit scheduled task"),
@@ -387,6 +389,11 @@ const SETTINGS_SCREENS = {
   SettingsInAppAlerts: createNativeStackScreen({
     screen: SettingsInAppAlertsRouteScreen,
     linking: "settings/in-app-notifications",
+    options: settingsPage(),
+  }),
+  SettingsSystemPush: createNativeStackScreen({
+    screen: SettingsSystemPushRouteScreen,
+    linking: "settings/system-notifications",
     options: settingsPage(),
   }),
   SettingsScheduledTasks: createNativeStackScreen({

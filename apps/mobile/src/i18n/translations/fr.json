@@ -13002,5 +13002,22 @@
   "729aee320c60dae6": "Tout masquer",
   "85e05be6a9ae3c23": "Zen",
   "9ef3a733ac26bb62": "Appels d’outils dans la discussion",
-  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours."
+  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours.",
+  "a61dd7d9cea9c104": "Notifications système",
+  "ec796c80943edb77": "Non demandée",
+  "9c3dbc6f7042f4bc": "Refusée",
+  "f9b2b1de6e5fba04": "Autorisée",
+  "50fee72a2b55b8d6": "Provisoire",
+  "3baceb3b0d400472": "Temporaire",
+  "05a42e2c72cbabf2": "Les notifications système sont indisponibles dans cette version.",
+  "8696c26fde2ed8f3": "Impossible de lire l’autorisation iOS",
+  "c19894ff0557081f": "Autorisation iOS",
+  "62a827437ac8f8f7": "Autoriser les notifications",
+  "837265e4f144e6d2": "Ouvrir les réglages iOS",
+  "2536e5f47d6174b6": "Jeton APNs de l’appareil",
+  "33074c4a4a62e577": "Jeton copié",
+  "baf374e724db3b36": "Copier le jeton",
+  "2ba7b17a1f2a285e": "Impossible de copier le jeton.",
+  "102a5c0c8e93e21f": "Impossible d’obtenir le jeton APNs.",
+  "1ea314109aec3c64": "En attente du jeton APNs…"
 }
