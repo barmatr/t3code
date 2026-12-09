@@ -14,7 +14,11 @@ import {
   type ThreadMoveAvailability,
 } from "./threadOrder";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { canSnooze, resolveSnoozePresets } from "@t3tools/client-runtime/state/thread-settled";
+import {
+  canSnooze,
+  INDEFINITE_SNOOZE_UNTIL,
+  resolveSnoozePresets,
+} from "@t3tools/client-runtime/state/thread-settled";
 import {
   CommandId,
   EnvironmentId,
@@ -2199,6 +2203,94 @@ it("keeps recent reads in HOT only until settled, without changing the ordinary 
   expect(nextHotRecentExpiry(threads, nowMs)).toBe(nowMs - 60_000 + HOT_RECENT_MS);
   expect(nextHotRecentExpiry(threads, nowMs + HOT_RECENT_MS)).toBeNull();
 });
+
+it.each(["2026-06-02T00:00:30.000Z", INDEFINITE_SNOOZE_UNTIL])(
+  "excludes active snoozes from HOT until wake, including unread and waiting rows (%s)",
+  (snoozedUntil) => {
+    const projectId = ProjectId.make("snoozed-project");
+    const unread = makeThread({
+      id: ThreadId.make("unread-snoozed"),
+      title: "Snoozed conversation",
+      projectId,
+      settledOverride: "active",
+      snoozedAt: NOW,
+      snoozedUntil,
+      lastVisitedAt: "2026-01-01T00:00:00.000Z",
+      latestRun: {
+        runId: RunId.make("unread-snoozed-run"),
+        status: "completed",
+        requestedAt: NOW,
+        startedAt: NOW,
+        completedAt: NOW,
+        assistantMessageId: null,
+      },
+    });
+    const threads = [
+      unread,
+      {
+        ...unread,
+        id: ThreadId.make("question-snoozed"),
+        hasPendingUserInput: true,
+        pendingUserInputAt: NOW,
+      },
+      {
+        ...unread,
+        id: ThreadId.make("recent-snoozed"),
+        lastVisitedAt: NOW,
+        opens: { openedAt: Date.parse(NOW), score: 1, picks: [] },
+      },
+    ];
+    const input = {
+      threads,
+      environmentId,
+      projectRefs: [{ environmentId, projectId }],
+      searchQuery: "",
+      now: NOW,
+      hotRecentSinceMs: Date.parse(NOW) - HOT_RECENT_MS,
+      snoozedShelfExpanded: true,
+      selectedThreadKey: `${environmentId}:${unread.id}`,
+    };
+    for (const connectionPhase of ["connected", "reconnecting", "offline"] as const) {
+      for (const searchQuery of ["", "Snoozed", "content-only-match"]) {
+        expect(
+          buildThreadListV2Items({
+            ...input,
+            hot: true,
+            searchQuery,
+            threads: threads.map((thread) => ({ ...thread, connectionPhase })),
+            matchedThreadKeys: new Set(threads.map((thread) => `${environmentId}:${thread.id}`)),
+            queuedThreadKeys: new Set([`${environmentId}:${unread.id}`]),
+            // Cached snooze metadata still applies before capabilities are rediscovered.
+            snoozeEnvironmentIds:
+              connectionPhase === "connected" ? new Set([environmentId]) : new Set(),
+          }).items,
+        ).toEqual([]);
+      }
+    }
+    const ordinary = buildThreadListV2Items({ ...input, hot: false });
+    expect(ordinary.snoozedCount).toBe(3);
+    expect(ordinary.items.every((item) => item.snoozed)).toBe(true);
+    expect(
+      buildThreadListV2Items({ ...input, hot: false, searchQuery: "Snoozed" }).items,
+    ).toHaveLength(3);
+    const home = buildThreadListV2Items({ ...input, hot: false, prioritizeFollowUp: true });
+    expect(home.items).toHaveLength(3);
+    expect(home.items.every((item) => item.snoozed && item.variant === "slim")).toBe(true);
+    const awakened = buildThreadListV2Items({
+      ...input,
+      hot: true,
+      threads: threads.map((thread) => ({ ...thread, snoozedAt: null, snoozedUntil: null })),
+    });
+    expect(new Set(awakened.items.map(({ thread }) => thread.id))).toEqual(
+      new Set(threads.map((thread) => thread.id)),
+    );
+    if (snoozedUntil !== INDEFINITE_SNOOZE_UNTIL) {
+      expect(buildThreadListV2Items({ ...input, hot: true, now: snoozedUntil }).items).toHaveLength(
+        3,
+      );
+    }
+  },
+);
 
 it("keeps a newly completed and read response in HOT after an older opening, then expires it", () => {
   const nowMs = Date.parse(NOW);

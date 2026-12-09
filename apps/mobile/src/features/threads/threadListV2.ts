@@ -1077,7 +1077,8 @@ export function buildThreadListV2Items(input: {
   const listedThreads = input.threads.filter(
     (thread) =>
       thread.archivedAt === null &&
-      (!input.hot || thread.settledOverride !== "settled") &&
+      (!input.hot ||
+        (thread.settledOverride !== "settled" && !effectiveSnoozed(thread, { now }))) &&
       isListedThreadLineage(thread.lineage) &&
       (input.environmentId === null || thread.environmentId === input.environmentId) &&
       (projectKeys === null || projectKeys.has(`${thread.environmentId}:${thread.projectId}`)),
