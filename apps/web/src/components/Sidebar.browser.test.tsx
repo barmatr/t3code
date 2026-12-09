@@ -13,6 +13,7 @@ import {
   scopeThreadRef,
 } from "@t3tools/client-runtime/environment";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
+import { INDEFINITE_SNOOZE_UNTIL } from "@t3tools/client-runtime/state/thread-settled";
 import * as ThreadUndo from "@t3tools/client-runtime/state/thread-undo";
 import * as shelfHooks from "../state/olderSettledShelf";
 import { createWorkspaceFocusController, workspaceAreaProps } from "../lib/workspaceFocus";
@@ -24,6 +25,7 @@ import {
   type LocalApi,
   ProjectId,
   ProviderInstanceId,
+  RunId,
   ThreadId,
   type ScopedThreadRef,
 } from "@t3tools/contracts";
@@ -1731,6 +1733,113 @@ it("groups the active and settled shelves when opening Settled reveals a second 
   await userEvent.click(shelf);
   await expect.element(screen.getByTestId("sidebar-project-folder")).not.toBeInTheDocument();
 });
+
+it.each(["conversations", "Agents"])(
+  "excludes active snoozes from Hot until wake in %s",
+  async (view) => {
+    using stack = new DisposableStack();
+    stack.defer(() => {
+      for (const key of ["hot", "agents-hot", "agents-view"])
+        localStorage.removeItem("t4:sidebar-" + key);
+    });
+    using _clock = fakeTimers();
+    vi.setSystemTime(new Date("2026-11-25T10:00:00Z"));
+    const { agentsProject } = await import("./sidebar/sidebarFilters");
+    const scope =
+      view === "Agents"
+        ? { ...project(agentsProject.projectId), environmentId: agentsProject.environmentId }
+        : project("hot-project");
+    vi.mocked(useProjects).mockReturnValue([scope]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    vi.mocked(useServerConfigs).mockReturnValue(
+      new Map([
+        [
+          scope.environmentId,
+          { environment: { capabilities: {} } } as unknown as EnvironmentServerConfig,
+        ],
+      ]),
+    );
+    const row = (title: string) =>
+      makeThreadFixture({
+        id: ThreadId.make(title),
+        title,
+        environmentId: scope.environmentId,
+        projectId: scope.id,
+        latestUserMessageAt: "2026-11-25T09:55:00Z",
+      });
+    const snoozedAt = "2026-11-25T09:59:00Z";
+    const timed = {
+      ...row("Probe timed"),
+      snoozedAt,
+      snoozedUntil: "2026-11-25T10:00:12Z",
+      lastVisitedAt: "2026-11-25T09:00:00Z",
+      latestRun: {
+        runId: RunId.make("unseen-completion"),
+        status: "completed" as const,
+        assistantMessageId: null,
+        requestedAt: "2026-11-25T09:54:00Z",
+        startedAt: "2026-11-25T09:55:00Z",
+        completedAt: "2026-11-25T09:56:00Z",
+      },
+    };
+    const indefinite = {
+      ...row("Probe indefinite"),
+      snoozedAt,
+      snoozedUntil: INDEFINITE_SNOOZE_UNTIL,
+      hasPendingUserInput: true,
+      pendingUserInputAt: "2026-11-25T09:58:00Z",
+    };
+    const control = row("Probe control");
+    vi.mocked(useQuietThreadShells).mockReturnValue([timed, indefinite, control]);
+    const tree = () => (
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>
+    );
+    await using screen = await render(tree());
+    if (view === "Agents")
+      await userEvent.click(screen.getByRole("button", { name: "Agents", exact: true }));
+    const listText = () =>
+      screen.container.querySelector('[data-slot="scroll-area-viewport"]')!.textContent;
+    const shelf = screen.getByRole("button", { name: /^Snoozed/ });
+    await userEvent.click(shelf);
+    expect(listText()).toContain(timed.title);
+    expect(listText()).toContain(indefinite.title);
+
+    const hot = screen.getByRole("button", { name: /^Hot:/ });
+    await userEvent.click(hot);
+    await expect.element(hot).toHaveAttribute("aria-pressed", "true");
+    const search = screen.getByRole("combobox", { name: "Search threads" });
+    await search.fill("Probe");
+    const results = screen.getByRole("listbox", { name: "Thread search results" });
+    await expect.element(results).toBeInTheDocument();
+    expect(results.element().textContent).toContain(control.title);
+    expect(results.element().textContent).not.toContain(timed.title);
+    expect(results.element().textContent).not.toContain(indefinite.title);
+    await search.fill("");
+    expect(listText()).toContain(control.title);
+    expect(listText()).not.toContain("Snoozed");
+    expect(listText()).not.toContain(timed.title);
+    expect(listText()).not.toContain(indefinite.title);
+
+    await act(() =>
+      vi.advanceTimersByTime(
+        Date.parse(timed.snoozedUntil) - vi.getMockedSystemTime()!.getTime() - 1,
+      ),
+    );
+    expect(listText()).not.toContain(timed.title);
+    await act(() => vi.advanceTimersByTime(1));
+    expect(listText()).toContain(timed.title);
+    expect(listText()).not.toContain(indefinite.title);
+    vi.mocked(useQuietThreadShells).mockReturnValue([
+      timed,
+      { ...indefinite, snoozedAt: null, snoozedUntil: null },
+      control,
+    ]);
+    await screen.rerender(tree());
+    expect(listText()).toContain(indefinite.title);
+  },
+);
 
 it("preserves the machine, age, search and independent Hot toggles across Direction agentique", async () => {
   using stack = new DisposableStack();

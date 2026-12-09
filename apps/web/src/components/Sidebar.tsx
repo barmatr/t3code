@@ -516,6 +516,7 @@ function useSidebarThreads(input: {
   readonly checkingAge: boolean;
   readonly filteringAge: boolean;
   readonly scopeThreads: readonly EnvironmentThreadShell[];
+  readonly snoozeWakeClock: number;
   // Project folders in HOT and boring mode, in display order.
   readonly folderGroups: readonly SidebarProjectSnapshot[] | null;
   readonly chatGroups: readonly SidebarProjectSnapshot[];
@@ -545,8 +546,6 @@ function useSidebarThreads(input: {
     inboxReturns.getSnapshot,
   );
   const nowMinute = useNowMinute();
-  // Minute-quantized clocks would delay second-precise snooze wakes by up to a minute.
-  const snoozeWakeClock = useSnoozeWakeClock(threads);
   const pathname = useLocation({ select: (location) => location.pathname });
   const shelfResetCount = useUiStateStore((store) => store.sidebarShelfResetCount);
   const { shelves, toggleShelf } = useSidebarShelves(
@@ -576,7 +575,7 @@ function useSidebarThreads(input: {
     optimisticDrop,
     workingShelfEnabled: usesWorkingShelf,
     sortActiveBySend: folderGroups !== null,
-    clockKey: `${nowMinute}:${snoozeWakeClock}:${inboxReturnsVersion}`,
+    clockKey: `${nowMinute}:${input.snoozeWakeClock}:${inboxReturnsVersion}`,
   });
 
   const { pinnedThreads, snoozedThreads, settledThreads } = partition;
@@ -1511,8 +1510,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     scopedProjectKeys,
     delegatedUnderParent,
   );
+  // Observe the whole scope so a hidden snooze can re-enter Hot at its exact deadline.
+  const snoozeWakeClock = useSnoozeWakeClock(scopeThreads);
   const [lastHotTick, setLastHotTick] = useState(Date.now);
-  const hotClock = Math.max(lastHotTick, Date.parse(attentionNow));
+  const hotClock = Math.max(lastHotTick, Date.parse(attentionNow), snoozeWakeClock);
   let nextHotDeadline: number | null = null;
   if (hotOnly)
     for (const thread of scopeThreads) {
@@ -1521,6 +1522,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         nextHotDeadline = deadline;
     }
   const hotNow = Math.max(hotClock, useNowAfter(nextHotDeadline));
+  const hotTime = { now: new Date(hotNow).toISOString() };
   if (hotOnly && hotNow > lastHotTick) setLastHotTick(hotNow);
   const ageFilter = useThreadAgeFilter(scopeThreads, agentsView || hotOnly ? "all" : age, basis);
   const includeDraft = (createdAt: string) =>
@@ -1713,6 +1715,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     })).filter((scope) => serverConfigs.has(scope.environmentId)),
     agentsView,
     scopeThreads,
+    snoozeWakeClock,
     hot: hotOnly,
     filteringAge: ageFilter.cutoff !== null,
     checkingAge: ageFilter.checking || ageFilter.failed,
@@ -1724,6 +1727,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           const key = threadShellKey(thread);
           if (
             thread.settledOverride === "settled" ||
+            effectiveSnoozed(thread, hotTime) ||
             pendingHotSettles.has(key) ||
             (optimisticDrop?.key === key && optimisticDrop.section === "settled")
           )
@@ -1735,7 +1739,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 thread.lastVisitedAt,
                 localLastVisitedAtById[key],
               ),
-              wokeAt: threadWokeAt(thread, { now: attentionNow }),
+              wokeAt: threadWokeAt(thread, hotTime),
             })
           );
         })
