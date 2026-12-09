@@ -3,17 +3,20 @@
 Demande de Raoul du 25 novembre 2026 : livrer un build TestFlight sans compiler ni
 signer sur le Mac. Préparé sur la branche `t4-mobile-xcode-cloud`.
 
-**Le build 37 est disponible dans T4 Interne depuis le 8 décembre 2026.** Le workflow
-`TestFlight interne`, relié à `barmatr/t3code`, a réussi l’archive, la signature
-et la distribution avec Xcode 27.2, en lancement manuel et audience
-`INTERNAL_ONLY`. Les deux variables Amphetamine sont enregistrées comme secrets
+**Le build 39 est disponible dans T4 Interne depuis le 9 décembre 2026.** Le workflow
+`TestFlight interne`, relié à `barmatr/t3code`, a produit l’archive et l’export signé
+avec Xcode 27.2, en lancement manuel et audience `INTERNAL_ONLY`. L’association
+du build 39 à T4 Interne a été finalisée par l’API après validation Apple.
+Les deux variables Amphetamine sont enregistrées comme secrets
 et leur présence dans l’IPA a été vérifiée sans les afficher.
-Preuves locales dans `build/xcode-cloud/build-37/`. `deployment.json` décrit
-la livraison, `testflight-group.json` confirme le groupe, et
+Preuves locales dans `build/xcode-cloud/build-39/`. `testflight-group.json`
+confirme le groupe et la disponibilité Apple ;
 `verification-ipa.json` détaille la signature et le droit APNs.
 
-Le build 37 vient de `t4-mobile-push` (source `ba3bcbde65`) et inclut les
-notifications système APNs et les groupes repliables sur la base de la Nightly 5706. Le prochain numéro sera **38 au minimum**. Le build 34 avait validé la chaîne
+Le build 39 vient de `t4-mobile-hot-snoozed` (source `7fbc075aca`). Il corrige
+l’affichage des veilles actives dans HOT, sur la base du build 38 qui contient
+les notifications système et les groupes repliables de la Nightly 5706.
+Le prochain numéro sera **40 au minimum**. Le build 34 avait validé la chaîne
 sur le code précédent ; le 33 avait échoué sur une valeur de remplissage.
 Le compte Apple et la signature locale ont été renouvelés.
 La chaîne locale de [T4-TESTFLIGHT-REPRISE.md](../../../T4-TESTFLIGHT-REPRISE.md)

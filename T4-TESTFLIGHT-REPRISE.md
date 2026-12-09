@@ -40,7 +40,50 @@ droit APNs du profil local. Xcode Cloud signe avec ses propres profils.
 Raoul a confirmé son adhésion renouvelée et approuvé la montée vers la Nightly
 5706, après validation d’un premier build Xcode Cloud du code actuel.
 
-## Dernière livraison — 0.1.0 (38), émetteur de notifications système T4
+## Dernière livraison — 0.1.0 (39), HOT exclut les veilles actives
+
+Le **9 décembre 2026 à 14 h 14 (Paris)**, Apple confirme le build **39**
+**VALID / INTERNAL_ONLY / IN_BETA_TESTING**, associé à **T4 Interne**.
+UUID Apple `cb847524-7e04-4acf-9171-d52deddb2a81`. Le groupe contient un testeur
+et les notifications automatiques restent activées. L’association a été finalisée
+par l’API après validation du build, avant la fin du suivi Xcode Cloud.
+[État du groupe](build/xcode-cloud/build-39/testflight-group.json) ·
+[État Apple relu](build/xcode-cloud/build-39/apple-confirmed-status.jsonl).
+
+- Source `7fbc075acaa62e55f2af1712f7eb33a6de798f4b`, branche
+  `t4-mobile-hot-snoozed` sur `fork`. Run Xcode Cloud 27.2
+  `412f08bc-4207-4dd9-b121-2ccb70dd5ba3`.
+- Défaut reproduit sur les sources iOS exactes du build 38 (`9da41f5d47`) :
+  HOT retenait la priorité d’un fil sans exclure sa veille active. La correction
+  applique cette exclusion avant la recherche et le regroupement, dans la liste
+  commune à Chats et Agents. Les groupes repliables déjà livrés sont conservés.
+- **112 tests ciblés réussis**, dont les régressions d’une veille datée et d’une
+  veille indéfinie : fil non lu, question déjà en attente, activité récente,
+  recherche, portée projet, cache hors ligne/reconnexion, levée et expiration.
+  Format, lint, Knip, typecheck des deux paquets concernés, tests incrémentaux
+  et React Compiler réussis.
+  [Tests](build/hot-snoozed-20261209/regression-after.log) ·
+  [Contrôles](build/hot-snoozed-20261209/check-changed.log).
+- Recette native sur simulateur iOS 27.2 avec fils fictifs et serveur isolé :
+  exclusion dans Chats et Agents, visibilité Snoozed hors HOT, réveil manuel,
+  nouvelle mise en veille, retour après une minute, reconnexion et retour au
+  premier plan. Le repli par projet reste fonctionnel. Audit de deux écrans :
+  aucune régression d’accessibilité. Aucun iPhone ni serveur réel utilisé.
+  [Recette et limites](build/hot-snoozed-20261209/recette.md) ·
+  [Réveil à l’échéance](build/hot-snoozed-20261209/native-expiry.mp4) ·
+  [Audit](build/hot-snoozed-20261209/audit/diff/report.md).
+- IPA signée EMAX vérifiée : bundle T4, build 39, droit APNs de production et
+  configuration privée Amphetamine conformes. IPA **66 074 374 octets** dans
+  `build/ios-local/build-39/export/T4Mobile.ipa` ; archive sous
+  `~/Library/Developer/Xcode/Archives/2026-12-09/T4Mobile Build 39 Archive for T4Mobile on iOS.xcarchive`.
+  [Vérification](build/xcode-cloud/build-39/verification-ipa.json).
+- Nettoyage après confirmation Apple : espace libre de **29,4 à 31,4 Gio**.
+  Paire du build 38, Pods et produits temporaires retirés ; paire 39 et unique
+  runtime iOS 27.2 conservés. Les deux ZIP de téléchargement en double ont
+  également été retirés après contrôle de leurs empreintes.
+  [Nettoyage](build/xcode-cloud/build-39/cleanup.log).
+
+## Historique — 0.1.0 (38), émetteur de notifications système T4
 
 Le **8 décembre 2026 à 23 h 14 (Paris)**, Apple confirme le build **38**
 **VALID / INTERNAL_ONLY / IN_BETA_TESTING**, associé à **T4 Interne** avec
