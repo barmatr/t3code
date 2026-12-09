@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { RegistryContext } from "@effect/atom-react";
 import type { OlderSettledShelfEnvironment } from "@t3tools/client-runtime/state/threads";
 import { presentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { INDEFINITE_SNOOZE_UNTIL } from "@t3tools/client-runtime/state/thread-settled";
 import * as DateTime from "effect/DateTime";
 import {
   CommandId,
@@ -874,4 +875,38 @@ it("hot ignores age, preserves project/environment/search, and reacts to real Do
   await render(input);
   expect(current!.ageFiltered).toBe(true);
   expect(ids()).toEqual([]);
+
+  const wakeAt = new Date(now + 30_000).toISOString();
+  const snoozedHot = {
+    ...hot,
+    pendingTasks: [],
+    threads: [
+      { ...unread, snoozedAt: input.now, snoozedUntil: wakeAt },
+      {
+        ...waiting,
+        pendingUserInputAt: input.now,
+        snoozedAt: input.now,
+        snoozedUntil: INDEFINITE_SNOOZE_UNTIL,
+      },
+    ],
+  };
+  await render(snoozedHot);
+  expect(current!.items).toEqual([]);
+  // Agents uses the same list with an explicit project scope.
+  await render({ ...snoozedHot, projectRefs: [{ environmentId: remote, projectId }] });
+  expect(current!.items).toEqual([]);
+  await render({ ...snoozedHot, now: wakeAt });
+  expect(ids()).toEqual(["unread"]);
+  expect(current!.items.filter((item) => item.type === "v2-project-header")).toHaveLength(1);
+  await render({
+    ...snoozedHot,
+    now: wakeAt,
+    threads: snoozedHot.threads.map((thread) => ({
+      ...thread,
+      snoozedAt: null,
+      snoozedUntil: null,
+    })),
+  });
+  expect(new Set(ids())).toEqual(new Set(["unread", "waiting"]));
+  expect(current!.items.filter((item) => item.type === "v2-project-header")).toHaveLength(2);
 });
