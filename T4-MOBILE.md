@@ -11,7 +11,7 @@ partagés. Les noms internes `@t3tools/*` restent compatibles.
 - iOS et Android : `fr.emaxconseils.t4`. Dev : suffixe `.dev`, preview : `.preview`.
 - Signature iOS : équipe `emax conseils`, `GY9P9U75F3`.
 - Première version locale : `0.1.0`, build `1` (modifiable avec `T4_IOS_BUILD_NUMBER`).
-- Sources courantes : branche `t4-mobile-hot-snoozed`, base
+- Sources courantes : branche `t4-mobile-project-drag`, base
   `v0.1.14-nightly.20261204.5706` (`5c9b36d97d`). Les personnalisations T4
   sont reprises sur cette base ; la branche précédente `t4-mobile-4682`
   reste disponible comme référence de la base 4994 et du build 32.
@@ -49,8 +49,9 @@ permet d’envoyer accidentellement ce client vers la fiche d’app officielle.
 
 Le build 34 a validé le 5 décembre 2026 l’archive, la signature et la distribution
 au groupe **T4 Interne**. La Nightly 5706 est livrée depuis le build **36** ;
-le build **39**, disponible le 9 décembre, corrige HOT pour exclure les veilles
-actives. La voie normale est désormais le workflow manuel
+le build **40**, disponible le 9 décembre, ajoute le déplacement des groupes de
+projets par appui long, synchronisé avec Réglages → Projets. Il conserve le
+correctif HOT/veille du build 39. La voie normale est désormais le workflow manuel
 **TestFlight interne**, sur une branche dédiée poussée vers `fork`.
 La procédure et la commande de livraison sont dans
 [docs/t4/xcode-cloud/README.md](docs/t4/xcode-cloud/README.md).

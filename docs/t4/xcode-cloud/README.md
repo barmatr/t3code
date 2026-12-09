@@ -3,20 +3,21 @@
 Demande de Raoul du 25 novembre 2026 : livrer un build TestFlight sans compiler ni
 signer sur le Mac. Préparé sur la branche `t4-mobile-xcode-cloud`.
 
-**Le build 39 est disponible dans T4 Interne depuis le 9 décembre 2026.** Le workflow
+**Le build 40 est disponible dans T4 Interne depuis le 9 décembre 2026.** Le workflow
 `TestFlight interne`, relié à `barmatr/t3code`, a produit l’archive et l’export signé
 avec Xcode 27.2, en lancement manuel et audience `INTERNAL_ONLY`. L’association
-du build 39 à T4 Interne a été finalisée par l’API après validation Apple.
+du build 40 à T4 Interne a été vérifiée par l’API après validation Apple.
 Les deux variables Amphetamine sont enregistrées comme secrets
 et leur présence dans l’IPA a été vérifiée sans les afficher.
-Preuves locales dans `build/xcode-cloud/build-39/`. `testflight-group.json`
+Preuves locales dans `build/xcode-cloud/build-40/`. `testflight-group.json`
 confirme le groupe et la disponibilité Apple ;
 `verification-ipa.json` détaille la signature et le droit APNs.
 
-Le build 39 vient de `t4-mobile-hot-snoozed` (source `7fbc075aca`). Il corrige
-l’affichage des veilles actives dans HOT, sur la base du build 38 qui contient
-les notifications système et les groupes repliables de la Nightly 5706.
-Le prochain numéro sera **40 au minimum**. Le build 34 avait validé la chaîne
+Le build 40 vient de `t4-mobile-project-drag` (source `1a6862e7f5`). Il ajoute
+le déplacement des groupes par appui long, avec le même ordre persistant que
+Réglages → Projets. Il conserve le correctif HOT/veille du build 39 et les
+notifications système de la Nightly 5706.
+Le prochain numéro sera **41 au minimum**. Le build 34 avait validé la chaîne
 sur le code précédent ; le 33 avait échoué sur une valeur de remplissage.
 Le compte Apple et la signature locale ont été renouvelés.
 La chaîne locale de [T4-TESTFLIGHT-REPRISE.md](../../../T4-TESTFLIGHT-REPRISE.md)
