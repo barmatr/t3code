@@ -11,7 +11,7 @@ partagés. Les noms internes `@t3tools/*` restent compatibles.
 - iOS et Android : `fr.emaxconseils.t4`. Dev : suffixe `.dev`, preview : `.preview`.
 - Signature iOS : équipe `emax conseils`, `GY9P9U75F3`.
 - Première version locale : `0.1.0`, build `1` (modifiable avec `T4_IOS_BUILD_NUMBER`).
-- Sources courantes : branche `t4-mobile-5706`, base
+- Sources courantes : branche `t4-mobile-hot-snoozed`, base
   `v0.1.14-nightly.20261204.5706` (`5c9b36d97d`). Les personnalisations T4
   sont reprises sur cette base ; la branche précédente `t4-mobile-4682`
   reste disponible comme référence de la base 4994 et du build 32.
@@ -31,8 +31,8 @@ Le client conserve le flux de conversation en temps réel lorsque l’app est ac
 Depuis le build 29, T4 affiche ses propres alertes quand l’app est ouverte
 (bandeau, pastille sur Discussions, réglages).
 [Alertes dans l’app](docs/t4/alertes-dans-l-app/README.md). L’app officielle conserve
-ces usages. À partir du build 37, T4 prépare la réception des notifications système
-via APNs en production. L’émetteur des événements T3 reste à réaliser.
+ces usages. Le build 37 ajoute la réception des notifications système via APNs
+en production ; le build 38 ajoute l’inscription à l’émetteur T4 et ses réglages.
 [Notifications système](docs/t4/notifications-push/README.md).
 Widgets, Live Activities, réception par extension et Sign in with Apple restent
 désactivés. Le service T3 Connect/Clerk et la télémétrie cloud restent désactivés.
@@ -48,7 +48,9 @@ permet d’envoyer accidentellement ce client vers la fiche d’app officielle.
 ## Livrer avec Xcode Cloud
 
 Le build 34 a validé le 5 décembre 2026 l’archive, la signature et la distribution
-au groupe **T4 Interne**. La Nightly 5706 est livrée dans le build **36**. La voie normale est désormais le workflow manuel
+au groupe **T4 Interne**. La Nightly 5706 est livrée depuis le build **36** ;
+le build **39**, disponible le 9 décembre, corrige HOT pour exclure les veilles
+actives. La voie normale est désormais le workflow manuel
 **TestFlight interne**, sur une branche dédiée poussée vers `fork`.
 La procédure et la commande de livraison sont dans
 [docs/t4/xcode-cloud/README.md](docs/t4/xcode-cloud/README.md).
