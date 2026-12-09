@@ -1,3 +1,4 @@
+import { useProjectGroupDrag, ProjectGroupDragRow } from "../threads/useProjectGroupDrag";
 import { plural, part } from "gt-react-native";
 import { msg, useGT, useMessages } from "gt-react-native";
 
@@ -580,6 +581,12 @@ export function HomeScreen(props: HomeScreenProps) {
       );
     }
   };
+  const [projectDragContainerRef, projectDrag] = useProjectGroupDrag(
+    threadListV2Items,
+    listRef,
+    settleProjectKey !== null,
+    contentTopInset,
+  );
   const renderV2Item = ({ item }: { readonly item: HomeListItem }) => {
     if (settleGroup !== undefined && item.type === "v2-thread") {
       const selectionKey = scopedThreadKey(item.item.thread.environmentId, item.item.thread.id);
@@ -610,6 +617,7 @@ export function HomeScreen(props: HomeScreenProps) {
       return (
         <ThreadListV2ProjectHeader
           title={item.title}
+          drag={projectDrag.header(item.key)}
           expanded={item.expanded}
           disabled={settlingSelection}
           onToggle={() => {
@@ -800,6 +808,7 @@ export function HomeScreen(props: HomeScreenProps) {
     uncheckedForSettle,
     settlingSelection,
     rowLayout,
+    projectDrag,
   };
 
   const hasAnyThreads =
@@ -982,7 +991,11 @@ export function HomeScreen(props: HomeScreenProps) {
   return (
     <View className={containerClassName}>
       <ScreenContent surface="screen">
-        <View className={cn("flex-1", Platform.OS !== "android" && contentBackground)}>
+        <View
+          ref={projectDragContainerRef}
+          onLayout={projectDrag.onLayout}
+          className={cn("flex-1", Platform.OS !== "android" && contentBackground)}
+        >
           <SwipeableScrollGateProvider enabled={swipeEnabled} activation={swipeRowActivation}>
             <GestureDetector gesture={homeScrollGesture}>
               <AnimatedLegendList
@@ -996,8 +1009,15 @@ export function HomeScreen(props: HomeScreenProps) {
                 onTouchEnd={(event) => trackListTouches(event, false)}
                 onTouchCancel={(event) => trackListTouches(event, false)}
                 renderScrollComponent={Platform.OS === "ios" ? renderHomeScrollView : undefined}
-                data={threadListV2Items}
-                renderItem={renderV2Item}
+                data={projectDrag.items}
+                alwaysRender={projectDrag.alwaysRender}
+                scrollEnabled={!projectDrag.dragging}
+                maintainVisibleContentPosition={projectDrag.dragging ? false : undefined}
+                renderItem={({ item }) => (
+                  <ProjectGroupDragRow {...projectDrag.row(item.key)}>
+                    {renderV2Item({ item })}
+                  </ProjectGroupDragRow>
+                )}
                 keyExtractor={v2KeyExtractor}
                 getItemType={(item) => item.type}
                 itemsAreEqual={homeListItemsAreEqual}
@@ -1064,6 +1084,7 @@ export function HomeScreen(props: HomeScreenProps) {
               />
             </GestureDetector>
           </SwipeableScrollGateProvider>
+          {projectDrag.overlay(renderV2ItemContent)}
         </View>
       </ScreenContent>
     </View>

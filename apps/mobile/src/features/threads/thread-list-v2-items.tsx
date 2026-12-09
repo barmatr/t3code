@@ -1,3 +1,4 @@
+import { ProjectGroupDragHandle, type ProjectGroupDragHandleProps } from "./useProjectGroupDrag";
 import { adaptT4ThreadRowLayout } from "./t4-thread-row-layout";
 import { useAtomValue } from "@effect/atom-react";
 import * as Dialog from "../../components/ui/Dialog";
@@ -115,53 +116,60 @@ import {
 
 export function ThreadListV2ProjectHeader(props: {
   readonly title: string;
-  /** T4 : the project's settle-selection control, beside its name. */
   readonly trailing?: ReactNode;
   readonly dimmed?: boolean;
   readonly expanded?: boolean;
   readonly onToggle?: () => void;
   readonly disabled?: boolean;
+  readonly drag?: ProjectGroupDragHandleProps;
 }) {
-  if (props.onToggle) {
-    return (
-      <View
-        className="flex-row items-center gap-2 px-5 pt-2"
-        style={props.dimmed ? { opacity: 0.4 } : undefined}
-      >
-        <Pressable
-          className="min-w-0 flex-1 flex-row items-center gap-2 active:opacity-70"
-          style={{ minHeight: 44 }}
-          accessibilityRole="button"
-          accessibilityLabel={props.title}
-          accessibilityState={{ expanded: props.expanded, disabled: props.disabled === true }}
-          disabled={props.disabled}
-          onPress={props.onToggle}
-        >
-          <SymbolView
-            name={props.expanded ? "chevron.down" : "chevron.right"}
-            size={12}
-            tintColorClassName="accent-foreground-muted"
-          />
-          <Text className="min-w-0 shrink text-sm font-t3-bold text-foreground-muted">
-            {props.title}
-          </Text>
-          <View className="h-px min-w-6 flex-1 bg-border" />
-        </Pressable>
-        {props.trailing}
-      </View>
-    );
-  }
-  return (
-    <View
-      className="flex-row items-center gap-3 px-5 pb-2 pt-4"
-      style={props.dimmed ? { opacity: 0.4 } : undefined}
-      accessibilityRole="header"
+  const gt = useGT();
+  const label = (
+    <Pressable
+      className="min-w-0 flex-1 flex-row items-center gap-2 active:opacity-70"
+      style={{ minHeight: 44 }}
+      accessibilityRole={props.onToggle ? "button" : "header"}
+      accessibilityLabel={props.title}
+      accessibilityState={{ expanded: props.expanded, disabled: props.disabled === true }}
+      accessibilityActions={
+        props.drag
+          ? [
+              ...(props.drag.canMoveUp ? [{ name: "decrement", label: gt`Move up` }] : []),
+              ...(props.drag.canMoveDown ? [{ name: "increment", label: gt`Move down` }] : []),
+            ]
+          : undefined
+      }
+      onAccessibilityAction={({ nativeEvent }) => {
+        if (nativeEvent.actionName === "decrement" && props.drag?.canMoveUp) props.drag.onStep(-1);
+        if (nativeEvent.actionName === "increment" && props.drag?.canMoveDown) props.drag.onStep(1);
+      }}
+      disabled={props.disabled}
+      onPress={props.onToggle}
     >
+      {props.onToggle ? (
+        <SymbolView
+          name={props.expanded ? "chevron.down" : "chevron.right"}
+          size={12}
+          tintColorClassName="accent-foreground-muted"
+        />
+      ) : null}
       <Text className="min-w-0 shrink text-sm font-t3-bold text-foreground-muted">
         {props.title}
       </Text>
-      {props.trailing}
       <View className="h-px min-w-6 flex-1 bg-border" />
+    </Pressable>
+  );
+  return (
+    <View
+      className="flex-row items-center gap-2 px-5 pt-2"
+      style={props.dimmed ? { opacity: 0.4 } : undefined}
+    >
+      {props.drag ? (
+        <ProjectGroupDragHandle {...props.drag}>{label}</ProjectGroupDragHandle>
+      ) : (
+        label
+      )}
+      {props.trailing}
     </View>
   );
 }
