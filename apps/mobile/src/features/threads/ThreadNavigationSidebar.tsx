@@ -1,3 +1,5 @@
+import { useProjectGroupDrag, ProjectGroupDragRow } from "./useProjectGroupDrag";
+import type { LegendListRef } from "@legendapp/list/react-native";
 import { useVisibleProjects } from "../../state/use-visible-projects";
 import { ThreadAgeFilterNotice } from "../home/ThreadAgeFilterNotice";
 import { useGT, useMessages } from "gt-react-native";
@@ -370,7 +372,10 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     onScrollBeginDrag: handleScrollBeginDrag,
   });
   // Recycle equality needs project/search data for titles and favicons; keep the minute clock on items to limit updates.
+  const listRef = useRef<LegendListRef>(null);
+  const [projectDragContainerRef, projectDrag] = useProjectGroupDrag(listItems, listRef);
   const listExtraData = {
+    projectDrag,
     snoozeMenuLocale,
     activeNewTask,
     selectedThreadKey: selectedThreadKey ?? "",
@@ -399,6 +404,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
         return (
           <ThreadListV2ProjectHeader
             title={item.title}
+            drag={projectDrag.header(item.key)}
             expanded={item.expanded}
             onToggle={() => toggleProjectGroup(item.key)}
           />
@@ -648,20 +654,28 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     return (
       <>
         {header}
-        <View className="flex-1">
+        <View ref={projectDragContainerRef} onLayout={projectDrag.onLayout} className="flex-1">
           <SwipeableScrollGateProvider enabled={swipeEnabled}>
             <GestureDetector gesture={sidebarScrollGesture}>
               <AnimatedLegendList
                 renderScrollComponent={NativeScrollView}
                 itemLayoutAnimation={THREAD_LIST_ROW_LAYOUT}
-                data={listItems}
+                ref={listRef}
+                data={projectDrag.items}
+                alwaysRender={projectDrag.alwaysRender}
+                scrollEnabled={!projectDrag.dragging}
+                maintainVisibleContentPosition={projectDrag.dragging ? false : undefined}
                 drawDistance={500}
                 estimatedItemSize={64}
                 extraData={listExtraData}
                 getItemType={(item) => item.type}
                 itemsAreEqual={sidebarItemsAreEqual}
                 keyExtractor={(item) => item.key}
-                renderItem={renderListItem}
+                renderItem={({ item }) => (
+                  <ProjectGroupDragRow {...projectDrag.row(item.key)}>
+                    {renderListItem({ item })}
+                  </ProjectGroupDragRow>
+                )}
                 automaticallyAdjustsScrollIndicatorInsets
                 // The column lays the list under its bar, glass or solid; UIKit insets it past both.
                 contentInsetAdjustmentBehavior="automatic"
@@ -728,55 +742,66 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             {listEmpty}
           </View>
         ) : (
-          <SwipeableScrollGateProvider enabled={swipeEnabled}>
-            <GestureDetector gesture={sidebarScrollGesture}>
-              {/* oxlint-disable-next-line t3code/require-registered-list-scroll -- The Android sidebar has no native header to register with. */}
-              <AnimatedLegendList
-                itemLayoutAnimation={THREAD_LIST_ROW_LAYOUT}
-                data={listItems}
-                drawDistance={500}
-                estimatedItemSize={64}
-                extraData={listExtraData}
-                getItemType={(item) => item.type}
-                itemsAreEqual={sidebarItemsAreEqual}
-                keyExtractor={(item) => item.key}
-                renderItem={renderListItem}
-                contentContainerStyle={{
-                  paddingBottom: floatingTabsEnabled
-                    ? FLOATING_TABS.bottom + FLOATING_TABS.edge + fabSize
-                    : Math.max(insets.bottom, 16) + fabClearance - insets.bottom,
-                  paddingTop: 6,
-                }}
-                keyboardDismissMode="on-drag"
-                keyboardShouldPersistTaps="handled"
-                {...scrollGateHandlers}
-                recycleItems
-                scrollEventThrottle={16}
-                showsVerticalScrollIndicator={false}
-                style={styles.threadList}
-                ListHeaderComponent={<ThreadAgeFilterNotice {...ageFilter} />}
-                ListFooterComponent={
-                  hasUncheckedOlderThreads ? (
-                    <Button
-                      label={
-                        olderSettledShelf.failed
-                          ? gt`Retry older conversations`
-                          : gt`Check older conversations`
-                      }
-                      loading={olderSettledShelf.loading || ageFilter.pending}
-                      tone="secondary"
-                      onPress={() => {
-                        if (!settledShelfExpanded) toggleSettledShelf();
-                        if (olderSettledShelf.failed) olderSettledShelf.retry();
-                        else showMoreSettled();
-                      }}
-                    />
-                  ) : undefined
-                }
-                ListEmptyComponent={listEmpty}
-              />
-            </GestureDetector>
-          </SwipeableScrollGateProvider>
+          <View ref={projectDragContainerRef} onLayout={projectDrag.onLayout} style={{ flex: 1 }}>
+            <SwipeableScrollGateProvider enabled={swipeEnabled}>
+              <GestureDetector gesture={sidebarScrollGesture}>
+                {/* oxlint-disable-next-line t3code/require-registered-list-scroll -- The Android sidebar has no native header to register with. */}
+                <AnimatedLegendList
+                  itemLayoutAnimation={THREAD_LIST_ROW_LAYOUT}
+                  ref={listRef}
+                  data={projectDrag.items}
+                  alwaysRender={projectDrag.alwaysRender}
+                  scrollEnabled={!projectDrag.dragging}
+                  maintainVisibleContentPosition={projectDrag.dragging ? false : undefined}
+                  drawDistance={500}
+                  estimatedItemSize={64}
+                  extraData={listExtraData}
+                  getItemType={(item) => item.type}
+                  itemsAreEqual={sidebarItemsAreEqual}
+                  keyExtractor={(item) => item.key}
+                  renderItem={({ item }) => (
+                    <ProjectGroupDragRow {...projectDrag.row(item.key)}>
+                      {renderListItem({ item })}
+                    </ProjectGroupDragRow>
+                  )}
+                  contentContainerStyle={{
+                    paddingBottom: floatingTabsEnabled
+                      ? FLOATING_TABS.bottom + FLOATING_TABS.edge + fabSize
+                      : Math.max(insets.bottom, 16) + fabClearance - insets.bottom,
+                    paddingTop: 6,
+                  }}
+                  keyboardDismissMode="on-drag"
+                  keyboardShouldPersistTaps="handled"
+                  {...scrollGateHandlers}
+                  recycleItems
+                  scrollEventThrottle={16}
+                  showsVerticalScrollIndicator={false}
+                  style={styles.threadList}
+                  ListHeaderComponent={<ThreadAgeFilterNotice {...ageFilter} />}
+                  ListFooterComponent={
+                    hasUncheckedOlderThreads ? (
+                      <Button
+                        label={
+                          olderSettledShelf.failed
+                            ? gt`Retry older conversations`
+                            : gt`Check older conversations`
+                        }
+                        loading={olderSettledShelf.loading || ageFilter.pending}
+                        tone="secondary"
+                        onPress={() => {
+                          if (!settledShelfExpanded) toggleSettledShelf();
+                          if (olderSettledShelf.failed) olderSettledShelf.retry();
+                          else showMoreSettled();
+                        }}
+                      />
+                    ) : undefined
+                  }
+                  ListEmptyComponent={listEmpty}
+                />
+              </GestureDetector>
+            </SwipeableScrollGateProvider>
+            {projectDrag.overlay((item) => renderListItem({ item }))}
+          </View>
         )}
       </View>
       {header}
