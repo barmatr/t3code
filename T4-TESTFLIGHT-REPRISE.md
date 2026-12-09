@@ -40,7 +40,52 @@ droit APNs du profil local. Xcode Cloud signe avec ses propres profils.
 Raoul a confirmé son adhésion renouvelée et approuvé la montée vers la Nightly
 5706, après validation d’un premier build Xcode Cloud du code actuel.
 
-## Dernière livraison — 0.1.0 (39), HOT exclut les veilles actives
+## Dernière livraison — 0.1.0 (40), déplacer les projets depuis la liste
+
+Le **9 décembre 2026 à 14 h 53 (Paris)**, Apple confirme le build **40**
+**VALID / INTERNAL_ONLY / IN_BETA_TESTING**, associé à **T4 Interne**.
+UUID Apple `901f759f-adc7-4efd-923d-36d8fbfb17af`. Le groupe contient un testeur
+et les notifications automatiques restent activées.
+[État du groupe](build/xcode-cloud/build-40/testflight-group.json) ·
+[État Apple relu](build/xcode-cloud/build-40/apple-confirmed-status.jsonl).
+
+- Source `1a6862e7f5df46abcbd23e2455fc5f3216e0ac85`, branche
+  `t4-mobile-project-drag` sur `fork`. Run Xcode Cloud 27.2
+  `1c50ff3e-362d-4328-b3a6-ecd3dcf0d796`.
+- Un appui long sur le nom d’un projet permet de déplacer le groupe en continu.
+  La carte suit le doigt, les autres groupes laissent sa place, et la liste défile
+  lorsque le doigt atteint un bord. L’appui simple garde le repli/dépliage.
+  L’ordre est celui de Réglages → Projets, dans les deux sens, et persiste après
+  relance. Les projets absents de la liste gardent leur position dans l’ordre complet.
+  Le correctif HOT/veille du build 39 est conservé.
+- Recette native avec projets fictifs sur iPhone 16 et iPad mini, iOS 27.2 :
+  groupes ouverts/repliés, projets masqués, synchronisation des deux vues,
+  relance, recherche, défilement et appui long sans déplacement. Le groupe replié
+  reste replié pendant le glisser. Les deux audits d’accessibilité sont sans anomalie.
+  Connexions isolées retirées, appareils et serveurs de recette arrêtés. Aucun
+  appareil ni serveur réel utilisé. L’ordre reste une préférence de ce client
+  mobile ; il n’est pas synchronisé avec macOS ni entre appareils.
+  [Recette et limites](build/project-drag-20261209/recette.md) ·
+  [Vidéo iPhone](build/project-drag-20261209/project-drag-final.mp4) ·
+  [Vidéo iPad](build/project-drag-20261209/ipad-sidebar-drag.mp4) ·
+  [Audit](build/project-drag-20261209/audit/diff/report.md).
+- **111 tests ciblés réussis**, dont les régressions HOT/veille, l’ordre masqué,
+  les copies multi-environnements et la géométrie des groupes. Format, lint,
+  Knip, typecheck des deux paquets concernés et React Compiler réussis.
+  [Tests](build/project-drag-20261209/regression.log) ·
+  [Contrôles](build/project-drag-20261209/check-changed.log).
+- IPA signée EMAX vérifiée : bundle T4, build 40, droit APNs de production et
+  configuration privée Amphetamine conformes. IPA **66 085 110 octets** dans
+  `build/ios-local/build-40/export/T4Mobile.ipa` ; archive sous
+  `~/Library/Developer/Xcode/Archives/2026-12-09/T4Mobile Build 40 Archive for T4Mobile on iOS.xcarchive`.
+  [Vérification](build/xcode-cloud/build-40/verification-ipa.json).
+- Nettoyage après confirmation Apple : espace libre de **22,0 à 22,5 Gio**,
+  puis **22,7 Gio** après retrait des deux ZIP de téléchargement vérifiés.
+  La paire archive/IPA du build 39 a été retirée ; la paire 40 et l’unique runtime
+  iOS 27.2 sont conservés.
+  [Nettoyage](build/xcode-cloud/build-40/cleanup.log).
+
+## Historique — 0.1.0 (39), HOT exclut les veilles actives
 
 Le **9 décembre 2026 à 14 h 14 (Paris)**, Apple confirme le build **39**
 **VALID / INTERNAL_ONLY / IN_BETA_TESTING**, associé à **T4 Interne**.
