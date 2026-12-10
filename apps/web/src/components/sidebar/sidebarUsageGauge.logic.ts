@@ -13,6 +13,10 @@ export interface WeeklyUsageChip {
 /** The account-wide weekly window; model-scoped ones (such as Claude's Fable-only week) only stand in when it is missing. */
 function weeklyWindow(account: LimitAccount): ServerProviderUsageWindow | undefined {
   const weekly = account.limits.windows.filter((window) => window.kind === "weekly");
+  if (account.driver === "antigravity") {
+    const gemini = weekly.find((window) => window.id === "gemini-weekly");
+    if (gemini) return gemini;
+  }
   return (
     weekly.find((window) => window.modelIds === undefined && window.providerIds === undefined) ??
     weekly.toSorted((left, right) => right.usedPercent - left.usedPercent)[0]

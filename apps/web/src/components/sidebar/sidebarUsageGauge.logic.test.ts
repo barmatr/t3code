@@ -1,4 +1,4 @@
-import type { ServerProviderUsageWindow } from "@t3tools/contracts";
+import { ProviderDriverKind, type ServerProviderUsageWindow } from "@t3tools/contracts";
 import type { LimitAccount, LimitPresentations } from "@t3tools/shared/usageLimits";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -52,6 +52,19 @@ describe("weeklyUsageChips", () => {
       NOW,
     );
     expect(chips[0]?.usedPercent).toBe(42);
+  });
+
+  it("uses the Gemini week for Antigravity even when the third-party pool comes first", () => {
+    const usage = account("mac:antigravity", [
+      window({ id: "3p-weekly", usedPercent: 0 }),
+      window({ id: "gemini-weekly", usedPercent: 7.65 }),
+    ]);
+    const chips = weeklyUsageChips(
+      [{ ...usage, driver: ProviderDriverKind.make("antigravity") }],
+      NONE,
+      NOW,
+    );
+    expect(chips[0]?.usedPercent).toBe(8);
   });
 
   it("counts a week past its reset as unused and skips accounts without a week", () => {
