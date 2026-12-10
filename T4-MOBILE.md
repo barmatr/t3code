@@ -11,10 +11,18 @@ partagés. Les noms internes `@t3tools/*` restent compatibles.
 - iOS et Android : `fr.emaxconseils.t4`. Dev : suffixe `.dev`, preview : `.preview`.
 - Signature iOS : équipe `emax conseils`, `GY9P9U75F3`.
 - Première version locale : `0.1.0`, build `1` (modifiable avec `T4_IOS_BUILD_NUMBER`).
-- Dernière source livrée : branche `t4-mobile-snoozed-shelf`, base
+- Dernière source livrée : branche `t4-mobile-direction-factory` (`3db96ce152`),
+  partie de `t4-mobile-snoozed-shelf`, base
   `v0.1.14-nightly.20261204.5706` (`5c9b36d97d`). Les personnalisations T4
   sont reprises sur cette base ; la branche précédente `t4-mobile-4682`
   reste disponible comme référence de la base 4994 et du build 32.
+- Le build **42**, livré le 10 décembre par la Direction factory (besoin
+  `t4-section-direction-factory`), renomme l’onglet **Direction agentique**, ajoute
+  la section **Direction factory** et fait taire les bandeaux des fils muets de la
+  factory. Run Xcode Cloud `c41d58b2` réussi au premier essai (17 min 48 s) ; état
+  Apple **VALID / INTERNAL_ONLY / IN_BETA_TESTING**, groupe **T4 Interne**. Preuves :
+  `build/xcode-cloud/build-42/`. L’émetteur des notifications système n’est pas
+  réinstallé : il attend le feu vert de Raoul au bilan.
 - Le build **41**, livré le 10 décembre, sépare les veilles actives des groupes
   de travail hors HOT, même avec Last day. Snoozed reste accessible séparément
   pour le réveil volontaire. La recette native de ce correctif n’a pas pu être
@@ -54,8 +62,9 @@ permet d’envoyer accidentellement ce client vers la fiche d’app officielle.
 
 Le build 34 a validé le 5 décembre 2026 l’archive, la signature et la distribution
 au groupe **T4 Interne**. La Nightly 5706 est livrée depuis le build **36** ;
-le build **41**, disponible le 10 décembre, sépare aussi les veilles hors HOT
-avec un filtre d’âge. Il conserve le déplacement des projets par appui long du
+le build **42**, disponible le 10 décembre, ajoute la section Direction factory et
+renomme l’onglet Direction agentique ; le build **41** sépare aussi les veilles
+hors HOT avec un filtre d’âge. Il conserve le déplacement des projets par appui long du
 build 40, l’ordre partagé avec Réglages → Projets et le correctif HOT du build 39. La voie normale est désormais le workflow manuel
 **TestFlight interne**, sur une branche dédiée poussée vers `fork`.
 La procédure et la commande de livraison sont dans
