@@ -520,37 +520,59 @@ it.each([
 
 const DIRECTOR = "Factory — Directeur produit";
 
-it.each([
-  { kind: "approval", event: { hasPendingApprovals: true }, title: "Approval needed" },
-  { kind: "direct question", event: { hasPendingUserInput: true }, title: "Input needed" },
-  {
-    kind: "completion",
-    event: {
-      latestTurn: { turnId: "turn", state: "completed", completedAt: "2026-09-13T07:00:01Z" },
+it.each(
+  [
+    { kind: "approval", event: { hasPendingApprovals: true }, title: "Approval needed" },
+    { kind: "direct question", event: { hasPendingUserInput: true }, title: "Input needed" },
+    {
+      kind: "completion",
+      event: {
+        latestTurn: { turnId: "turn", state: "completed", completedAt: "2026-09-13T07:00:01Z" },
+      },
+      title: "Thread completed",
     },
-    title: "Thread completed",
+    {
+      kind: "failure",
+      event: {
+        latestTurn: { turnId: "turn", state: "error", completedAt: "2026-09-13T07:00:01Z" },
+      },
+      title: "Thread failed",
+    },
+  ].flatMap((kind) => [
+    { ...kind, surface: "notification" },
+    { ...kind, surface: "toast" },
+  ]),
+)(
+  "presents a $kind as a $surface for the product director, not for an expert",
+  async ({ event, title, surface }) => {
+    await using app = setup();
+    state.mode = "notifications-and-sound";
+    // A focused window with in-app alerts shows a toast; otherwise a desktop notification.
+    state.inApp = surface === "toast";
+    focused = surface === "toast";
+    const threads = (change: Partial<typeof thread>) =>
+      shell(
+        { id: "expert", title: "Factory — Expert QA", ...change },
+        { id: "director", title: DIRECTOR, ...change },
+      );
+    state.shells.set("one", threads({}));
+    app.start();
+    state.shells.set("one", threads(event));
+    const presented = [[title, DIRECTOR]];
+    expect({
+      notifications: TestNotification.sent.map((sent) => [sent.title, sent.options.body]),
+      toasts: state.toast.mock.calls.map(([toast]) => {
+        const { title, description } = toast as { title: string; description: string };
+        return [title, description];
+      }),
+      sounds: state.sound.mock.calls.length,
+    }).toEqual({
+      notifications: surface === "notification" ? presented : [],
+      toasts: surface === "toast" ? presented : [],
+      sounds: 1,
+    });
   },
-  {
-    kind: "failure",
-    event: { latestTurn: { turnId: "turn", state: "error", completedAt: "2026-09-13T07:00:01Z" } },
-    title: "Thread failed",
-  },
-])("presents a $kind for the product director, not for an expert", async ({ event, title }) => {
-  await using app = setup();
-  state.mode = "notifications-and-sound";
-  const threads = (change: Partial<typeof thread>) =>
-    shell(
-      { id: "expert", title: "Factory — Expert QA", ...change },
-      { id: "director", title: DIRECTOR, ...change },
-    );
-  state.shells.set("one", threads({}));
-  app.start();
-  state.shells.set("one", threads(event));
-  expect(TestNotification.sent.map((sent) => [sent.title, sent.options.body])).toEqual([
-    [title, DIRECTOR],
-  ]);
-  expect(state.sound).toHaveBeenCalledTimes(1);
-});
+);
 
 it.each([
   { child: "delegated", parent: "Factory — Expert technique", alerts: false },

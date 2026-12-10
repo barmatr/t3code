@@ -2114,16 +2114,26 @@ it("shelves a snoozed and a settled factory profile, then returns the first unde
     "Factory — Expert recette",
   ];
   const headers = ["Directeurs", "Direction factory", "Agents", "Divers", "Snoozed", "Settled"];
-  // Each listed title, under the last header before it.
+  const occurrences = (text: string, part: string) => {
+    const found: number[] = [];
+    for (let at = text.indexOf(part); at !== -1; at = text.indexOf(part, at + part.length))
+      found.push(at);
+    return found;
+  };
+  // Removed rows fade out as inert clones (Sidebar.motion.ts); they are not listed.
+  const listedText = () => {
+    const walker = document.createTreeWalker(list, NodeFilter.SHOW_TEXT);
+    let text = "";
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode())
+      if (!node.parentElement?.closest("[inert]")) text += node.textContent;
+    return text;
+  };
+  // Every listed row, under the last header before it, so a row shown twice counts twice.
   const groups = () => {
-    const text = list.textContent!;
+    const text = listedText();
     const marks = [
-      ...headers.flatMap((header) =>
-        [...text.matchAll(new RegExp(header, "g"))].map((m) => ({ at: m.index, header })),
-      ),
-      ...titles.flatMap((title) =>
-        text.includes(title) ? [{ at: text.indexOf(title), title }] : [],
-      ),
+      ...headers.flatMap((header) => occurrences(text, header).map((at) => ({ at, header }))),
+      ...titles.flatMap((title) => occurrences(text, title).map((at) => ({ at, title }))),
     ].toSorted((a, b) => a.at - b.at);
     const result: Array<[string, string[]]> = [];
     for (const mark of marks) {
