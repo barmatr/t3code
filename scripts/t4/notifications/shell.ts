@@ -24,6 +24,21 @@ type Event = {
 
 const decodeItem = Schema.decodeUnknownSync(Schema.toCodecJson(OrchestrationV2ShellStreamItem));
 
+// Copy of isMutedFactoryTitle (apps/mobile agents-home-sections.ts): this package cannot import the app.
+const FACTORY_TITLE = /^factory(?![\p{L}\p{M}\p{N}\p{Pc}])/iu;
+const FACTORY_PROFILE =
+  /^(directeur produit|expert technique|expert qa|expert recette)(?![\p{L}\p{M}\p{N}\p{Pc}])/iu;
+
+/** Factory threads stay silent, except the product director's, in every project. */
+function isMutedFactoryTitle(title: string): boolean {
+  const start = title.trimStart().normalize("NFC");
+  if (!FACTORY_TITLE.test(start)) return false;
+  const profile = FACTORY_PROFILE.exec(
+    start.slice("factory".length).replace(/^[^\p{L}\p{N}]*/u, ""),
+  );
+  return profile?.[1]?.toLowerCase() !== "directeur produit";
+}
+
 function topLevelParent(
   child: OrchestrationV2ThreadShell,
   threads: ReadonlyMap<ThreadId, OrchestrationV2ThreadShell>,
@@ -110,6 +125,7 @@ export function projectAlerts(
         continue;
     }
     if (!eventId || !projected.threadTitle.trim()) continue;
+    if (isMutedFactoryTitle(projected.threadTitle)) continue;
     const threadTitle = Array.from(projected.threadTitle.trim().toWellFormed())
       .slice(0, 400)
       .join("");

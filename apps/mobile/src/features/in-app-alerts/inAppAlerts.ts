@@ -18,6 +18,7 @@ import { mobilePreferencesAtom } from "../../state/preferences";
 import { environmentShell } from "../../state/shell";
 import { environmentThreadShells } from "../../state/threads";
 import { threadDeepLinkOnScreen } from "../agent-awareness/notificationPayload";
+import { isMutedFactoryTitle } from "../home/agents-home-sections";
 import { createThreadNotificationGate, isSnoozedForNotification } from "./inAppAlertGate";
 import {
   alertAllowed,
@@ -285,7 +286,7 @@ function watchEnvironment(
     unsubscribe: () => {},
     gate: createThreadNotificationGate<ThreadId>((threadId, gateKind) => {
       const state = entry.previous.get(threadId);
-      if (!state) return;
+      if (!state || isMutedFactoryTitle(state.thread.title)) return;
       const kind: InAppAlertKind | null = gateKind === "completion" ? "completion" : state.kind;
       if (kind === null || !alertAllowed(kind, readSettings(registry))) return;
       present(registry, alertFromState(environmentId, state, kind));

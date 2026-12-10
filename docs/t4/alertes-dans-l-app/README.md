@@ -56,6 +56,7 @@ plan, ni pour ce qui arrive app fermée : tout cela attend en tête de Discussio
 avec la pastille. Rien non plus pour un fil archivé, reporté, masqué par le
 filtre de tags, arrêté volontairement, ni pour un sous-agent, qui s’exprime par
 son fil parent comme sur le Mac.
+Aucun bandeau non plus pour un fil de la Direction factory, dont le titre commence par le mot « Factory », sauf celui du directeur produit, dans tous les projets ; la demande d’un sous-agent ou d’un fil délégué suit le titre du fil qui l’annonce.
 
 ## Fonctionnement
 
