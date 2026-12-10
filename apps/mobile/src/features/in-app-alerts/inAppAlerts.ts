@@ -91,7 +91,8 @@ function isOnScreen(environmentId: EnvironmentId, threadId: ThreadId): boolean {
 function stillRelevant(alert: InAppAlert): boolean {
   if (isOnScreen(alert.environmentId, alert.threadId)) return false;
   const state = watched.get(alert.environmentId)?.previous.get(alert.threadId);
-  if (state === undefined) return false;
+  // A rename can mute a thread while its alert waits in the queue.
+  if (state === undefined || isMutedFactoryTitle(state.thread.title)) return false;
   return alert.kind === "completion" ? state.kind === null : state.kind !== null;
 }
 
