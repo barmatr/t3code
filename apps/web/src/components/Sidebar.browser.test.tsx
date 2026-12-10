@@ -5,6 +5,7 @@ import {
   createRoute,
   createRouter,
   RouterProvider,
+  useLocation,
 } from "@tanstack/react-router";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import {
@@ -1798,7 +1799,9 @@ it.each(["conversations", "Agents"])(
     );
     await using screen = await render(tree());
     if (view === "Agents")
-      await userEvent.click(screen.getByRole("button", { name: "Agents", exact: true }));
+      await userEvent.click(
+        screen.getByRole("button", { name: "Direction agentique", exact: true }),
+      );
     const listText = () =>
       screen.container.querySelector('[data-slot="scroll-area-viewport"]')!.textContent;
     const shelf = screen.getByRole("button", { name: /^Snoozed/ });
@@ -1898,7 +1901,7 @@ it("preserves the machine, age, search and independent Hot toggles across Direct
   );
   const machine = screen.getByRole("combobox", { name: "Machine", exact: true });
   const age = screen.getByRole("combobox", { name: "Thread age" });
-  const agents = screen.getByRole("button", { name: "Agents", exact: true });
+  const agents = screen.getByRole("button", { name: "Direction agentique", exact: true });
   const hot = screen.getByRole("button", { name: /^Hot:/ });
   const search = screen.getByRole("combobox", { name: "Search threads" });
   await expect
@@ -1924,6 +1927,7 @@ it("preserves the machine, age, search and independent Hot toggles across Direct
     list.textContent!.indexOf(text!),
   );
   expect(order.every((n, i) => n >= 0 && (i === 0 || n > order[i - 1]!))).toBe(true);
+  expect(list.textContent).not.toContain("Direction factory");
   await userEvent.click(hot);
   await search.fill("agent");
   await userEvent.click(agents);
@@ -1935,6 +1939,256 @@ it("preserves the machine, age, search and independent Hot toggles across Direct
   await userEvent.click(agents);
   await expect.element(search).toHaveValue("agent");
   await expect.element(hot).toHaveAttribute("aria-pressed", "true");
+});
+
+it("files factory threads under Direction factory in a fixed order, pinned or not, in the list and in search", async () => {
+  using stack = new DisposableStack();
+  localStorage.setItem("t4:sidebar-agents-view", "true");
+  stack.defer(() => localStorage.removeItem("t4:sidebar-agents-view"));
+  const { agentsProject } = await import("./sidebar/sidebarFilters");
+  const mac = { ...project(agentsProject.projectId), environmentId: agentsProject.environmentId };
+  vi.mocked(useProjects).mockReturnValue([mac]);
+  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+  const row = (title: string, index: number, pinOrderKey: string | null = null) => ({
+    ...makeThreadFixture({
+      ...agentsProject,
+      id: ThreadId.make("factory-" + index),
+      title,
+      latestUserMessageAt: "2026-11-25T09:47:00Z",
+    }),
+    ...(pinOrderKey === null ? {} : { pinnedAt: "2026-11-25T09:00:00.000Z", pinOrderKey }),
+  });
+  vi.mocked(useQuietThreadShells).mockReturnValue([
+    row("Corriger le build", 0),
+    row("Factory — Expert recette", 1, "a0"),
+    row("Factory — autre", 2, "a1"),
+    row("Agent anti-oubli", 3),
+    row("Factory — Expert QA", 4),
+    row("factory — directeur produit", 5),
+    row("Comité de direction", 6),
+    row("Factory — Expert technique", 7),
+  ]);
+  await using screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  const section = [
+    "Direction factory",
+    "factory — directeur produit",
+    "Factory — Expert technique",
+    "Factory — Expert QA",
+    "Factory — Expert recette",
+    "Factory — autre",
+  ];
+  const inOrder = (text: string, expected: ReadonlyArray<string>) => {
+    const positions = expected.map((part) => text.indexOf(part));
+    expect(positions.every((n, i) => n >= 0 && (i === 0 || n > positions[i - 1]!))).toBe(true);
+  };
+  await expect
+    .element(screen.getByText("Factory — Expert QA", { exact: true }).first())
+    .toBeInTheDocument();
+  const list = screen.container.querySelector('[data-slot="scroll-area-viewport"]')!;
+  inOrder(list.textContent!, [
+    "Directeurs",
+    "Comité de direction",
+    ...section,
+    "Agents",
+    "Agent anti-oubli",
+    "Divers",
+    "Corriger le build",
+  ]);
+  await screen.getByRole("combobox", { name: "Search threads" }).fill("Factory");
+  const results = screen.getByRole("listbox", { name: "Thread search results" });
+  await expect.element(results).toBeInTheDocument();
+  inOrder(results.element().textContent!, section);
+});
+
+it("opens factory profiles from the keyboard in their fixed order when their pins are reversed", async () => {
+  using stack = new DisposableStack();
+  localStorage.setItem("t4:sidebar-agents-view", "true");
+  stack.defer(() => localStorage.removeItem("t4:sidebar-agents-view"));
+  const previousSettings = getClientSettings();
+  stack.defer(() => __setClientSettingsForTests(previousSettings));
+  __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+  using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+  const { agentsProject } = await import("./sidebar/sidebarFilters");
+  const mac = { ...project(agentsProject.projectId), environmentId: agentsProject.environmentId };
+  vi.mocked(useProjects).mockReturnValue([mac]);
+  // Follow the router, so traversal steps from the thread it just opened.
+  vi.mocked(useThreadRouteTarget).mockImplementation(() => {
+    const [, environmentId, threadId] = useLocation({ select: (l) => l.pathname }).split("/");
+    return environmentId && threadId
+      ? {
+          kind: "server",
+          threadRef: scopeThreadRef(EnvironmentId.make(environmentId), ThreadId.make(threadId)),
+        }
+      : null;
+  });
+  stack.defer(() => vi.mocked(useThreadRouteTarget).mockReset());
+  const row = (id: string, title: string, pinOrderKey: string | null = null) => ({
+    ...makeThreadFixture({
+      ...agentsProject,
+      id: ThreadId.make(id),
+      title,
+      latestUserMessageAt: "2026-11-25T09:47:00Z",
+    }),
+    ...(pinOrderKey === null ? {} : { pinnedAt: "2026-11-25T09:00:00.000Z", pinOrderKey }),
+  });
+  vi.mocked(useQuietThreadShells).mockReturnValue([
+    row("agent", "Agent anti-oubli"),
+    row("recette", "Factory — Expert recette", "a0"),
+    row("qa", "Factory — Expert QA", "a1"),
+    row("technique", "Factory — Expert technique", "a2"),
+    row("produit", "Factory — Directeur produit", "a3"),
+    row("autre", "Factory — autre"),
+    row("comite", "Comité de direction"),
+  ]);
+  await using screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  await expect
+    .element(screen.getByText("Factory — Expert QA", { exact: true }).first())
+    .toBeInTheDocument();
+  const opened = () => screen.router!.state.location.pathname.split("/").at(-1);
+  const order = ["comite", "produit", "technique", "qa", "recette", "autre", "agent"];
+  for (const id of order.toReversed()) {
+    await userEvent.keyboard("{Control>}{Shift>}{BracketLeft}{/Shift}{/Control}");
+    await vi.waitFor(() => expect(opened()).toBe(id));
+  }
+  await userEvent.keyboard("{Control>}2{/Control}");
+  await vi.waitFor(() => expect(opened()).toBe("produit"));
+});
+
+it("shelves a snoozed and a settled factory profile, then returns the first under Direction factory when it wakes", async () => {
+  using stack = new DisposableStack();
+  localStorage.setItem("t4:sidebar-agents-view", "true");
+  stack.defer(() => localStorage.removeItem("t4:sidebar-agents-view"));
+  using _clock = fakeTimers();
+  vi.setSystemTime(new Date("2026-11-25T10:00:00Z"));
+  const { agentsProject } = await import("./sidebar/sidebarFilters");
+  const mac = { ...project(agentsProject.projectId), environmentId: agentsProject.environmentId };
+  vi.mocked(useProjects).mockReturnValue([mac]);
+  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+  vi.mocked(useServerConfigs).mockReturnValue(
+    new Map([
+      [
+        mac.environmentId,
+        { environment: { capabilities: {} } } as unknown as EnvironmentServerConfig,
+      ],
+    ]),
+  );
+  stack.defer(() => vi.mocked(useServerConfigs).mockReset());
+  const row = (id: string, title: string) =>
+    makeThreadFixture({
+      ...agentsProject,
+      id: ThreadId.make(id),
+      title,
+      latestUserMessageAt: "2026-11-25T09:47:00Z",
+    });
+  const snoozedUntil = "2026-11-25T10:00:12Z";
+  vi.mocked(useQuietThreadShells).mockReturnValue([
+    row("produit", "Factory — Directeur produit"),
+    { ...row("qa", "Factory — Expert QA"), snoozedAt: "2026-11-25T09:59:00Z", snoozedUntil },
+    {
+      ...row("recette", "Factory — Expert recette"),
+      settledOverride: "settled",
+      settledAt: "2026-11-25T09:58:00Z",
+    },
+    row("technique", "Factory — Expert technique"),
+  ]);
+  await using screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: /^Snoozed/ }));
+  await userEvent.click(screen.getByRole("button", { name: /^Settled/ }));
+  const list = screen.container.querySelector('[data-slot="scroll-area-viewport"]')!;
+  const titles = [
+    "Factory — Directeur produit",
+    "Factory — Expert technique",
+    "Factory — Expert QA",
+    "Factory — Expert recette",
+  ];
+  const headers = ["Directeurs", "Direction factory", "Agents", "Divers", "Snoozed", "Settled"];
+  const occurrences = (text: string, part: string) => {
+    const found: number[] = [];
+    for (let at = text.indexOf(part); at !== -1; at = text.indexOf(part, at + part.length))
+      found.push(at);
+    return found;
+  };
+  // Removed rows fade out as inert clones (Sidebar.motion.ts); they are not listed.
+  const listedText = () => {
+    const walker = document.createTreeWalker(list, NodeFilter.SHOW_TEXT);
+    let text = "";
+    for (let node = walker.nextNode(); node !== null; node = walker.nextNode())
+      if (!node.parentElement?.closest("[inert]")) text += node.textContent;
+    return text;
+  };
+  // Every listed row, under the last header before it, so a row shown twice counts twice.
+  const groups = () => {
+    const text = listedText();
+    const marks = [
+      ...headers.flatMap((header) => occurrences(text, header).map((at) => ({ at, header }))),
+      ...titles.flatMap((title) => occurrences(text, title).map((at) => ({ at, title }))),
+    ].toSorted((a, b) => a.at - b.at);
+    const result: Array<[string, string[]]> = [];
+    for (const mark of marks) {
+      if ("header" in mark) result.push([mark.header, []]);
+      else result.at(-1)![1].push(mark.title);
+    }
+    return result.filter(([, rows]) => rows.length > 0);
+  };
+  await expect
+    .element(screen.getByText("Factory — Expert recette", { exact: true }).first())
+    .toBeInTheDocument();
+  expect(groups()).toEqual([
+    ["Direction factory", ["Factory — Directeur produit", "Factory — Expert technique"]],
+    ["Snoozed", ["Factory — Expert QA"]],
+    ["Settled", ["Factory — Expert recette"]],
+  ]);
+  await act(() =>
+    vi.advanceTimersByTime(Date.parse(snoozedUntil) - vi.getMockedSystemTime()!.getTime() - 1),
+  );
+  expect(groups()[1]).toEqual(["Snoozed", ["Factory — Expert QA"]]);
+  await act(() => vi.advanceTimersByTime(1));
+  expect(groups()).toEqual([
+    [
+      "Direction factory",
+      ["Factory — Directeur produit", "Factory — Expert technique", "Factory — Expert QA"],
+    ],
+    ["Settled", ["Factory — Expert recette"]],
+  ]);
+});
+
+it("shows a factory thread without role headers outside Direction agentique, in the list and in search", async () => {
+  const atlas = project("Atlas");
+  vi.mocked(useProjects).mockReturnValue([atlas]);
+  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+  vi.mocked(useQuietThreadShells).mockReturnValue(
+    ["Factory — Expert QA", "Comité de direction", "Corriger le build"].map((title, index) => ({
+      ...threadShell(atlas.id, index),
+      title,
+    })),
+  );
+  await using screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  await expect
+    .element(screen.getByText("Factory — Expert QA", { exact: true }).first())
+    .toBeInTheDocument();
+  const list = screen.container.querySelector('[data-slot="scroll-area-viewport"]')!;
+  for (const header of ["Directeurs", "Direction factory", "Agents", "Divers"])
+    expect(list.textContent).not.toContain(header);
+  await screen.getByRole("combobox", { name: "Search threads" }).fill("Factory");
+  const results = screen.getByRole("listbox", { name: "Thread search results" });
+  await expect.element(results.getByText("Factory — Expert QA")).toBeInTheDocument();
+  expect(results.element().textContent).not.toContain("Direction factory");
 });
 
 it("keeps Agents available as a destination when only its remote namesake is connected", async () => {
@@ -1955,7 +2209,7 @@ it("keeps Agents available as a destination when only its remote namesake is con
       <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
     </SidebarProvider>,
   );
-  const toggle = screen.getByRole("button", { name: "Agents", exact: true });
+  const toggle = screen.getByRole("button", { name: "Direction agentique", exact: true });
   await userEvent.click(toggle);
   await expect.element(screen.getByText("Environment unavailable")).toBeVisible();
   expect(screen.getByText("Thread 0", { exact: true }).query()).toBeNull();

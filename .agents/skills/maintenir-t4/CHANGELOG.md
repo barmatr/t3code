@@ -1,5 +1,9 @@
 # Changelog — maintenir-t4
 
+## 2026-12-10 — Direction factory et vue Direction agentique
+
+À la demande de Raoul (contrat `t4-section-direction-factory`, approuvé le 10 décembre 2026), Claude Code (Claude Opus 5.5), développeur du lot A de la Direction factory, a documenté la section « Direction factory » placée sous « Directeurs », l’ordre fixe de ses quatre profils, les alertes muettes de ses fils hors directeur produit et le nom « Direction agentique » du bouton de la vue. Les prochains portages sauront que la règle de titre existe aussi dans T4 Mobile et qu’elle se change aux trois endroits ensemble.
+
 ## 2026-12-07 — Dossiers dans les conversations et vue Agents
 
 À la demande de Raoul, Codex a ajouté à la référence de maintenance les règles de regroupement hors Hot et le périmètre de la Direction agentique, aligné sur T4 Mobile. Les prochains portages pourront vérifier le repli des projets et l’aller-retour entre les deux vues.

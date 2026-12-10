@@ -35,6 +35,7 @@ import {
 } from "../threadNotifications";
 import { resolveBackgroundThreadRequest } from "./backgroundThreadAnnouncement";
 import { resolveSidebarThreadStatus, type SidebarThreadStatus } from "./Sidebar.logic";
+import { isMutedFactoryTitle } from "./sidebar/sidebarFilters";
 import {
   createThreadNotificationGate,
   isSnoozedForNotification,
@@ -137,6 +138,7 @@ export function startThreadNotifications(
   ) => {
     const { thread, status } = state;
     if (
+      isMutedFactoryTitle(thread.title) ||
       registry
         .get(environmentThreadShells.hiddenThreadKeysAtom)
         .has(threadKey({ environmentId, threadId: thread.id }))
