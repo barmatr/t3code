@@ -52,12 +52,15 @@ const USAGE_OUTPUT = {
   },
 };
 
+const USER_HOME = "/t3-test-user-home";
+
 const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 
 const probeWith = Effect.fn("probeWith")(function* (input: {
   readonly script: string;
   readonly version?: string | null;
   readonly signedIn?: boolean;
+  readonly authMethod?: "oauth-personal" | "oauth-business";
 }) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -75,8 +78,8 @@ const probeWith = Effect.fn("probeWith")(function* (input: {
   yield* fs.chmod(executablePath, 0o755);
   const usage = yield* makeAntigravityUsageProbe({
     profileDirectory,
-    authMethod: "oauth-personal",
-    environment: { PATH: "/usr/bin:/bin" },
+    authMethod: input.authMethod ?? "oauth-personal",
+    environment: { PATH: "/usr/bin:/bin", HOME: USER_HOME },
     executable: Effect.succeed({
       executablePath,
       version: input.version === undefined ? "1.5.22" : input.version,
@@ -88,6 +91,22 @@ const probeWith = Effect.fn("probeWith")(function* (input: {
 // The fake agy is a POSIX shell script.
 describe("Antigravity usage limits", () => {
   it.layer(NodeServices.layer)((it) => {
+    it.effect("reads the CLI's own sign-in from the user's home without a profile token", () =>
+      Effect.gen(function* () {
+        if (yield* HostProcess.isWindows) return;
+        const limits = yield* probeWith({
+          signedIn: false,
+          script: [
+            `[ -z "$SSH_CONNECTION$AGY_ACP_FORCE_FILE_STORAGE" ] || exit 9`,
+            `[ "$HOME" = ${USER_HOME} ] || { echo 'Error: Please sign in to view account usage.' >&2; exit 1; }`,
+            `printf '%s' ${shellQuote(JSON.stringify(USAGE_OUTPUT))}`,
+          ].join("\n"),
+        });
+        expect(limits.unavailable).toBeUndefined();
+        expect(limits.windows).toHaveLength(3);
+      }).pipe(Effect.scoped),
+    );
+
     it.effect("reads `agy usage --json` with the instance's sign-in", () =>
       Effect.gen(function* () {
         if (yield* HostProcess.isWindows) return;
@@ -164,15 +183,21 @@ describe("Antigravity usage limits", () => {
       }).pipe(Effect.scoped),
     );
 
-    it.effect("asks for sign-in without running agy when the instance has no token", () =>
-      Effect.gen(function* () {
-        if (yield* HostProcess.isWindows) return;
-        const limits = yield* probeWith({ script: "exit 9", signedIn: false });
-        expect(limits.unavailable).toEqual({
-          reason: "unsupported",
-          message: "Sign in with Google to see Antigravity limits.",
-        });
-      }).pipe(Effect.scoped),
+    it.effect(
+      "asks for enterprise sign-in without using the personal keychain when no profile token exists",
+      () =>
+        Effect.gen(function* () {
+          if (yield* HostProcess.isWindows) return;
+          const limits = yield* probeWith({
+            script: "exit 9",
+            signedIn: false,
+            authMethod: "oauth-business",
+          });
+          expect(limits.unavailable).toEqual({
+            reason: "unsupported",
+            message: "Sign in with Google to see Antigravity limits.",
+          });
+        }).pipe(Effect.scoped),
     );
   });
 });
