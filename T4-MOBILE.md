@@ -244,6 +244,7 @@ le nom **Agents**, à la place de PRs. Elle ouvre la liste des fils du seul proj
 sur les identifiants exacts du projet et de l’environnement, définis dans
 `apps/mobile/src/features/home/agents-project.ts`. Un homonyme sur une autre
 machine ne constitue pas une correspondance.
+Depuis le 10 décembre 2026, l’onglet s’appelle **Direction agentique** dans ses quatre libellés, et une section **Direction factory**, juste sous Directeurs, range les fils dont le titre commence par le mot « Factory », dans l’ordre fixe Directeur produit, Expert technique, Expert QA, Expert recette, puis les autres.
 
 Cet onglet ouvre toutes les dates de ce projet ; sa recherche et sa position
 de lecture sont indépendantes de Chats. Ouvrir puis quitter un fil revient
