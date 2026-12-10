@@ -236,12 +236,12 @@ Le build 1 et son IPA sont conservés. L’iPhone physique, Android et les serve
 réels ne sont pas validés par ces recettes. Le projet iOS généré est en variante
 **production** après cet envoi.
 
-### Onglet Agents — Direction agentique
+### Onglet Direction agentique
 
 La deuxième position de la barre de navigation affiche une tête de robot, à la
-place de PRs. L’onglet s’appelle **Direction agentique** dans ses quatre libellés
-(Réglages et accessibilité, titre d’en-tête, deux écrans Android) depuis le
-10 décembre 2026. Il ouvre la liste des fils du seul projet **Direction agentique**
+place de PRs. L’onglet s’appelle **Direction agentique** dans tous ses libellés
+(Réglages et accessibilité, barre native, titre d’en-tête, écrans Android) depuis
+le 10 décembre 2026. Il ouvre la liste des fils du seul projet **Direction agentique**
 du MacBook confirmé par Raoul. La correspondance repose sur les identifiants
 exacts du projet et de l’environnement, définis dans
 `apps/mobile/src/features/home/agents-project.ts`. Un homonyme sur une autre
@@ -252,7 +252,7 @@ technique, Expert QA, Expert recette, puis les autres.
 
 Cet onglet ouvre toutes les dates de ce projet ; sa recherche et sa position
 de lecture sont indépendantes de Chats. Ouvrir puis quitter un fil revient
-à Agents. Les filtres mémorisés de Chats restent conservés. En l’absence du
+à Direction agentique. Les filtres mémorisés de Chats restent conservés. En l’absence du
 projet cible, une carte explique comment retrouver la connexion au MacBook.
 La clé interne historique du deuxième onglet est conservée pour les préférences
 de navigation existantes. Les fonctions Git des conversations restent accessibles.
