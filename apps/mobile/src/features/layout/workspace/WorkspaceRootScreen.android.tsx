@@ -101,7 +101,9 @@ function WorkspaceRoot() {
         <AppBar
           embedded
           title={
-            tab === "issues" ? gt({ context: "screen title, list of issues" })`Issues` : gt`Agents`
+            tab === "issues"
+              ? gt({ context: "screen title, list of issues" })`Issues`
+              : gt`Direction agentique`
           }
         />
         <WorkspaceEmptyDetail tab={tab} />
