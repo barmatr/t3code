@@ -10,6 +10,8 @@ import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { threadKey } from "@t3tools/client-runtime/state/entities";
+
 import { makeRawThreadShell } from "../../test-fixtures";
 
 const fixture = vi.hoisted(() => ({
@@ -73,6 +75,7 @@ vi.mock("../../state/threads", async () => {
 
 const { environmentShell } = await import("../../state/shell");
 const { mobilePreferencesAtom } = await import("../../state/preferences");
+const { environmentThreadShells } = await import("../../state/threads");
 const { inAppAlertsAtom, installInAppAlerts, openInAppAlert, setInAppAlertPathname } =
   await import("./inAppAlerts");
 
@@ -187,5 +190,144 @@ describe("installInAppAlerts", () => {
     );
     publish(registry, [rawThread("completed", "2026-11-25T10:05:00.000Z")]);
     expect(registry.get(inAppAlertsAtom).banner).toBeNull();
+  });
+
+  describe("Direction factory", () => {
+    const MUTED = [
+      "Factory — Expert technique",
+      "Factory — Expert QA",
+      "Factory — Expert recette",
+      "Factory — t4-section-direction-factory — Développeur lot A",
+      "factory - x",
+    ];
+    const ALERTING = [
+      "Factory — Directeur produit",
+      "factory — directeur produit",
+      "Directeur technique",
+      "Comité de direction",
+      "Agent anti-oubli",
+      "Corriger le build",
+    ];
+    const BOUNDS = ["Factorybot", "Direction factory : cadrage…"];
+    const subagentRequests = environmentThreadShells.pendingSubagentRequestsAtom(
+      environmentId,
+    ) as unknown as Atom.Writable<ReadonlyMap<ThreadId, string>, ReadonlyMap<ThreadId, string>>;
+    const delegatedUnderParent =
+      environmentThreadShells.delegatedUnderParentAtom as unknown as Atom.Writable<
+        ReadonlySet<string>,
+        ReadonlySet<string>
+      >;
+
+    afterEach(() => {
+      registry.set(subagentRequests, new Map());
+      registry.set(delegatedUnderParent, new Set());
+    });
+
+    function titledThread(
+      id: string,
+      title: string,
+      patch: Partial<OrchestrationV2ThreadShell> = {},
+    ): OrchestrationV2ThreadShell {
+      return {
+        ...makeRawThreadShell({ id: ThreadId.make(id), title }),
+        status: "running",
+        latestRunId: RunId.make(`run-${id}`),
+        activeRunId: RunId.make(`run-${id}`),
+        updatedAt: DateTime.makeUnsafe("2026-11-25T10:00:00.000Z"),
+        ...patch,
+      };
+    }
+
+    function moved(
+      thread: OrchestrationV2ThreadShell,
+      kind: "completion" | "approval",
+    ): OrchestrationV2ThreadShell {
+      const at = DateTime.makeUnsafe("2026-11-25T10:05:00.000Z");
+      return kind === "completion"
+        ? {
+            ...thread,
+            status: "completed",
+            activeRunId: null,
+            updatedAt: at,
+            latestRunCompletedAt: at,
+          }
+        : {
+            ...thread,
+            updatedAt: at,
+            pendingRuntimeRequest: {
+              id: RuntimeRequestId.make(`request-${thread.id}`),
+              kind: "command",
+              createdAt: at,
+            },
+          };
+    }
+
+    function alertedTitles(): ReadonlyArray<string> {
+      const { banner, queue } = registry.get(inAppAlertsAtom);
+      const shown =
+        banner === null ? [] : banner.type === "single" ? [banner.alert] : banner.alerts;
+      return [...shown, ...queue].map((alert) => alert.threadTitle).sort();
+    }
+
+    it.each(["completion", "approval"] as const)(
+      "shows no %s banner for a muted factory thread and keeps the others",
+      (kind) => {
+        const threads = [...MUTED, ...ALERTING, ...BOUNDS].map((title, index) =>
+          titledThread(`factory-${index}`, title),
+        );
+        publish(registry, threads);
+        expect(alertedTitles()).toEqual([]);
+        publish(
+          registry,
+          threads.map((thread) => moved(thread, kind)),
+        );
+        expect(alertedTitles()).toEqual([...ALERTING, ...BOUNDS].sort());
+      },
+    );
+
+    it.each(["subagent", "delegated"] as const)(
+      "speaks for a waiting %s through its parent: muted under an expert, heard under the product director",
+      (relation) => {
+        const witness = titledThread("witness", "Corriger le build");
+        const families = [
+          ["expert", "Factory — Expert technique"],
+          ["product", "Factory — Directeur produit"],
+        ].map(([name, parentTitle]) => {
+          const parent = titledThread(`parent-${name}`, parentTitle!);
+          const child = titledThread(
+            `child-${name}`,
+            relation === "subagent"
+              ? "Sous-agent"
+              : "Factory — t4-section-direction-factory — Développeur lot A",
+            relation === "subagent"
+              ? {
+                  lineage: {
+                    rootThreadId: parent.id,
+                    parentThreadId: parent.id,
+                    relationshipToParent: "subagent",
+                  },
+                }
+              : { delegatedFrom: { environmentId, threadId: parent.id, title: parentTitle! } },
+          );
+          return { parent, child };
+        });
+        if (relation === "delegated") {
+          registry.set(
+            delegatedUnderParent,
+            new Set(families.map(({ child }) => threadKey({ environmentId, threadId: child.id }))),
+          );
+        }
+        publish(registry, [witness, ...families.flatMap(({ parent, child }) => [parent, child])]);
+        registry.set(
+          subagentRequests,
+          new Map(families.map(({ parent }) => [parent.id, "approval"])),
+        );
+        publish(registry, [
+          moved(witness, "completion"),
+          ...families.flatMap(({ parent, child }) => [parent, moved(child, "approval")]),
+        ]);
+        expect(alertedTitles()).toEqual(["Corriger le build", "Factory — Directeur produit"]);
+      },
+    );
   });
 });

@@ -121,7 +121,8 @@ aucun droit. [En-têtes d’identité de Tailscale Serve](https://tailscale.com/
 
 L’émetteur réutilise la projection du relais T3 pour les validations, les
 questions et les fins de tour. Une fin manuellement interrompue, classée,
-snoozée ou déjà visitée n’est pas notifiée. Le premier instantané est silencieux.
+snoozée ou déjà visitée n’est pas notifiée.
+Un fil dont le titre commence par le mot « Factory » ne l’est pas non plus, dans tous les projets, sauf celui du directeur produit : `shell.ts` garde une copie de la règle de l’app (`agents-home-sections.ts`). Le premier instantané est silencieux.
 À la reconnexion, l’émetteur compare le dernier état connu à l’instantané
 synchronisé. Il reprend uniquement les événements encore pertinents. Une
 fin de tour réussie attend cinq secondes, comme dans T3. Les fins de plus de
