@@ -1798,7 +1798,9 @@ it.each(["conversations", "Agents"])(
     );
     await using screen = await render(tree());
     if (view === "Agents")
-      await userEvent.click(screen.getByRole("button", { name: "Agents", exact: true }));
+      await userEvent.click(
+        screen.getByRole("button", { name: "Direction agentique", exact: true }),
+      );
     const listText = () =>
       screen.container.querySelector('[data-slot="scroll-area-viewport"]')!.textContent;
     const shelf = screen.getByRole("button", { name: /^Snoozed/ });
@@ -1898,7 +1900,7 @@ it("preserves the machine, age, search and independent Hot toggles across Direct
   );
   const machine = screen.getByRole("combobox", { name: "Machine", exact: true });
   const age = screen.getByRole("combobox", { name: "Thread age" });
-  const agents = screen.getByRole("button", { name: "Agents", exact: true });
+  const agents = screen.getByRole("button", { name: "Direction agentique", exact: true });
   const hot = screen.getByRole("button", { name: /^Hot:/ });
   const search = screen.getByRole("combobox", { name: "Search threads" });
   await expect
@@ -1924,6 +1926,7 @@ it("preserves the machine, age, search and independent Hot toggles across Direct
     list.textContent!.indexOf(text!),
   );
   expect(order.every((n, i) => n >= 0 && (i === 0 || n > order[i - 1]!))).toBe(true);
+  expect(list.textContent).not.toContain("Direction factory");
   await userEvent.click(hot);
   await search.fill("agent");
   await userEvent.click(agents);
@@ -1935,6 +1938,69 @@ it("preserves the machine, age, search and independent Hot toggles across Direct
   await userEvent.click(agents);
   await expect.element(search).toHaveValue("agent");
   await expect.element(hot).toHaveAttribute("aria-pressed", "true");
+});
+
+it("files factory threads under Direction factory in a fixed order, pinned or not, in the list and in search", async () => {
+  using stack = new DisposableStack();
+  localStorage.setItem("t4:sidebar-agents-view", "true");
+  stack.defer(() => localStorage.removeItem("t4:sidebar-agents-view"));
+  const { agentsProject } = await import("./sidebar/sidebarFilters");
+  const mac = { ...project(agentsProject.projectId), environmentId: agentsProject.environmentId };
+  vi.mocked(useProjects).mockReturnValue([mac]);
+  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+  const row = (title: string, index: number, pinOrderKey: string | null = null) => ({
+    ...makeThreadFixture({
+      ...agentsProject,
+      id: ThreadId.make("factory-" + index),
+      title,
+      latestUserMessageAt: "2026-11-25T09:47:00Z",
+    }),
+    ...(pinOrderKey === null ? {} : { pinnedAt: "2026-11-25T09:00:00.000Z", pinOrderKey }),
+  });
+  vi.mocked(useQuietThreadShells).mockReturnValue([
+    row("Corriger le build", 0),
+    row("Factory — Expert recette", 1, "a0"),
+    row("Factory — autre", 2, "a1"),
+    row("Agent anti-oubli", 3),
+    row("Factory — Expert QA", 4),
+    row("factory — directeur produit", 5),
+    row("Comité de direction", 6),
+    row("Factory — Expert technique", 7),
+  ]);
+  await using screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  const section = [
+    "Direction factory",
+    "factory — directeur produit",
+    "Factory — Expert technique",
+    "Factory — Expert QA",
+    "Factory — Expert recette",
+    "Factory — autre",
+  ];
+  const inOrder = (text: string, expected: ReadonlyArray<string>) => {
+    const positions = expected.map((part) => text.indexOf(part));
+    expect(positions.every((n, i) => n >= 0 && (i === 0 || n > positions[i - 1]!))).toBe(true);
+  };
+  await expect
+    .element(screen.getByText("Factory — Expert QA", { exact: true }).first())
+    .toBeInTheDocument();
+  const list = screen.container.querySelector('[data-slot="scroll-area-viewport"]')!;
+  inOrder(list.textContent!, [
+    "Directeurs",
+    "Comité de direction",
+    ...section,
+    "Agents",
+    "Agent anti-oubli",
+    "Divers",
+    "Corriger le build",
+  ]);
+  await screen.getByRole("combobox", { name: "Search threads" }).fill("Factory");
+  const results = screen.getByRole("listbox", { name: "Thread search results" });
+  await expect.element(results).toBeInTheDocument();
+  inOrder(results.element().textContent!, section);
 });
 
 it("keeps Agents available as a destination when only its remote namesake is connected", async () => {
@@ -1955,7 +2021,7 @@ it("keeps Agents available as a destination when only its remote namesake is con
       <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
     </SidebarProvider>,
   );
-  const toggle = screen.getByRole("button", { name: "Agents", exact: true });
+  const toggle = screen.getByRole("button", { name: "Direction agentique", exact: true });
   await userEvent.click(toggle);
   await expect.element(screen.getByText("Environment unavailable")).toBeVisible();
   expect(screen.getByText("Thread 0", { exact: true }).query()).toBeNull();

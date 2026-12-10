@@ -3650,8 +3650,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               hasProjects={agentsView ? hasAgentsProject : projectGroups.length > 0}
               viewToggle={
                 <SidebarHeaderIconButton
-                  label={gt`Agents`}
-                  tooltip={agentsView ? gt`Threads` : gt`Agents`}
+                  label={gt`Direction agentique`}
+                  tooltip={agentsView ? gt`Threads` : gt`Direction agentique`}
                   aria-pressed={agentsView}
                   isActive={agentsView}
                   onClick={() => {

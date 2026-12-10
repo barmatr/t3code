@@ -60,7 +60,7 @@ vi.mock(import("../state/threads"), async (original) => {
     ...actual,
     environmentThreadShells: {
       ...actual.environmentThreadShells,
-      pendingSubagentRequestsAtom: (() => noRequestsAtom) as never,
+      pendingSubagentRequestsAtom: ((id: string) => subagentRequestsAtom(id)) as never,
       get delegatedUnderParentAtom() {
         return noDelegatedAtom as never;
       },
@@ -90,7 +90,9 @@ import { startThreadNotifications } from "./ThreadNotificationCoordinator";
 let registry: AtomRegistry.AtomRegistry;
 const shellAtom = Atom.family((_id: string) => Atom.make<unknown>(null));
 const environmentIdsAtom = Atom.make<ReadonlyArray<string>>([]);
-const noRequestsAtom = Atom.make(new Map());
+const subagentRequestsAtom = Atom.family((_id: string) =>
+  Atom.make(new Map<string, "approval" | "user_input">()),
+);
 const noDelegatedAtom = Atom.make<ReadonlySet<string>>(new Set<string>());
 state.shells = { set: (id, value) => registry.set(shellAtom(id), value) };
 
@@ -467,3 +469,69 @@ it("opening a thread or removing its environment closes only its in-app toasts, 
   app.changeSettings();
   expect(state.closeToast.mock.calls.slice(3)).toEqual([["one-other"]]);
 });
+
+// Shared word for word with the mobile in-app alerts and the push emitter.
+const MUTED = [
+  "Factory — Expert technique",
+  "Factory — Expert QA",
+  "Factory — Expert recette",
+  "Factory — t4-section-direction-factory — Développeur lot A",
+  "factory - x",
+];
+const ALERTING = [
+  "Factory — Directeur produit",
+  "factory — directeur produit",
+  "Directeur technique",
+  "Comité de direction",
+  "Agent anti-oubli",
+  "Corriger le build",
+  "Factorybot",
+  "Direction factory : cadrage…",
+];
+
+it.each([
+  ...MUTED.map((title) => ({ title, alerts: false })),
+  ...ALERTING.map((title) => ({ title, alerts: true })),
+])("alerts for $title: $alerts", async ({ title, alerts }) => {
+  await using app = setup();
+  state.mode = "notifications-and-sound";
+  state.inApp = true;
+  app.start();
+  state.shells.set("one", shell({ title, hasPendingApprovals: true }));
+  focused = true;
+  state.shells.set(
+    "one",
+    shell({
+      title,
+      latestTurn: { turnId: "turn", state: "completed", completedAt: "2026-09-13T07:00:01.000Z" },
+    }),
+  );
+  expect({
+    notifications: TestNotification.sent.map((sent) => sent.title),
+    toasts: state.toast.mock.calls.map(([toast]) => (toast as { title: string }).title),
+    sounds: state.sound.mock.calls.length,
+  }).toEqual(
+    alerts
+      ? { notifications: ["Approval needed"], toasts: ["Thread completed"], sounds: 2 }
+      : { notifications: [], toasts: [], sounds: 0 },
+  );
+});
+
+it.each([
+  { parent: "Factory — Expert technique", alerts: false },
+  { parent: "Factory — Directeur produit", alerts: true },
+])(
+  "alerts for a subagent or delegated request under $parent: $alerts",
+  async ({ parent, alerts }) => {
+    await using app = setup();
+    state.mode = "notifications-and-sound";
+    app.start();
+    state.shells.set("one", shell({ title: parent }));
+    registry.set(subagentRequestsAtom("one"), new Map([["thread", "user_input" as const]]));
+    state.shells.set("one", shell({ title: parent }));
+    expect(TestNotification.sent.map((sent) => [sent.title, sent.options.body])).toEqual(
+      alerts ? [["Input needed", parent]] : [],
+    );
+    expect(state.sound).toHaveBeenCalledTimes(alerts ? 1 : 0);
+  },
+);
