@@ -238,13 +238,17 @@ réels ne sont pas validés par ces recettes. Le projet iOS généré est en var
 
 ### Onglet Agents — Direction agentique
 
-La deuxième position de la barre de navigation affiche une tête de robot et
-le nom **Agents**, à la place de PRs. Elle ouvre la liste des fils du seul projet
-**Direction agentique** du MacBook confirmé par Raoul. La correspondance repose
-sur les identifiants exacts du projet et de l’environnement, définis dans
+La deuxième position de la barre de navigation affiche une tête de robot, à la
+place de PRs. L’onglet s’appelle **Direction agentique** dans ses quatre libellés
+(Réglages et accessibilité, titre d’en-tête, deux écrans Android) depuis le
+10 décembre 2026. Il ouvre la liste des fils du seul projet **Direction agentique**
+du MacBook confirmé par Raoul. La correspondance repose sur les identifiants
+exacts du projet et de l’environnement, définis dans
 `apps/mobile/src/features/home/agents-project.ts`. Un homonyme sur une autre
-machine ne constitue pas une correspondance.
-Depuis le 10 décembre 2026, l’onglet s’appelle **Direction agentique** dans ses quatre libellés, et une section **Direction factory**, juste sous Directeurs, range les fils dont le titre commence par le mot « Factory », dans l’ordre fixe Directeur produit, Expert technique, Expert QA, Expert recette, puis les autres.
+machine ne constitue pas une correspondance. Dans la liste, une section
+**Direction factory**, juste sous Directeurs, range les fils dont le titre
+commence par le mot « Factory », dans l’ordre fixe Directeur produit, Expert
+technique, Expert QA, Expert recette, puis les autres.
 
 Cet onglet ouvre toutes les dates de ce projet ; sa recherche et sa position
 de lecture sont indépendantes de Chats. Ouvrir puis quitter un fil revient
