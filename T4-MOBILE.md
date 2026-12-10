@@ -11,15 +11,15 @@ partagés. Les noms internes `@t3tools/*` restent compatibles.
 - iOS et Android : `fr.emaxconseils.t4`. Dev : suffixe `.dev`, preview : `.preview`.
 - Signature iOS : équipe `emax conseils`, `GY9P9U75F3`.
 - Première version locale : `0.1.0`, build `1` (modifiable avec `T4_IOS_BUILD_NUMBER`).
-- Dernière source livrée : branche `t4-mobile-project-drag`, base
+- Dernière source livrée : branche `t4-mobile-snoozed-shelf`, base
   `v0.1.14-nightly.20261204.5706` (`5c9b36d97d`). Les personnalisations T4
   sont reprises sur cette base ; la branche précédente `t4-mobile-4682`
   reste disponible comme référence de la base 4994 et du build 32.
-- Correctif en préparation sur `t4-mobile-snoozed-shelf`, depuis le build 40 :
-  séparer les veilles actives des groupes de projet hors HOT, même avec un filtre
-  d’âge. Livraison demandée explicitement par Raoul le 10 décembre ; suivre
-  la procédure normale jusqu’à T4 Interne. La recette native reste non vérifiée
-  tant que Device ne découvre aucun simulateur.
+- Le build **41**, livré le 10 décembre, sépare les veilles actives des groupes
+  de travail hors HOT, même avec Last day. Snoozed reste accessible séparément
+  pour le réveil volontaire. La recette native de ce correctif n’a pas pu être
+  effectuée : Device ne découvrait aucun simulateur ; les 119 tests ciblés passent.
+
 - Historique : à partir du build 7, branche `t4-mobile-4515`, partie de T3
   `v0.1.9-nightly.20261111.4515` avec les seules personnalisations mobiles reprises
   (commit du build 6 `7cc84fd38a`, tag `t4-mobile-build-6`). Les builds 1 à 6
@@ -54,9 +54,9 @@ permet d’envoyer accidentellement ce client vers la fiche d’app officielle.
 
 Le build 34 a validé le 5 décembre 2026 l’archive, la signature et la distribution
 au groupe **T4 Interne**. La Nightly 5706 est livrée depuis le build **36** ;
-le build **40**, disponible le 9 décembre, ajoute le déplacement des groupes de
-projets par appui long, synchronisé avec Réglages → Projets. Il conserve le
-correctif HOT/veille du build 39. La voie normale est désormais le workflow manuel
+le build **41**, disponible le 10 décembre, sépare aussi les veilles hors HOT
+avec un filtre d’âge. Il conserve le déplacement des projets par appui long du
+build 40, l’ordre partagé avec Réglages → Projets et le correctif HOT du build 39. La voie normale est désormais le workflow manuel
 **TestFlight interne**, sur une branche dédiée poussée vers `fork`.
 La procédure et la commande de livraison sont dans
 [docs/t4/xcode-cloud/README.md](docs/t4/xcode-cloud/README.md).

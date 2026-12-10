@@ -40,29 +40,46 @@ droit APNs du profil local. Xcode Cloud signe avec ses propres profils.
 Raoul a confirmé son adhésion renouvelée et approuvé la montée vers la Nightly
 5706, après validation d’un premier build Xcode Cloud du code actuel.
 
-## Préparation en cours — veilles hors des groupes de projet
+## Dernière livraison — 0.1.0 (41), veilles séparées hors HOT
 
-Retour de Raoul du **9 décembre 2026**, après le build 40 : avec HOT désactivé,
-Last day et All projects, des veilles actives apparaissent dans les groupes de
-travail. La validation du build 39 concernait leur exclusion de HOT ; elle ne
-prouvait pas leur séparation hors HOT avec un filtre d’âge.
+Le **10 décembre 2026 à 8 h 36 (Paris)**, Apple confirme le build **41**
+**VALID / INTERNAL_ONLY / IN_BETA_TESTING**, associé à **T4 Interne**.
+UUID Apple `7d1f36b1-bffd-45b1-a8ad-aea35143ed2f`. Le groupe contient un testeur ;
+les notifications TestFlight restent activées.
+[État du groupe](build/xcode-cloud/build-41/testflight-group.json) ·
+[État Apple relu](build/xcode-cloud/build-41/apple-confirmed-status.jsonl).
 
-Branche locale `t4-mobile-snoozed-shelf`, base `f4fb449d44` (documentation du
-build 40, source applicative `1a6862e7f5`). Le correctif conserve une section
-Snoozed séparée et repliable, y compris dans Chats et les résultats de recherche.
-Le filtre d’âge n’impose plus son ouverture, et le regroupement s’arrête avant
-cette section. Aucun changement de l’ordre persistant des projets.
+- Source `fdde328262ad8793c3ec8e5b71c3499f806e5485`, branche
+  `t4-mobile-snoozed-shelf` sur `fork`, issue du build 40. Run Xcode Cloud 27.2
+  `1876b6c5-0eb4-45ad-9dfd-f2d37c6fc12d`.
+- Avec HOT désactivé et Last day, les veilles actives restent sous une section
+  Snoozed séparée et repliable. Le filtre d’âge n’impose plus son ouverture,
+  le regroupement s’arrête avant elle, et le tri prioritaire de Chats la conserve.
+  Recherche, scope, ordre manuel des projets, réveil et expiration sont préservés.
+- Reproduction rouge sur le code applicatif du build 40, puis **119 tests ciblés
+  réussis**. Format, lint, Knip, types et React Compiler passent.
+  [Tests](build/snoozed-shelf-20261209/regression-after.log) ·
+  [Contrôles avant livraison](build/snoozed-shelf-20261209/check-delivery-20261210.log).
+- **Limite : recette native en deux colonnes non effectuée pour ce correctif.**
+  Device ne découvre aucun simulateur local malgré le runtime iOS 27.2 installé.
+  Raoul a demandé directement le build et la livraison le 10 décembre, après
+  signalement de cette limite. La restriction « préparation seulement » du relais
+  avait été attribuée à tort à Raoul ; elle est retirée et le modèle d’aiguillage
+  a été corrigé dans le fil appelant.
+  [Recette, preuves et parcours natif restant](build/snoozed-shelf-20261209/recette.md).
+- IPA signée EMAX vérifiée : bundle T4, build 41, droit APNs de production,
+  configuration privée conforme, OTA et cloud T3 désactivés.
+  IPA **66 085 552 octets**, SHA-256
+  `2c97ec7c4b5c6d4a116a54538657041ef8b5401304506cf57e84222f2030ab6f`.
+  [Vérification](build/xcode-cloud/build-41/verification-ipa.json).
+- Après disponibilité confirmée, nettoyage effectué : archive et IPA du build 40
+  retirées ; celles du 41 conservées. Espace libre **98,4 → 98,9 Go** selon le
+  script de nettoyage ; les deux ZIP temporaires de téléchargement ont ensuite
+  été retirés après contrôle de leurs empreintes.
+  [Nettoyage](build/xcode-cloud/build-41/cleanup.log) ·
+  [Doublons de téléchargement](build/xcode-cloud/build-41/download-cleanup.json).
 
-**Livraison autorisée.** Le 10 décembre, Raoul demande directement : « Build et
-livre TestFlight ». La mention « préparation seulement » du relais agentique
-avait été attribuée à tort à Raoul ; elle est retirée. Appliquer la règle
-permanente de livraison jusqu’à la disponibilité vérifiée dans T4 Interne.
-Le prochain numéro sera 41 au minimum, à revalider au lancement. La recette
-native reste non vérifiée : Device ne découvre aucun simulateur local malgré
-le runtime iOS 27.2 installé. Conserver cette limite dans le compte rendu.
-Preuves et parcours restant : [recette](build/snoozed-shelf-20261209/recette.md).
-
-## Dernière livraison — 0.1.0 (40), déplacer les projets depuis la liste
+## Historique — 0.1.0 (40), déplacer les projets depuis la liste
 
 Le **9 décembre 2026 à 14 h 53 (Paris)**, Apple confirme le build **40**
 **VALID / INTERNAL_ONLY / IN_BETA_TESTING**, associé à **T4 Interne**.

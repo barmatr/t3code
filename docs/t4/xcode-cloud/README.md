@@ -3,21 +3,22 @@
 Demande de Raoul du 25 novembre 2026 : livrer un build TestFlight sans compiler ni
 signer sur le Mac. Préparé sur la branche `t4-mobile-xcode-cloud`.
 
-**Le build 40 est disponible dans T4 Interne depuis le 9 décembre 2026.** Le workflow
+**Le build 41 est disponible dans T4 Interne depuis le 10 décembre 2026.** Le workflow
 `TestFlight interne`, relié à `barmatr/t3code`, a produit l’archive et l’export signé
 avec Xcode 27.2, en lancement manuel et audience `INTERNAL_ONLY`. L’association
-du build 40 à T4 Interne a été vérifiée par l’API après validation Apple.
+du build 41 à T4 Interne a été vérifiée par l’API après validation Apple.
 Les deux variables Amphetamine sont enregistrées comme secrets
 et leur présence dans l’IPA a été vérifiée sans les afficher.
-Preuves locales dans `build/xcode-cloud/build-40/`. `testflight-group.json`
+Preuves locales dans `build/xcode-cloud/build-41/`. `testflight-group.json`
 confirme le groupe et la disponibilité Apple ;
 `verification-ipa.json` détaille la signature et le droit APNs.
 
-Le build 40 vient de `t4-mobile-project-drag` (source `1a6862e7f5`). Il ajoute
-le déplacement des groupes par appui long, avec le même ordre persistant que
-Réglages → Projets. Il conserve le correctif HOT/veille du build 39 et les
-notifications système de la Nightly 5706.
-Le prochain numéro sera **41 au minimum**. Le build 34 avait validé la chaîne
+Le build 41 vient de `t4-mobile-snoozed-shelf` (source `fdde328262`). Il sépare
+les veilles actives des groupes de travail hors HOT, même avec un filtre d’âge,
+et conserve le déplacement manuel des projets du build 40. Les 119 tests ciblés
+passent ; la recette native de ce correctif reste non vérifiée faute de simulateur
+accessible dans Device. Livraison demandée directement par Raoul le 10 décembre.
+Le prochain numéro sera **42 au minimum**. Le build 34 avait validé la chaîne
 sur le code précédent ; le 33 avait échoué sur une valeur de remplissage.
 Le compte Apple et la signature locale ont été renouvelés.
 La chaîne locale de [T4-TESTFLIGHT-REPRISE.md](../../../T4-TESTFLIGHT-REPRISE.md)
