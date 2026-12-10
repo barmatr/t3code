@@ -420,20 +420,31 @@ it("sends snoozed and settled factory threads to their shelves, and back on waki
       settledAt: NOW,
     }),
   ];
-  const asleep = labels(
-    groupAgentsHomeItems(
-      homeList(threads, { snoozedShelfExpanded: true, settledShelfExpanded: true }).items,
-      true,
-    ),
-  );
-  expect(asleep.slice(0, 2)).toEqual(["agents-section:factory", "product"]);
-  expect(asleep.indexOf("snoozed-qa")).toBeGreaterThan(asleep.indexOf("v2-snoozed-shelf"));
-  expect(asleep.indexOf("settled-recette")).toBeGreaterThan(asleep.indexOf("v2-settled-shelf"));
-  const awake = labels(
-    groupAgentsHomeItems(homeList(threads, { now: "2026-11-23T12:00:00.000Z" }).items, true),
-  );
-  expect(awake.slice(0, 3)).toEqual(["agents-section:factory", "product", "snoozed-qa"]);
-  expect(awake).not.toContain("v2-snoozed-shelf");
+  // The list reads the time it is given: each step pins the clock.
+  const at = (now: string) =>
+    labels(
+      groupAgentsHomeItems(
+        homeList(threads, { now, snoozedShelfExpanded: true, settledShelfExpanded: true }).items,
+        true,
+      ),
+    );
+  const asleep = [
+    "agents-section:factory",
+    "product",
+    "v2-snoozed-shelf",
+    "snoozed-qa",
+    "v2-settled-shelf",
+    "settled-recette",
+  ];
+  expect(at(NOW)).toEqual(asleep);
+  expect(at("2026-11-23T11:59:59.000Z")).toEqual(asleep);
+  expect(at("2026-11-23T12:00:00.000Z")).toEqual([
+    "agents-section:factory",
+    "product",
+    "snoozed-qa",
+    "v2-settled-shelf",
+    "settled-recette",
+  ]);
 });
 
 it("keeps factory search matches under Direction factory, in profile order", () => {

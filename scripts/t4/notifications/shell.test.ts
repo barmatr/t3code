@@ -31,30 +31,42 @@ const thread = {
   status: "running",
 } as OrchestrationV2ThreadShell;
 
+const KIND_CASES: ReadonlyArray<
+  readonly ["approval" | "question" | "completed" | "failed", Partial<OrchestrationV2ThreadShell>]
+> = [
+  [
+    "approval",
+    {
+      status: "running",
+      pendingRuntimeRequest: {
+        id: RuntimeRequestId.make("request-1"),
+        kind: "command",
+        createdAt: at,
+      },
+    },
+  ],
+  [
+    "question",
+    {
+      status: "completed",
+      pendingRuntimeRequest: {
+        id: RuntimeRequestId.make("request-2"),
+        kind: "user_input",
+        createdAt: at,
+      },
+    },
+  ],
+  ["completed", { status: "completed" }],
+  ["failed", { status: "failed" }],
+];
+
 function project(patch: Partial<OrchestrationV2ThreadShell>) {
   return projectAlerts(environment, new Map([[id, { ...thread, ...patch }]]), now).get(id);
 }
 
 describe("projection des notifications système", () => {
-  it.each([
-    [
-      "approval",
-      {
-        status: "running",
-        pendingRuntimeRequest: { id: "request-1", kind: "command_execution", createdAt: at },
-      },
-    ],
-    [
-      "question",
-      {
-        status: "completed",
-        pendingRuntimeRequest: { id: "request-2", kind: "user_input", createdAt: at },
-      },
-    ],
-    ["completed", { status: "completed" }],
-    ["failed", { status: "failed" }],
-  ])("déduit %s du flux T3", (kind, patch) => {
-    expect(project(patch as Partial<OrchestrationV2ThreadShell>)).toMatchObject({
+  it.each(KIND_CASES)("déduit %s du flux T3", (kind, patch) => {
+    expect(project(patch)).toMatchObject({
       kind,
       environmentId: environment,
       threadId: id,
@@ -137,7 +149,7 @@ describe("projection des notifications système", () => {
         title,
         lineage: { rootThreadId: threadId, parentThreadId: null, relationshipToParent: null },
         ...patch,
-      } as OrchestrationV2ThreadShell;
+      };
     }
 
     function titles(threads: ReadonlyArray<OrchestrationV2ThreadShell>) {
@@ -149,37 +161,23 @@ describe("projection des notifications système", () => {
       return [...events.values()].map((event) => event.threadTitle).sort();
     }
 
-    it.each([
-      [
-        "approval",
-        {
-          status: "running",
-          pendingRuntimeRequest: { id: "request-1", kind: "command_execution", createdAt: at },
-        },
-      ],
-      [
-        "question",
-        {
-          status: "completed",
-          pendingRuntimeRequest: { id: "request-2", kind: "user_input", createdAt: at },
-        },
-      ],
-      ["completed", { status: "completed" }],
-      ["failed", { status: "failed" }],
-    ])("n’émet aucun événement %s pour un fil muet et garde les autres", (kind, patch) => {
-      const threads = [...MUTED, ...ALERTING, ...BOUNDS].map((title, index) =>
-        fil(`fil-${index}`, title, patch as Partial<OrchestrationV2ThreadShell>),
-      );
-      const events = projectAlerts(
-        environment,
-        new Map(threads.map((value) => [value.id, value])),
-        now,
-      );
-      expect([...events.values()].every((event) => event.kind === kind)).toBe(true);
-      expect([...events.values()].map((event) => event.threadTitle).sort()).toEqual(
-        [...ALERTING, ...BOUNDS].sort(),
-      );
-    });
+    it.each(KIND_CASES)(
+      "n’émet aucun événement %s pour un fil muet et garde les autres",
+      (kind, patch) => {
+        const threads = [...MUTED, ...ALERTING, ...BOUNDS].map((title, index) =>
+          fil(`fil-${index}`, title, patch),
+        );
+        const events = projectAlerts(
+          environment,
+          new Map(threads.map((value) => [value.id, value])),
+          now,
+        );
+        expect([...events.values()].every((event) => event.kind === kind)).toBe(true);
+        expect([...events.values()].map((event) => event.threadTitle).sort()).toEqual(
+          [...ALERTING, ...BOUNDS].sort(),
+        );
+      },
+    );
 
     it("tait un sous-agent en attente sous un expert et l’annonce sous le directeur produit", () => {
       const threads = [
@@ -195,7 +193,7 @@ describe("projection des notifications système", () => {
             parentThreadId: parent.id,
             relationshipToParent: "subagent",
           },
-        } as Partial<OrchestrationV2ThreadShell>);
+        });
         return [parent, child];
       });
       expect(titles(threads)).toEqual(["Factory — Directeur produit"]);
