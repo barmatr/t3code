@@ -133,7 +133,7 @@ it("leaves Fils, other project scopes and project heading groups intact", () => 
   expect(groupAgentsHomeItems(grouped, true)).toBe(grouped);
 });
 
-it("keeps row states, priorities, drafts and the existing settled shelf and page", () => {
+it("keeps row states, priorities, drafts and separate snoozed and settled shelves", () => {
   const creation = { projectId, workspaceMode: "local" as const, branch: null, worktreePath: null };
   const pending: readonly PendingNewTask[] = [
     {
@@ -184,7 +184,11 @@ it("keeps row states, priorities, drafts and the existing settled shelf and page
     thread("settled-a", "Directrice", { settledOverride: "settled", settledAt: NOW }),
     thread("settled-b", "Agent", { settledOverride: "settled", settledAt: NOW }),
   ];
-  const { items, layout } = homeList(threads, { settledLimit: 1 }, pending);
+  const { items, layout } = homeList(
+    threads,
+    { settledLimit: 1, snoozedShelfExpanded: true },
+    pending,
+  );
   const grouped = groupAgentsHomeItems(items, true);
   const shelfStart = items.findIndex((item) => item.type === "v2-settled-shelf");
   expect(labels(grouped.slice(0, -2))).toEqual([
@@ -196,7 +200,7 @@ it("keeps row states, priorities, drafts and the existing settled shelf and page
     "agent",
     "agents-section:miscellaneous",
     "queued",
-    "agents-section:snoozed",
+    "v2-snoozed-shelf",
     "paused",
   ]);
   expect(layout.hiddenSettledCount).toBe(1);
@@ -218,10 +222,12 @@ it("keeps row states, priorities, drafts and the existing settled shelf and page
     homeList(threads, { settledLimit: 1, settledShelfExpanded: false }, pending).items,
     true,
   );
+  expect(labels(collapsed)).not.toContain("paused");
+  expect(collapsed.at(-2)).toMatchObject({ type: "v2-snoozed-shelf", count: 1, expanded: false });
   expect(collapsed.at(-1)).toMatchObject({ type: "v2-settled-shelf", count: 2, expanded: false });
   const more = homeList(threads, { settledLimit: 2, now: "2026-11-23T12:00:00.000Z" }, pending);
   const afterWake = labels(groupAgentsHomeItems(more.items, true));
-  expect(afterWake).not.toContain("agents-section:snoozed");
+  expect(afterWake).not.toContain("v2-snoozed-shelf");
   expect(afterWake.indexOf("paused")).toBe(afterWake.indexOf("agents-section:agents") + 1);
   expect(afterWake.slice(-3)).toEqual(labels(more.items.slice(-3)));
   expect(more.layout.hiddenSettledCount).toBe(0);

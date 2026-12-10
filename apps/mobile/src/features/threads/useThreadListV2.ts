@@ -257,7 +257,7 @@ export function useThreadListV2(input: {
       workingShelfExpanded: ageFiltered || input.workingShelfExpanded,
       inboxReturnAt: inbox.returnedAt,
       isWorking: inbox.isWorking,
-      snoozedShelfExpanded: ageFiltered || input.snoozedShelfExpanded,
+      snoozedShelfExpanded: input.snoozedShelfExpanded,
       settledShelfExpanded: input.settledShelfExpanded,
       selectedThreadKey: input.selectedThreadKey,
       isListedSettled: isListed,
@@ -397,14 +397,16 @@ export function useThreadListV2(input: {
       ? sortFollowUpListItems(ungroupedItems)
       : ungroupedItems;
     if (groupByProject) {
-      const settledIndex = orderedItems.findIndex((item) => item.type === "v2-settled-shelf");
+      const shelfIndex = orderedItems.findIndex(
+        (item) => item.type === "v2-snoozed-shelf" || item.type === "v2-settled-shelf",
+      );
       return [
         ...groupThreadListV2ItemsByProject(
-          settledIndex < 0 ? orderedItems : orderedItems.slice(0, settledIndex),
+          shelfIndex < 0 ? orderedItems : orderedItems.slice(0, shelfIndex),
           projectGroups,
           input.prioritizeFollowUp || projectOrder.length > 0,
         ),
-        ...(settledIndex < 0 ? [] : orderedItems.slice(settledIndex)),
+        ...(shelfIndex < 0 ? [] : orderedItems.slice(shelfIndex)),
       ];
     }
     return ageFiltered
@@ -412,6 +414,7 @@ export function useThreadListV2(input: {
           (item) =>
             item.type === "v2-thread" ||
             item.type === "v2-pending" ||
+            item.type === "v2-snoozed-shelf" ||
             item.type === "v2-settled-shelf",
         )
       : orderedItems;

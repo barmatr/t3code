@@ -4,6 +4,7 @@ import { RegistryContext } from "@effect/atom-react";
 import type { OlderSettledShelfEnvironment } from "@t3tools/client-runtime/state/threads";
 import { presentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { INDEFINITE_SNOOZE_UNTIL } from "@t3tools/client-runtime/state/thread-settled";
+import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
 import * as DateTime from "effect/DateTime";
 import {
   CommandId,
@@ -34,6 +35,212 @@ vi.mock("../../state/preferences", () => ({
     return testPreferencesAtom;
   },
 }));
+
+it.each([false, true])(
+  "keeps active snoozes in a separate collapsible shelf across age filters (follow-up %s)",
+  async (prioritizeFollowUp) => {
+    const now = Date.UTC(2026, 11, 9, 12);
+    vi.useFakeTimers({ now });
+    using _timers = { [Symbol.dispose]: () => vi.useRealTimers() };
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    using _globals = { [Symbol.dispose]: () => vi.unstubAllGlobals() };
+    const registry = AtomRegistry.make();
+    using _registry = { [Symbol.dispose]: () => registry.dispose() };
+    const environmentId = EnvironmentId.make("isolated-snoozed-shelf");
+    const envs = new Set([environmentId]);
+    const alpha = ProjectId.make("alpha");
+    const beta = ProjectId.make("beta");
+    const isoNow = new Date(now).toISOString();
+    const wakeAt = new Date(now + 30_000).toISOString();
+    registry.set(
+      testPreferencesAtom,
+      AsyncResult.success({
+        threadAgeBasis: "conversation_activity",
+        projectPickerOrder: [`${environmentId}:${beta}`, `${environmentId}:${alpha}`],
+      }),
+    );
+    vi.mocked(olderSettledThreads.shelfAtom).mockReturnValue(
+      Atom.make<ReadonlyMap<EnvironmentId, OlderSettledShelfEnvironment>>(new Map()),
+    );
+    const threads = ["active-alpha", "active-beta", "dated", "indefinite"].map((id) => ({
+      ...presentThreadShell(
+        environmentId,
+        makeRawThreadShell({
+          id: ThreadId.make(id),
+          title: `Fixture ${id}`,
+          projectId: id === "active-beta" ? beta : alpha,
+          updatedAt: DateTime.makeUnsafe(now),
+          settledOverride: "active",
+          snoozedAt: id === "dated" || id === "indefinite" ? DateTime.makeUnsafe(now) : null,
+          snoozedUntil:
+            id === "dated"
+              ? DateTime.makeUnsafe(wakeAt)
+              : id === "indefinite"
+                ? DateTime.makeUnsafe(INDEFINITE_SNOOZE_UNTIL)
+                : null,
+          latestVisibleMessage: {
+            id: MessageId.make(`message-${id}`),
+            role: "assistant",
+            text: "Fixture reply",
+            updatedAt: DateTime.makeUnsafe(now),
+          },
+        }),
+      ),
+      hasPendingUserInput: true,
+      pendingUserInputAt: isoNow,
+    }));
+    const input: Parameters<typeof useThreadListV2>[0] = {
+      threads,
+      prioritizeFollowUp,
+      pendingTasks: [],
+      environmentId: null,
+      projectRefs: null,
+      projectGroups: [alpha, beta].map((projectId) => ({
+        key: projectId,
+        title: projectId,
+        projectRefs: [{ environmentId, projectId }],
+      })),
+      searchQuery: "",
+      searchMatches: new Map(),
+      settlementEnvironmentIds: envs,
+      snoozeEnvironmentIds: envs,
+      pinReorderEnvironmentIds: envs,
+      activeReorderEnvironmentIds: envs,
+      queuedThreadKeys: new Set(),
+      settledLimit: 10,
+      now: isoNow,
+      pendingOrder: null,
+      shelfPreferencesLoaded: true,
+      workingShelfEnabled: false,
+      workingShelfExpanded: false,
+      snoozedShelfExpanded: false,
+      settledShelfExpanded: false,
+      selectedThreadKey: null,
+      hot: false,
+      age: "1d",
+    };
+    let current: ReturnType<typeof useThreadListV2> | undefined;
+    function Probe({ value }: { value: typeof input }) {
+      const result = useThreadListV2(value);
+      useLayoutEffect(() => {
+        current = result;
+      });
+      return null;
+    }
+    const root = createRoot(document.createElement("div"));
+    using _root = { [Symbol.dispose]: () => act(() => root.unmount()) };
+    const render = (value: typeof input) =>
+      act(async () =>
+        root.render(
+          <RegistryContext value={registry}>
+            <Probe value={value} />
+          </RegistryContext>,
+        ),
+      );
+    const ids = () =>
+      current!.items.flatMap((item) => (item.type === "v2-thread" ? [item.item.thread.id] : []));
+    const shelf = () => current!.items.find((item) => item.type === "v2-snoozed-shelf");
+    for (const age of ["1d", "all"] as const) {
+      for (const projectRefs of [null, [{ environmentId, projectId: alpha }]]) {
+        const scoped = { ...input, age, projectRefs };
+        await render(scoped);
+        expect(ids()).not.toContain("dated");
+        expect(ids()).not.toContain("indefinite");
+        expect(shelf()).toMatchObject({ count: 2, expanded: false });
+        await render({ ...scoped, snoozedShelfExpanded: true });
+        const index = current!.items.findIndex((item) => item.type === "v2-snoozed-shelf");
+        expect(current!.items.slice(index + 1).map((item) => item.key)).toEqual([
+          `v2-thread:${environmentId}:dated`,
+          `v2-thread:${environmentId}:indefinite`,
+        ]);
+        expect(
+          current!.items
+            .slice(0, index)
+            .some((item) => item.type === "v2-thread" && item.item.snoozed),
+        ).toBe(false);
+        if (age === "1d" && projectRefs === null) {
+          expect(
+            current!.items
+              .filter((item) => item.type === "v2-project-header")
+              .map((item) => item.title),
+          ).toEqual(["beta", "alpha"]);
+          await act(async () => current!.toggleProjectGroup("v2-project:alpha"));
+          expect(ids()).toContain("dated");
+          expect(ids()).not.toContain("active-alpha");
+          await act(async () => current!.expandProjectGroup("v2-project:alpha"));
+        }
+        await render({ ...scoped, hot: true, snoozedShelfExpanded: true });
+        expect(ids()).not.toContain("dated");
+        expect(ids()).not.toContain("indefinite");
+        expect(shelf()).toBeUndefined();
+        await render(scoped);
+        expect(shelf()).toMatchObject({ count: 2, expanded: false });
+      }
+    }
+    for (const searchQuery of ["Fixture", "content-only-match"]) {
+      await render({
+        ...input,
+        searchQuery,
+        snoozedShelfExpanded: true,
+        searchMatches: new Map(
+          threads.map((thread) => [
+            threadSearchMatchKey({ environmentId, threadId: thread.id }),
+            {},
+          ]),
+        ),
+      });
+      expect(shelf()).toMatchObject({ count: 2, expanded: true });
+      expect(new Set(ids())).toEqual(new Set(threads.map((thread) => thread.id)));
+      const shelfIndex = current!.items.findIndex((item) => item.type === "v2-snoozed-shelf");
+      expect(
+        current!.items
+          .slice(0, shelfIndex)
+          .some((item) => item.type === "v2-thread" && item.item.snoozed),
+      ).toBe(false);
+      await render({ ...input, searchQuery: "Fixture dated" });
+      expect(shelf()).toMatchObject({ count: 1, expanded: false });
+      expect(ids()).toEqual([]);
+    }
+    await render({ ...input, selectedThreadKey: `${environmentId}:dated` });
+    const selectedShelf = current!.items.findIndex((item) => item.type === "v2-snoozed-shelf");
+    expect(current!.items[selectedShelf + 1]?.key).toBe(`v2-thread:${environmentId}:dated`);
+    await render({
+      ...input,
+      snoozedShelfExpanded: true,
+      settledShelfExpanded: true,
+      threads: [
+        ...threads,
+        {
+          ...threads[0]!,
+          id: ThreadId.make("settled"),
+          settledOverride: "settled",
+          settledAt: isoNow,
+        },
+      ],
+    });
+    const parkedIndex = current!.items.findIndex((item) => item.type === "v2-snoozed-shelf");
+    expect(current!.items.slice(parkedIndex).map((item) => item.key)).toEqual([
+      "v2-snoozed-shelf",
+      `v2-thread:${environmentId}:dated`,
+      `v2-thread:${environmentId}:indefinite`,
+      "v2-settled-shelf",
+      `v2-thread:${environmentId}:settled`,
+    ]);
+    await render({ ...input, environmentId: EnvironmentId.make("another-environment") });
+    expect(current!.items).toEqual([]);
+    await render({ ...input, now: wakeAt });
+    expect(ids()).toContain("dated");
+    expect(ids()).not.toContain("indefinite");
+    expect(shelf()).toMatchObject({ count: 1 });
+    await render({ ...input, hot: true, now: wakeAt });
+    expect(ids()).toContain("dated");
+    expect(ids()).not.toContain("indefinite");
+    const awake = threads.map((thread) => ({ ...thread, snoozedAt: null, snoozedUntil: null }));
+    await render({ ...input, threads: awake });
+    expect(ids()).toHaveLength(4);
+    expect(shelf()).toBeUndefined();
+  },
+);
 
 it.each(["assistant_reply", "conversation_activity"] as const)(
   "keeps the final grouped list and its neighbours stable during %s revalidation",
