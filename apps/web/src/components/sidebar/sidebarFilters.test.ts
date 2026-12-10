@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { sortPinnedThreadsForSidebar } from "../Sidebar.logic";
 import { agentRole, groupAgentThreads } from "./sidebarFilters";
@@ -116,6 +116,23 @@ describe("Direction factory section", () => {
       "other-2": 1,
       director: 1,
     });
+  });
+
+  it("normalizes each title once, whatever its role", () => {
+    const threads = [
+      "Comité de direction",
+      "Factory — Expert QA",
+      "Corriger le build",
+      "Agent anti-oubli",
+      "Factory — autre",
+    ].map((title) => ({ title }));
+    const normalize = vi.spyOn(String.prototype, "normalize");
+    try {
+      groupAgentThreads(threads);
+      expect(normalize).toHaveBeenCalledTimes(threads.length);
+    } finally {
+      normalize.mockRestore();
+    }
   });
 
   it("places Direction factory between Directeurs and Agents, and only when it has a thread", () => {
