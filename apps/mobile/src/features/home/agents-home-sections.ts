@@ -31,8 +31,7 @@ function titleStart(title: string): string {
 }
 
 /** A factory profile's fixed place in its section; null for a thread outside the factory. */
-function factoryRank(title: string): number | null {
-  const start = titleStart(title);
+function factoryRank(start: string): number | null {
   if (!FACTORY_TITLE.test(start)) return null;
   const profile = FACTORY_PROFILE.exec(
     start.slice("factory".length).replace(/^[^\p{L}\p{N}]*/u, ""),
@@ -42,20 +41,14 @@ function factoryRank(title: string): number | null {
 
 /** Factory threads stay silent, except the product director's, in every project. */
 export function isMutedFactoryTitle(title: string): boolean {
-  const rank = factoryRank(title);
+  const rank = factoryRank(titleStart(title));
   return rank !== null && rank !== 0;
 }
 
-function agentsHomeRole(title: string): Exclude<AgentsHomeSection, "snoozed"> {
-  const start = titleStart(title);
+function agentsHomeRole(start: string): "directors" | "agents" | "miscellaneous" {
   if (DIRECTOR_TITLE.test(start)) return "directors";
-  if (FACTORY_TITLE.test(start)) return "factory";
   if (AGENT_TITLE.test(start)) return "agents";
   return "miscellaneous";
-}
-
-function rowTitle(row: AgentsHomeRow): string {
-  return row.type === "v2-thread" ? row.item.thread.title : row.pendingTask.title;
 }
 
 export function groupAgentsHomeItems(
@@ -71,6 +64,8 @@ export function groupAgentsHomeItems(
     miscellaneous: [],
     snoozed: [],
   };
+  // The four profiles keep a fixed order, over pins and urgency; each bucket keeps arrival order.
+  const factoryRanks: AgentsHomeRow[][] = [...FACTORY_PROFILES, "others"].map(() => []);
   let shelfStart = items.length;
   for (const [index, item] of items.entries()) {
     if (item.type === "v2-project-header") return items;
@@ -81,16 +76,17 @@ export function groupAgentsHomeItems(
     const row = item.type === "v2-thread" ? item.item.thread : item.pendingTask;
     if (!isAgentsProject(row)) return items;
     // Keep an inline snoozed row separate from working roles.
-    const section =
-      item.type === "v2-thread" && item.item.snoozed ? "snoozed" : agentsHomeRole(row.title);
-    sections[section].push(item);
+    if (item.type === "v2-thread" && item.item.snoozed) {
+      sections.snoozed.push(item);
+      continue;
+    }
+    const start = titleStart(row.title);
+    const rank = factoryRank(start);
+    if (rank === null) sections[agentsHomeRole(start)].push(item);
+    else factoryRanks[rank]!.push(item);
   }
   if (shelfStart === 0) return items;
-  // The four profiles keep a fixed order, over pins and urgency; sort is stable for the rest.
-  sections.factory = sections.factory
-    .map((row) => ({ row, rank: factoryRank(rowTitle(row)) ?? FACTORY_PROFILES.length }))
-    .sort((left, right) => left.rank - right.rank)
-    .map(({ row }) => row);
+  sections.factory = factoryRanks.flat();
 
   const result: HomeListItem[] = [];
   for (const section of ["directors", "factory", "agents", "miscellaneous", "snoozed"] as const) {

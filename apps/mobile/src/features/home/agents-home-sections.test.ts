@@ -9,7 +9,7 @@ import {
 } from "@t3tools/contracts";
 import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
 import { getCurrentMessages, initializeGT, msg } from "gt-react-native/testing";
-import { expect, it } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 
 import fr from "../../i18n/translations/fr.json";
 import ru from "../../i18n/translations/ru.json";
@@ -132,13 +132,21 @@ it("leaves Fils, other project scopes and project heading groups intact", () => 
     "directeur",
   ]);
 
+  const factoryHomonym = thread("other-machine-factory", "Factory — homonyme", {
+    environmentId: EnvironmentId.make("other"),
+  });
   for (const other of [
     thread("other-machine", "Agent", { environmentId: EnvironmentId.make("other") }),
     thread("other-project", "Agent", { projectId: ProjectId.make("other") }),
+    factoryHomonym,
   ]) {
     const mixed = homeList([first, other], { environmentId: null, projectRefs: null }).items;
     expect(groupAgentsHomeItems(mixed, true)).toBe(mixed);
   }
+  expect(labels(groupAgentsHomeItems(homeList([first, factoryHomonym]).items, true))).toEqual([
+    "agents-section:directors",
+    "directeur",
+  ]);
 
   const grouped = groupThreadListV2ItemsByProject(items, [
     { key: "direction", title: AGENTS_PROJECT.title, projectRefs: [AGENTS_PROJECT] },
@@ -485,3 +493,18 @@ it.each([
     }
   },
 );
+
+it("normalizes each thread title once while grouping", () => {
+  const { items } = homeList(
+    [...FACTORY_ORDER_INPUT, "Directeur technique", "Agent anti-oubli", "Corriger le build"].map(
+      (title, index) => thread(`normalize-${index}`, title),
+    ),
+  );
+  const normalize = vi.spyOn(String.prototype, "normalize");
+  try {
+    groupAgentsHomeItems(items, true);
+    expect(normalize).toHaveBeenCalledTimes(items.length);
+  } finally {
+    normalize.mockRestore();
+  }
+});
