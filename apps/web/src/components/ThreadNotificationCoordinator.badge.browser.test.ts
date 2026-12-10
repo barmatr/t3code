@@ -1,5 +1,6 @@
 import type { AnyRouter } from "@tanstack/react-router";
-import { EnvironmentId } from "@t3tools/contracts";
+import { threadKey } from "@t3tools/client-runtime/state/entities";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { Atom, AtomRegistry } from "effect/reactivity";
@@ -62,7 +63,7 @@ vi.mock(import("../state/threads"), async (original) => {
       ...actual.environmentThreadShells,
       pendingSubagentRequestsAtom: ((id: string) => subagentRequestsAtom(id)) as never,
       get delegatedUnderParentAtom() {
-        return noDelegatedAtom as never;
+        return delegatedAtom as never;
       },
     },
   };
@@ -93,7 +94,7 @@ const environmentIdsAtom = Atom.make<ReadonlyArray<string>>([]);
 const subagentRequestsAtom = Atom.family((_id: string) =>
   Atom.make(new Map<string, "approval" | "user_input">()),
 );
-const noDelegatedAtom = Atom.make<ReadonlySet<string>>(new Set<string>());
+const delegatedAtom = Atom.make<ReadonlySet<string>>(new Set<string>());
 state.shells = { set: (id, value) => registry.set(shellAtom(id), value) };
 
 class TestNotification extends EventTarget {
@@ -517,18 +518,83 @@ it.each([
   );
 });
 
+const DIRECTOR = "Factory — Directeur produit";
+
 it.each([
-  { parent: "Factory — Expert technique", alerts: false },
-  { parent: "Factory — Directeur produit", alerts: true },
+  { kind: "approval", event: { hasPendingApprovals: true }, title: "Approval needed" },
+  { kind: "direct question", event: { hasPendingUserInput: true }, title: "Input needed" },
+  {
+    kind: "completion",
+    event: {
+      latestTurn: { turnId: "turn", state: "completed", completedAt: "2026-09-13T07:00:01Z" },
+    },
+    title: "Thread completed",
+  },
+  {
+    kind: "failure",
+    event: { latestTurn: { turnId: "turn", state: "error", completedAt: "2026-09-13T07:00:01Z" } },
+    title: "Thread failed",
+  },
+])("presents a $kind for the product director, not for an expert", async ({ event, title }) => {
+  await using app = setup();
+  state.mode = "notifications-and-sound";
+  const threads = (change: Partial<typeof thread>) =>
+    shell(
+      { id: "expert", title: "Factory — Expert QA", ...change },
+      { id: "director", title: DIRECTOR, ...change },
+    );
+  state.shells.set("one", threads({}));
+  app.start();
+  state.shells.set("one", threads(event));
+  expect(TestNotification.sent.map((sent) => [sent.title, sent.options.body])).toEqual([
+    [title, DIRECTOR],
+  ]);
+  expect(state.sound).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  { child: "delegated", parent: "Factory — Expert technique", alerts: false },
+  { child: "delegated", parent: DIRECTOR, alerts: true },
+  { child: "subagent", parent: "Factory — Expert technique", alerts: false },
+  { child: "subagent", parent: DIRECTOR, alerts: true },
 ])(
-  "alerts for a subagent or delegated request under $parent: $alerts",
-  async ({ parent, alerts }) => {
+  "alerts for a $child child asking under $parent only in its parent's name: $alerts",
+  async ({ child, parent, alerts }) => {
     await using app = setup();
     state.mode = "notifications-and-sound";
+    if (child === "delegated")
+      registry.set(
+        delegatedAtom,
+        new Set([
+          threadKey({ environmentId: EnvironmentId.make("one"), threadId: ThreadId.make("child") }),
+        ]),
+      );
+    const lineage =
+      child === "subagent"
+        ? { rootThreadId: "thread", parentThreadId: "thread", relationshipToParent: "subagent" }
+        : undefined;
+    const family = (asking: boolean) => ({
+      status: "live",
+      snapshot: Option.some({
+        threads: [
+          toV2ThreadShell({ ...thread, title: parent }),
+          {
+            ...toV2ThreadShell({
+              ...thread,
+              id: "child",
+              title: "Corriger le build",
+              hasPendingUserInput: asking,
+            }),
+            ...(lineage && { lineage }),
+          },
+        ],
+      }),
+    });
+    state.shells.set("one", family(false));
     app.start();
-    state.shells.set("one", shell({ title: parent }));
+    // The parent hears of its child's request, as the real atom reports it.
     registry.set(subagentRequestsAtom("one"), new Map([["thread", "user_input" as const]]));
-    state.shells.set("one", shell({ title: parent }));
+    state.shells.set("one", family(true));
     expect(TestNotification.sent.map((sent) => [sent.title, sent.options.body])).toEqual(
       alerts ? [["Input needed", parent]] : [],
     );
