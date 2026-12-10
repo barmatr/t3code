@@ -11,6 +11,7 @@ import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { threadKey } from "@t3tools/client-runtime/state/entities";
+import { presentThreadShell } from "@t3tools/client-runtime/state/models";
 
 import { makeRawThreadShell } from "../../test-fixtures";
 
@@ -76,8 +77,14 @@ vi.mock("../../state/threads", async () => {
 const { environmentShell } = await import("../../state/shell");
 const { mobilePreferencesAtom } = await import("../../state/preferences");
 const { environmentThreadShells } = await import("../../state/threads");
-const { inAppAlertsAtom, installInAppAlerts, openInAppAlert, setInAppAlertPathname } =
-  await import("./inAppAlerts");
+const {
+  dismissInAppAlert,
+  inAppAlertsAtom,
+  installInAppAlerts,
+  openInAppAlert,
+  setInAppAlertPathname,
+} = await import("./inAppAlerts");
+const { discussionsBadgeValue } = await import("./inAppAlertModel");
 
 const environmentId = EnvironmentId.make("env-1");
 const threadId = ThreadId.make("thread-1");
@@ -240,26 +247,27 @@ describe("installInAppAlerts", () => {
 
     function moved(
       thread: OrchestrationV2ThreadShell,
-      kind: "completion" | "approval",
+      kind: "completion" | "approval" | "question" | "failed",
     ): OrchestrationV2ThreadShell {
       const at = DateTime.makeUnsafe("2026-11-25T10:05:00.000Z");
-      return kind === "completion"
-        ? {
-            ...thread,
-            status: "completed",
-            activeRunId: null,
-            updatedAt: at,
-            latestRunCompletedAt: at,
-          }
-        : {
-            ...thread,
-            updatedAt: at,
-            pendingRuntimeRequest: {
-              id: RuntimeRequestId.make(`request-${thread.id}`),
-              kind: "command",
-              createdAt: at,
-            },
-          };
+      if (kind === "completion" || kind === "failed") {
+        return {
+          ...thread,
+          status: kind === "completion" ? "completed" : "failed",
+          activeRunId: null,
+          updatedAt: at,
+          latestRunCompletedAt: at,
+        };
+      }
+      return {
+        ...thread,
+        updatedAt: at,
+        pendingRuntimeRequest: {
+          id: RuntimeRequestId.make(`request-${thread.id}`),
+          kind: kind === "approval" ? "command" : "user_input",
+          createdAt: at,
+        },
+      };
     }
 
     function alertedTitles(): ReadonlyArray<string> {
@@ -269,7 +277,7 @@ describe("installInAppAlerts", () => {
       return [...shown, ...queue].map((alert) => alert.threadTitle).sort();
     }
 
-    it.each(["completion", "approval"] as const)(
+    it.each(["completion", "approval", "question", "failed"] as const)(
       "shows no %s banner for a muted factory thread and keeps the others",
       (kind) => {
         const threads = [...MUTED, ...ALERTING, ...BOUNDS].map((title, index) =>
@@ -327,6 +335,54 @@ describe("installInAppAlerts", () => {
           ...families.flatMap(({ parent, child }) => [parent, moved(child, "approval")]),
         ]);
         expect(alertedTitles()).toEqual(["Corriger le build", "Factory — Directeur produit"]);
+      },
+    );
+
+    it("skips a queued alert whose thread became muted while it waited", () => {
+      const first = titledThread("first", "Directeur technique");
+      const renamed = titledThread("renamed", "Agent anti-oubli");
+      const witness = titledThread("witness", "Corriger le build");
+      publish(registry, [first, renamed, witness]);
+      publish(registry, [moved(first, "approval"), renamed, witness]);
+      publish(registry, [
+        moved(first, "approval"),
+        moved(renamed, "approval"),
+        moved(witness, "approval"),
+      ]);
+      expect(registry.get(inAppAlertsAtom).queue.map((alert) => alert.threadTitle)).toEqual([
+        "Agent anti-oubli",
+        "Corriger le build",
+      ]);
+      publish(registry, [
+        moved(first, "approval"),
+        { ...moved(renamed, "approval"), title: "Factory — Expert QA" },
+        moved(witness, "approval"),
+      ]);
+      dismissInAppAlert(registry);
+      const { banner, queue } = registry.get(inAppAlertsAtom);
+      expect(banner).toMatchObject({ type: "single", alert: { threadTitle: "Corriger le build" } });
+      expect(queue).toEqual([]);
+    });
+
+    it.each([
+      ["request", "approval", "1"],
+      ["unread completion", "completion", ""],
+    ] as const)(
+      "keeps a muted expert's %s in the Discussions badge without a banner",
+      (_case, kind, badge) => {
+        const visited = { lastVisitedAt: DateTime.makeUnsafe("2026-11-25T09:00:00.000Z") };
+        const expert = titledThread("expert", "Factory — Expert QA", visited);
+        const witness = titledThread("witness", "Corriger le build");
+        publish(registry, [expert, witness]);
+        const threads = [moved(expert, kind), moved(witness, "completion")];
+        publish(registry, threads);
+        expect(alertedTitles()).toEqual(["Corriger le build"]);
+        expect(
+          discussionsBadgeValue(
+            threads.map((thread) => presentThreadShell(environmentId, thread)),
+            "2026-11-25T10:06:00.000Z",
+          ),
+        ).toBe(badge);
       },
     );
   });
