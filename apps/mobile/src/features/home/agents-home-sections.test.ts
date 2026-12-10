@@ -1,9 +1,22 @@
-import { CommandId, EnvironmentId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts";
+import {
+  CommandId,
+  EnvironmentId,
+  MessageId,
+  ProjectId,
+  ProviderInstanceId,
+  RunId,
+  ThreadId,
+} from "@t3tools/contracts";
 import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
+import { getCurrentMessages, initializeGT, msg } from "gt-react-native/testing";
 import { expect, it } from "vite-plus/test";
+
+import fr from "../../i18n/translations/fr.json";
+import ru from "../../i18n/translations/ru.json";
 
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { makeThreadShellFixture } from "../../test-fixtures";
+import { NAVIGATION_TAB_LABELS } from "../layout/workspace/navigation-tab-order";
 import {
   buildThreadListV2Items,
   buildThreadListV2ListItems,
@@ -263,5 +276,201 @@ it.each([false, true])(
       "agents-section:miscellaneous",
       "content-match",
     ]);
+  },
+);
+
+const FACTORY_SECTION_ENTERS = [
+  "Factory — Directeur produit",
+  "Factory — Expert technique",
+  "Factory — Expert QA",
+  "Factory — Expert recette",
+  "Factory - x",
+  "factory : x",
+  "Factory",
+  "FACTORY".normalize("NFD"),
+  "  Factory",
+];
+const FACTORY_SECTION_STAYS_OUT = [
+  "Factorybot",
+  "Factory2",
+  "Factory_x",
+  "Usine — Factory",
+  "Direction factory : cadrage…",
+  "",
+  "   ",
+];
+const FACTORY_ORDER_INPUT = [
+  "Factory — Expert recette",
+  "Factory — autre",
+  "Factory — Expert QA",
+  "factory — directeur produit",
+  "Factory — Expert technique",
+];
+const FACTORY_ORDER_EXPECTED = [
+  "factory — directeur produit",
+  "Factory — Expert technique",
+  "Factory — Expert QA",
+  "Factory — Expert recette",
+  "Factory — autre",
+];
+
+function titled(items: readonly HomeListItem[]) {
+  return items.map((item) =>
+    item.type === "v2-thread"
+      ? item.item.thread.title
+      : item.type === "v2-pending"
+        ? item.pendingTask.title
+        : item.key,
+  );
+}
+
+it("puts Factory titles in Direction factory, with the word boundary of the other roles", () => {
+  const { items } = homeList(
+    [...FACTORY_SECTION_ENTERS, ...FACTORY_SECTION_STAYS_OUT].map((title, index) =>
+      thread(`factory-${String(index).padStart(2, "0")}`, title),
+    ),
+  );
+  expect(titled(groupAgentsHomeItems(items, true))).toEqual([
+    "agents-section:factory",
+    ...FACTORY_SECTION_ENTERS,
+    "agents-section:miscellaneous",
+    ...FACTORY_SECTION_STAYS_OUT,
+  ]);
+});
+
+it("places Direction factory between Directeurs and Agents, and only when it has a thread", () => {
+  const others = [
+    thread("misc", "Corriger le build"),
+    thread("agent", "Agent anti-oubli"),
+    thread("director", "Directeur technique"),
+  ];
+  const withFactory = homeList([...others, thread("factory", "Factory — Expert QA")]).items;
+  expect(
+    groupAgentsHomeItems(withFactory, true)
+      .filter((item) => item.type === "agents-section-header")
+      .map((item) => item.key),
+  ).toEqual([
+    "agents-section:directors",
+    "agents-section:factory",
+    "agents-section:agents",
+    "agents-section:miscellaneous",
+  ]);
+  expect(labels(groupAgentsHomeItems(homeList(others).items, true))).toEqual([
+    "agents-section:directors",
+    "director",
+    "agents-section:agents",
+    "agent",
+    "agents-section:miscellaneous",
+    "misc",
+  ]);
+});
+
+it.each([
+  ["unpinned", () => ({})],
+  ["pinned", () => ({ pinnedAt: NOW })],
+  ["partly pinned", (index: number) => (index % 2 === 0 ? { pinnedAt: NOW } : {})],
+  [
+    "urgent last profile",
+    (index: number) => (index === 0 ? { hasPendingUserInput: true, pendingUserInputAt: NOW } : {}),
+  ],
+] as const)("orders the four factory profiles first when %s", (_case, overrides) => {
+  const { items } = homeList(
+    FACTORY_ORDER_INPUT.map((title, index) => thread(`order-${index}`, title, overrides(index))),
+  );
+  expect(titled(groupAgentsHomeItems(items, true))).toEqual([
+    "agents-section:factory",
+    ...FACTORY_ORDER_EXPECTED,
+  ]);
+});
+
+it("keeps a working profile or director in its section", () => {
+  const running = {
+    runtime: {
+      status: "running" as const,
+      activeRunId: RunId.make("run-working"),
+      providerInstanceId: ProviderInstanceId.make("codex"),
+      providerName: null,
+      lastError: null,
+      updatedAt: NOW,
+    },
+  };
+  const { items } = homeList([
+    thread("working-qa", "Factory — Expert QA", running),
+    thread("working-director", "Directeur technique", running),
+    thread("idle-product", "Factory — Directeur produit"),
+  ]);
+  expect(labels(groupAgentsHomeItems(items, true))).toEqual([
+    "agents-section:directors",
+    "working-director",
+    "agents-section:factory",
+    "idle-product",
+    "working-qa",
+  ]);
+});
+
+it("sends snoozed and settled factory threads to their shelves, and back on waking", () => {
+  const threads = [
+    thread("product", "Factory — Directeur produit"),
+    thread("snoozed-qa", "Factory — Expert QA", {
+      snoozedAt: NOW,
+      snoozedUntil: "2026-11-23T12:00:00.000Z",
+    }),
+    thread("settled-recette", "Factory — Expert recette", {
+      settledOverride: "settled",
+      settledAt: NOW,
+    }),
+  ];
+  const asleep = labels(
+    groupAgentsHomeItems(
+      homeList(threads, { snoozedShelfExpanded: true, settledShelfExpanded: true }).items,
+      true,
+    ),
+  );
+  expect(asleep.slice(0, 2)).toEqual(["agents-section:factory", "product"]);
+  expect(asleep.indexOf("snoozed-qa")).toBeGreaterThan(asleep.indexOf("v2-snoozed-shelf"));
+  expect(asleep.indexOf("settled-recette")).toBeGreaterThan(asleep.indexOf("v2-settled-shelf"));
+  const awake = labels(
+    groupAgentsHomeItems(homeList(threads, { now: "2026-11-23T12:00:00.000Z" }).items, true),
+  );
+  expect(awake.slice(0, 3)).toEqual(["agents-section:factory", "product", "snoozed-qa"]);
+  expect(awake).not.toContain("v2-snoozed-shelf");
+});
+
+it("keeps factory search matches under Direction factory, in profile order", () => {
+  const { items } = homeList(
+    [
+      thread("search-qa", "Factory — Expert QA"),
+      thread("search-agent", "Agent expert"),
+      thread("search-technique", "Factory — Expert technique"),
+      thread("search-director", "Directeur expert"),
+    ],
+    { searchQuery: "expert" },
+  );
+  expect(labels(groupAgentsHomeItems(items, true))).toEqual([
+    "agents-section:directors",
+    "search-director",
+    "agents-section:factory",
+    "search-technique",
+    "search-qa",
+    "agents-section:agents",
+    "search-agent",
+  ]);
+});
+
+it.each([
+  ["fr", fr, "Agents"],
+  ["ru", ru, "Агенты"],
+] as const)(
+  "names Direction factory and Direction agentique alike in %s, and keeps Agents",
+  (locale, translations, agents) => {
+    initializeGT({ defaultLocale: "en", locale, translations: { [locale]: translations } });
+    try {
+      const m = getCurrentMessages();
+      expect(m(msg("Direction factory"))).toBe("Direction factory");
+      expect(m(NAVIGATION_TAB_LABELS.pullRequests)).toBe("Direction agentique");
+      expect(m(msg("Agents"))).toBe(agents);
+    } finally {
+      initializeGT();
+    }
   },
 );

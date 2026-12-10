@@ -59,7 +59,7 @@ export function WorkspaceListHeader(props: WorkspaceListHeaderProps) {
 
   return (
     <AppBar
-      title={tab === "pullRequests" ? gt`Agents` : T4_MOBILE_NAME}
+      title={tab === "pullRequests" ? gt`Direction agentique` : T4_MOBILE_NAME}
       titleContent={
         tab === "pullRequests" ? (
           <SharedSlotTitle tab={tab} />

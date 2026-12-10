@@ -6,7 +6,7 @@ import {
 } from "../threads/threadListV2";
 import { isAgentsProject } from "./agents-project";
 
-type AgentsHomeSection = "directors" | "agents" | "miscellaneous" | "snoozed";
+type AgentsHomeSection = "directors" | "factory" | "agents" | "miscellaneous" | "snoozed";
 type AgentsHomeRow = ThreadListV2ThreadListItem | ThreadListV2PendingListItem;
 
 export type HomeListItem =
@@ -20,12 +20,42 @@ export type HomeListItem =
 const DIRECTOR_TITLE =
   /^(?:directeurs?|directrices?|comité\s+de\s+direction)(?![\p{L}\p{M}\p{N}\p{Pc}])/iu;
 const AGENT_TITLE = /^agente?s?(?![\p{L}\p{M}\p{N}\p{Pc}])/iu;
+// Same rule as t4code sidebarFilters.ts and scripts/t4/notifications/shell.ts: keep the three alike.
+const FACTORY_TITLE = /^factory(?![\p{L}\p{M}\p{N}\p{Pc}])/iu;
+const FACTORY_PROFILE =
+  /^(directeur produit|expert technique|expert qa|expert recette)(?![\p{L}\p{M}\p{N}\p{Pc}])/iu;
+const FACTORY_PROFILES = ["directeur produit", "expert technique", "expert qa", "expert recette"];
+
+function titleStart(title: string): string {
+  return title.trimStart().normalize("NFC");
+}
+
+/** A factory profile's fixed place in its section; null for a thread outside the factory. */
+function factoryRank(title: string): number | null {
+  const start = titleStart(title);
+  if (!FACTORY_TITLE.test(start)) return null;
+  const profile = FACTORY_PROFILE.exec(
+    start.slice("factory".length).replace(/^[^\p{L}\p{N}]*/u, ""),
+  );
+  return profile ? FACTORY_PROFILES.indexOf(profile[1]!.toLowerCase()) : FACTORY_PROFILES.length;
+}
+
+/** Factory threads stay silent, except the product director's, in every project. */
+export function isMutedFactoryTitle(title: string): boolean {
+  const rank = factoryRank(title);
+  return rank !== null && rank !== 0;
+}
 
 function agentsHomeRole(title: string): Exclude<AgentsHomeSection, "snoozed"> {
-  const start = title.trimStart().normalize("NFC");
+  const start = titleStart(title);
   if (DIRECTOR_TITLE.test(start)) return "directors";
+  if (FACTORY_TITLE.test(start)) return "factory";
   if (AGENT_TITLE.test(start)) return "agents";
   return "miscellaneous";
+}
+
+function rowTitle(row: AgentsHomeRow): string {
+  return row.type === "v2-thread" ? row.item.thread.title : row.pendingTask.title;
 }
 
 export function groupAgentsHomeItems(
@@ -36,6 +66,7 @@ export function groupAgentsHomeItems(
 
   const sections: Record<AgentsHomeSection, AgentsHomeRow[]> = {
     directors: [],
+    factory: [],
     agents: [],
     miscellaneous: [],
     snoozed: [],
@@ -55,9 +86,13 @@ export function groupAgentsHomeItems(
     sections[section].push(item);
   }
   if (shelfStart === 0) return items;
+  // The four profiles keep a fixed order, over pins and urgency; sort is stable for the rest.
+  sections.factory.sort(
+    (left, right) => (factoryRank(rowTitle(left)) ?? 0) - (factoryRank(rowTitle(right)) ?? 0),
+  );
 
   const result: HomeListItem[] = [];
-  for (const section of ["directors", "agents", "miscellaneous", "snoozed"] as const) {
+  for (const section of ["directors", "factory", "agents", "miscellaneous", "snoozed"] as const) {
     const rows = sections[section];
     if (rows.length === 0) continue;
     result.push({ type: "agents-section-header", key: `agents-section:${section}`, section });

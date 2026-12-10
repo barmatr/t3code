@@ -133,6 +133,7 @@ import {
 
 const AGENTS_SECTION_TITLES = {
   directors: msg({ context: "Agents tab section" })`Directors`,
+  factory: msg("Direction factory"),
   agents: msg("Agents"),
   miscellaneous: msg({ context: "Agents tab section" })`Miscellaneous`,
   snoozed: msg({ context: "thread list section" })`Snoozed`,
