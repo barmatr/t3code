@@ -87,9 +87,10 @@ export function groupAgentsHomeItems(
   }
   if (shelfStart === 0) return items;
   // The four profiles keep a fixed order, over pins and urgency; sort is stable for the rest.
-  sections.factory.sort(
-    (left, right) => (factoryRank(rowTitle(left)) ?? 0) - (factoryRank(rowTitle(right)) ?? 0),
-  );
+  sections.factory = sections.factory
+    .map((row) => ({ row, rank: factoryRank(rowTitle(row)) ?? FACTORY_PROFILES.length }))
+    .sort((left, right) => left.rank - right.rank)
+    .map(({ row }) => row);
 
   const result: HomeListItem[] = [];
   for (const section of ["directors", "factory", "agents", "miscellaneous", "snoozed"] as const) {
