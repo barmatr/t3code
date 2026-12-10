@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { sortPinnedThreadsForSidebar } from "../Sidebar.logic";
 import { agentRole, groupAgentThreads } from "./sidebarFilters";
 
 const titles = (threads: ReadonlyArray<{ readonly title: string }>) =>
@@ -33,19 +34,46 @@ describe("Direction factory section", () => {
   });
 
   it.each([
-    { pinned: "none", split: 0 },
-    { pinned: "some", split: 2 },
-    { pinned: "all", split: 5 },
-  ])("orders the four profiles first whether pinned or not ($pinned)", ({ split }) => {
+    { pinned: "none", keys: {} },
+    {
+      pinned: "two, in reverse order",
+      keys: { "Factory — Expert recette": "a0", "Factory — Expert QA": "a1" },
+    },
+    {
+      pinned: "all, in reverse order",
+      keys: {
+        "Factory — autre": "a0",
+        "Factory — Expert recette": "a1",
+        "Factory — Expert QA": "a2",
+        "Factory — Expert technique": "a3",
+        "factory — directeur produit": "a4",
+      },
+    },
+  ])("orders the four profiles first whether pinned or not ($pinned)", ({ keys }) => {
+    const pinOrderKeys: Record<string, string> = keys;
     const section = [
       "Factory — Expert recette",
       "Factory — autre",
       "Factory — Expert QA",
       "factory — directeur produit",
       "Factory — Expert technique",
-    ].map((title) => ({ title }));
-    const pinned = section.slice(0, split);
-    const active = section.slice(split);
+    ].map((title, index) => ({
+      id: "factory-" + index,
+      createdAt: "2026-12-10T00:00:00.000Z",
+      title,
+      pinnedAt: pinOrderKeys[title] === undefined ? null : "2026-12-10T00:00:00.000Z",
+      pinOrderKey: pinOrderKeys[title] ?? null,
+    }));
+    // The same split and pin sort as the sidebar's partition.
+    const pinned = sortPinnedThreadsForSidebar(
+      section.filter((thread) => thread.pinnedAt !== null),
+    );
+    const active = section.filter((thread) => thread.pinnedAt === null);
+    expect(titles(pinned)).toEqual(
+      Object.entries(pinOrderKeys)
+        .toSorted(([, a], [, b]) => a.localeCompare(b))
+        .map(([title]) => title),
+    );
     expect(titles(groupAgentThreads([...pinned, ...active]))).toEqual([
       "factory — directeur produit",
       "Factory — Expert technique",
@@ -53,6 +81,41 @@ describe("Direction factory section", () => {
       "Factory — Expert recette",
       "Factory — autre",
     ]);
+  });
+
+  it("reads each title once and keeps arrival order within a rank", () => {
+    const reads = new Map<string, number>();
+    const counted = (title: string, id: string) => ({
+      id,
+      get title() {
+        reads.set(id, (reads.get(id) ?? 0) + 1);
+        return title;
+      },
+    });
+    const grouped = groupAgentThreads([
+      counted("Factory — autre", "other-1"),
+      counted("Factory — Expert QA", "qa-1"),
+      counted("Corriger le build", "misc"),
+      counted("Factory — Expert QA (relance)", "qa-2"),
+      counted("Factory — autre encore", "other-2"),
+      counted("Factory — Directeur produit", "director"),
+    ]);
+    expect(grouped.map((thread) => thread.id)).toEqual([
+      "director",
+      "qa-1",
+      "qa-2",
+      "other-1",
+      "other-2",
+      "misc",
+    ]);
+    expect(Object.fromEntries(reads)).toEqual({
+      "other-1": 1,
+      "qa-1": 1,
+      misc: 1,
+      "qa-2": 1,
+      "other-2": 1,
+      director: 1,
+    });
   });
 
   it("places Direction factory between Directeurs and Agents, and only when it has a thread", () => {

@@ -63,9 +63,16 @@ export function groupAgentThreads<T extends { readonly title: string }>(
     Agents: [],
     Divers: [],
   };
-  for (const thread of threads) groups[agentRole(thread.title)].push(thread);
-  // The fixed profile order wins over pin drag order; a stable sort keeps the rest in place.
-  groups["Direction factory"].sort((a, b) => factoryRank(a.title)! - factoryRank(b.title)!);
+  // One bucket per profile, then the other factory threads. The fixed profile order wins over
+  // pin drag order; each bucket keeps arrival order.
+  const factory = Array.from({ length: factoryProfiles.length + 1 }, (): T[] => []);
+  for (const thread of threads) {
+    const title = thread.title;
+    const rank = factoryRank(title);
+    if (rank === null) groups[agentRole(title)].push(thread);
+    else factory[rank]!.push(thread);
+  }
+  groups["Direction factory"] = factory.flat();
   return roleLabels.flatMap((role) => groups[role]);
 }
 
