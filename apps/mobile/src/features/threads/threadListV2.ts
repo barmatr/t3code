@@ -461,7 +461,7 @@ export function sortFollowUpListItems(
       : item.type === "v2-pending"
         ? -parseTimestampMs(item.pendingTask.createdAt)
         : 0;
-  // Rows from the first shelf on (the settled shelf) keep their own order.
+  // Rows from the first shelf on keep their own order.
   const shelfIndex = items.findIndex(
     (item) => item.type !== "v2-thread" && item.type !== "v2-pending",
   );
@@ -1117,13 +1117,19 @@ export function buildThreadListV2Items(input: {
         );
       })
       .sort((left, right) => compareThreadsByFollowUp(left, right, queuedThreadKeys));
-    // Explicit settlement takes precedence over follow-up priority, including unread Done.
-    // Queued work remains active, as in the ordinary list. Pin/snooze state stays on the row.
+    const shelvedSnoozed = matches.filter(
+      (thread) =>
+        (input.snoozeEnvironmentIds?.has(thread.environmentId) ?? true) &&
+        effectiveSnoozed(thread, { now }),
+    );
+    const snoozedSet = new Set(shelvedSnoozed);
+    // Snooze and explicit settlement take precedence over follow-up priority.
+    // Queued work remains active unless snoozed, as in the ordinary list.
     const isSettled = (thread: EnvironmentThreadShell) =>
       (input.settlementEnvironmentIds?.has(thread.environmentId) ?? true) &&
       thread.settledOverride === "settled" &&
       queuedThreadKeys?.has(`${thread.environmentId}:${thread.id}`) !== true;
-    const shelvedSettled = matches.filter(isSettled);
+    const shelvedSettled = matches.filter((thread) => !snoozedSet.has(thread) && isSettled(thread));
     const settledSet = new Set(shelvedSettled);
     const listedSettled = shelvedSettled.filter(
       (thread) => input.isListedSettled?.(thread) ?? true,
@@ -1133,13 +1139,19 @@ export function buildThreadListV2Items(input: {
       `${thread.environmentId}:${thread.id}` === input.selectedThreadKey;
     const settledTotal =
       shelvedSettled.length + (input.hot ? 0 : (input.unloadedSettledCount ?? 0));
-    // Outside HOT, settled rows go below the follow-up list in a collapsible shelf.
+    // Outside HOT, parked rows keep their own shelves below the follow-up list.
     const shelved = !input.hot;
     const settledExpanded = input.settledShelfExpanded !== false;
-    const followUp = shelved ? matches.filter((thread) => !settledSet.has(thread)) : matches;
+    const followUp = shelved
+      ? matches.filter((thread) => !settledSet.has(thread) && !snoozedSet.has(thread))
+      : matches;
+    const visibleSnoozed = shelvedSnoozed.filter(
+      (thread) => input.snoozedShelfExpanded === true || isSelected(thread),
+    );
     const visible = shelved
       ? [
           ...followUp,
+          ...visibleSnoozed,
           ...shelvedSettled.filter(
             (thread) => (settledExpanded && visibleSettled.has(thread)) || isSelected(thread),
           ),
@@ -1151,15 +1163,9 @@ export function buildThreadListV2Items(input: {
       items: visible.map((thread, index) => ({
         thread,
         variant:
-          isSettled(thread) ||
-          ((input.snoozeEnvironmentIds?.has(thread.environmentId) ?? true) &&
-            effectiveSnoozed(thread, { now }))
-            ? ("slim" as const)
-            : ("card" as const),
+          isSettled(thread) || snoozedSet.has(thread) ? ("slim" as const) : ("card" as const),
         pinned: thread.pinnedAt != null,
-        snoozed:
-          (input.snoozeEnvironmentIds?.has(thread.environmentId) ?? true) &&
-          effectiveSnoozed(thread, { now }),
+        snoozed: snoozedSet.has(thread),
         wokeAt: resolveThreadListV2WokeAt(thread, { now }),
         isLast: index === visible.length - 1,
       })),
@@ -1167,11 +1173,12 @@ export function buildThreadListV2Items(input: {
       listedSettledThreads: listedSettled,
       workingCount: 0,
       workingShelfHeaderIndex: null,
-      snoozedCount: 0,
-      snoozedShelfHeaderIndex: null,
+      snoozedCount: shelvedSnoozed.length,
+      snoozedShelfHeaderIndex: shelved && shelvedSnoozed.length > 0 ? followUp.length : null,
       settledCount: settledTotal,
-      settledShelfHeaderIndex: shelved && settledTotal > 0 ? followUp.length : null,
-      nextSnoozeWakeAt: null,
+      settledShelfHeaderIndex:
+        shelved && settledTotal > 0 ? followUp.length + visibleSnoozed.length : null,
+      nextSnoozeWakeAt: shelvedSnoozed.map((thread) => thread.snoozedUntil).sort()[0] ?? null,
       contentOnlyThreadKeys,
     };
   }
@@ -1211,9 +1218,7 @@ export function buildThreadListV2Items(input: {
   }
 
   if (rankedMatches !== null) {
-    // Searching lists every match by rank across shelves, as the palette and
-    // the web sidebar do, then threads listed for their messages in the
-    // server's order. Each row keeps its shelf's look.
+    // Search keeps rank within the working list and the separate snoozed shelf.
     const slim = new Set([...snoozed, ...settled]);
     const snoozedThreads = new Set(snoozed);
     const pinnedThreads = new Set(pinned);
@@ -1227,7 +1232,17 @@ export function buildThreadListV2Items(input: {
       const thread = contentOnlyThreadKeys.has(key) ? threadByKey.get(key) : undefined;
       return thread ? [thread] : [];
     });
-    const results = [...rankedMatches, ...contentOnly];
+    const matches = [...rankedMatches, ...contentOnly];
+    const matchingSnoozed = matches.filter((thread) => snoozedThreads.has(thread));
+    const workingMatches = matches.filter((thread) => !snoozedThreads.has(thread));
+    const results = [
+      ...workingMatches,
+      ...matchingSnoozed.filter(
+        (thread) =>
+          input.snoozedShelfExpanded === true ||
+          `${thread.environmentId}:${thread.id}` === input.selectedThreadKey,
+      ),
+    ];
     return {
       items: results.map((thread, index) => ({
         thread,
@@ -1241,8 +1256,8 @@ export function buildThreadListV2Items(input: {
       listedSettledThreads: [],
       workingCount: 0,
       workingShelfHeaderIndex: null,
-      snoozedCount: 0,
-      snoozedShelfHeaderIndex: null,
+      snoozedCount: matchingSnoozed.length,
+      snoozedShelfHeaderIndex: matchingSnoozed.length > 0 ? workingMatches.length : null,
       settledCount: 0,
       settledShelfHeaderIndex: null,
       nextSnoozeWakeAt,

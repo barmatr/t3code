@@ -40,6 +40,28 @@ droit APNs du profil local. Xcode Cloud signe avec ses propres profils.
 Raoul a confirmé son adhésion renouvelée et approuvé la montée vers la Nightly
 5706, après validation d’un premier build Xcode Cloud du code actuel.
 
+## Préparation en cours — veilles hors des groupes de projet
+
+Retour de Raoul du **9 décembre 2026**, après le build 40 : avec HOT désactivé,
+Last day et All projects, des veilles actives apparaissent dans les groupes de
+travail. La validation du build 39 concernait leur exclusion de HOT ; elle ne
+prouvait pas leur séparation hors HOT avec un filtre d’âge.
+
+Branche locale `t4-mobile-snoozed-shelf`, base `f4fb449d44` (documentation du
+build 40, source applicative `1a6862e7f5`). Le correctif conserve une section
+Snoozed séparée et repliable, y compris dans Chats et les résultats de recherche.
+Le filtre d’âge n’impose plus son ouverture, et le regroupement s’arrête avant
+cette section. Aucun changement de l’ordre persistant des projets.
+
+**Livraison autorisée.** Le 10 décembre, Raoul demande directement : « Build et
+livre TestFlight ». La mention « préparation seulement » du relais agentique
+avait été attribuée à tort à Raoul ; elle est retirée. Appliquer la règle
+permanente de livraison jusqu’à la disponibilité vérifiée dans T4 Interne.
+Le prochain numéro sera 41 au minimum, à revalider au lancement. La recette
+native reste non vérifiée : Device ne découvre aucun simulateur local malgré
+le runtime iOS 27.2 installé. Conserver cette limite dans le compte rendu.
+Preuves et parcours restant : [recette](build/snoozed-shelf-20261209/recette.md).
+
 ## Dernière livraison — 0.1.0 (40), déplacer les projets depuis la liste
 
 Le **9 décembre 2026 à 14 h 53 (Paris)**, Apple confirme le build **40**
@@ -110,7 +132,7 @@ par l’API après validation du build, avant la fin du suivi Xcode Cloud.
   [Tests](build/hot-snoozed-20261209/regression-after.log) ·
   [Contrôles](build/hot-snoozed-20261209/check-changed.log).
 - Recette native sur simulateur iOS 27.2 avec fils fictifs et serveur isolé :
-  exclusion dans Chats et Agents, visibilité Snoozed hors HOT, réveil manuel,
+  exclusion dans Chats et Agents, accès aux veilles hors HOT, réveil manuel,
   nouvelle mise en veille, retour après une minute, reconnexion et retour au
   premier plan. Le repli par projet reste fonctionnel. Audit de deux écrans :
   aucune régression d’accessibilité. Aucun iPhone ni serveur réel utilisé.

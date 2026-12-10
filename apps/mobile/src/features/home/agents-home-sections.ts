@@ -49,7 +49,7 @@ export function groupAgentsHomeItems(
     }
     const row = item.type === "v2-thread" ? item.item.thread : item.pendingTask;
     if (!isAgentsProject(row)) return items;
-    // Follow-up mode lists snoozed rows directly; keep them visible above the settled shelf.
+    // Keep an inline snoozed row separate from working roles.
     const section =
       item.type === "v2-thread" && item.item.snoozed ? "snoozed" : agentsHomeRole(row.title);
     sections[section].push(item);

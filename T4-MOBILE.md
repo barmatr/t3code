@@ -11,10 +11,15 @@ partagés. Les noms internes `@t3tools/*` restent compatibles.
 - iOS et Android : `fr.emaxconseils.t4`. Dev : suffixe `.dev`, preview : `.preview`.
 - Signature iOS : équipe `emax conseils`, `GY9P9U75F3`.
 - Première version locale : `0.1.0`, build `1` (modifiable avec `T4_IOS_BUILD_NUMBER`).
-- Sources courantes : branche `t4-mobile-project-drag`, base
+- Dernière source livrée : branche `t4-mobile-project-drag`, base
   `v0.1.14-nightly.20261204.5706` (`5c9b36d97d`). Les personnalisations T4
   sont reprises sur cette base ; la branche précédente `t4-mobile-4682`
   reste disponible comme référence de la base 4994 et du build 32.
+- Correctif en préparation sur `t4-mobile-snoozed-shelf`, depuis le build 40 :
+  séparer les veilles actives des groupes de projet hors HOT, même avec un filtre
+  d’âge. Livraison demandée explicitement par Raoul le 10 décembre ; suivre
+  la procédure normale jusqu’à T4 Interne. La recette native reste non vérifiée
+  tant que Device ne découvre aucun simulateur.
 - Historique : à partir du build 7, branche `t4-mobile-4515`, partie de T3
   `v0.1.9-nightly.20261111.4515` avec les seules personnalisations mobiles reprises
   (commit du build 6 `7cc84fd38a`, tag `t4-mobile-build-6`). Les builds 1 à 6
