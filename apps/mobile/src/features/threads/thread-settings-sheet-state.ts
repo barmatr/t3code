@@ -1,5 +1,5 @@
 import type { ModelOption, ProviderGroup } from "../../lib/modelOptions";
-import type { ModelSelection, ProviderInstanceId } from "@t3tools/contracts";
+import type { ModelSelection, ProviderInstanceId, ServerProvider } from "@t3tools/contracts";
 
 export function modelFavoriteKey(provider: ProviderInstanceId, model: string): string {
   return `${provider}:${model}`;
@@ -121,4 +121,44 @@ export function providerSectionIsCollapsed(input: {
     return false;
   }
   return input.defaultExpanded ? input.hasExpansionOverride : !input.hasExpansionOverride;
+}
+
+/**
+ * Wide enough for the model list and the current model's options side by side: a phone in
+ * landscape, an unfolded Duo, an iPad form sheet (580pt). Portrait iPhones (440pt at most) and a
+ * folded Duo (466pt) keep one column.
+ */
+export const THREAD_SETTINGS_TWO_COLUMN_MIN_WIDTH = 560;
+
+export type UsageGaugeTone = "ok" | "warning" | "critical";
+
+/**
+ * The most consumed session or weekly window of an instance's subscription, or null when T3 has
+ * none. A window scoped to other models, or past its reset, says nothing about this pick.
+ */
+export function subscriptionUsedPercent(
+  provider: Pick<ServerProvider, "usageLimits"> | undefined,
+  now: number,
+  model?: string,
+): number | null {
+  // A failed probe keeps its last windows, which still tell how much is spent.
+  const percents = (provider?.usageLimits?.windows ?? [])
+    .filter(
+      (window) =>
+        (window.kind === "session" || window.kind === "weekly") &&
+        (window.modelIds === undefined ||
+          (model !== undefined && window.modelIds.includes(model))) &&
+        (window.providerIds === undefined ||
+          (model !== undefined && window.providerIds.includes(model.split("/")[0] ?? ""))) &&
+        (!window.resetsAt ||
+          !Number.isFinite(Date.parse(window.resetsAt)) ||
+          Date.parse(window.resetsAt) > now),
+    )
+    .map((window) => Math.min(100, Math.max(0, window.usedPercent)));
+  return percents.length === 0 ? null : Math.max(...percents);
+}
+
+export function usageGaugeTone(usedPercent: number): UsageGaugeTone {
+  if (usedPercent > 90) return "critical";
+  return usedPercent >= 75 ? "warning" : "ok";
 }
