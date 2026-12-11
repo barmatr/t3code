@@ -6,6 +6,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { cn } from "../../lib/cn";
 import type { ModelOption } from "../../lib/modelOptions";
+import { SubscriptionUsageGauge } from "./SubscriptionUsageGauge";
 
 export type ModelRowProps = {
   readonly option: ModelOption;
@@ -17,6 +18,8 @@ export type ModelRowProps = {
   readonly onToggleHidden?: () => void;
   readonly hiddenUpdatePending?: boolean;
   readonly showProvider?: boolean;
+  /** The provider's most spent subscription window, shown beside its name; null when unknown. */
+  readonly usedPercent?: number | null;
   readonly isFirst: boolean;
   readonly isLast: boolean;
 };
@@ -46,7 +49,14 @@ export function ModelRowContent(
 ) {
   const gt = useGT();
   const badge = props.option.providerBadge;
-  const providerNameLabel = props.showProvider && badge?.showBadge ? badge.displayName : null;
+  const usedPercent = props.showProvider ? (props.usedPercent ?? null) : null;
+  const providerNameLabel = props.showProvider
+    ? badge?.showBadge
+      ? badge.displayName
+      : usedPercent !== null
+        ? props.option.providerLabel
+        : null
+    : null;
   const subtitle = [providerNameLabel, props.option.subtitle].filter(Boolean).join(" · ");
   const surfaceClassName = props.surfaceClassName ?? "border-grouped-card";
   return (
@@ -132,12 +142,15 @@ export function ModelRowContent(
             ) : null}
           </View>
           {subtitle ? (
-            <Text
-              className="text-xs text-foreground-muted"
-              numberOfLines={props.labelNumberOfLines}
-            >
-              {subtitle}
-            </Text>
+            <View className="flex-row items-center gap-1">
+              {usedPercent !== null ? <SubscriptionUsageGauge usedPercent={usedPercent} /> : null}
+              <Text
+                className="min-w-0 shrink text-xs text-foreground-muted"
+                numberOfLines={props.labelNumberOfLines}
+              >
+                {subtitle}
+              </Text>
+            </View>
           ) : null}
         </View>
         {props.trailingSelection}

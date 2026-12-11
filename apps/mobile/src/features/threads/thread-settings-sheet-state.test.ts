@@ -15,6 +15,8 @@ import {
   canCommitPendingModel,
   favoriteCatalogModels,
   pendingModelAfterPress,
+  subscriptionUsedPercent,
+  usageGaugeTone,
   visibleCatalogModels,
 } from "./thread-settings-sheet-state";
 
@@ -226,5 +228,61 @@ describe("thread settings sheet state", () => {
       claudeFav.key,
     ]);
     expect(favoriteCatalogModels(providerGroups, new Set())).toEqual([]);
+  });
+});
+
+describe("subscription usage gauge", () => {
+  const now = Date.parse("2026-12-11T15:00:00Z");
+  const window = (
+    kind: "session" | "weekly" | "monthly" | "other",
+    usedPercent: number,
+    extra: { resetsAt?: string; modelIds?: ReadonlyArray<string> } = {},
+  ) => ({ id: `${kind}-${usedPercent}`, kind, label: kind, usedPercent, ...extra });
+  const provider = (windows: ReadonlyArray<ReturnType<typeof window>>) => ({
+    usageLimits: { checkedAt: "2026-12-11T14:59:00Z", windows },
+  });
+
+  it("shows the most consumed session or weekly window", () => {
+    expect(
+      subscriptionUsedPercent(
+        provider([window("session", 12), window("weekly", 81), window("monthly", 99)]),
+        now,
+      ),
+    ).toBe(81);
+  });
+
+  it("shows nothing when T3 does not know the subscription usage", () => {
+    expect(subscriptionUsedPercent(undefined, now)).toBeNull();
+    expect(subscriptionUsedPercent({ usageLimits: undefined }, now)).toBeNull();
+    expect(subscriptionUsedPercent(provider([window("monthly", 40)]), now)).toBeNull();
+  });
+
+  it("ignores windows past their reset and windows of other models", () => {
+    expect(
+      subscriptionUsedPercent(
+        provider([
+          window("session", 100, { resetsAt: "2026-12-11T14:00:00Z" }),
+          window("weekly", 95, { modelIds: ["claude-fable-5-2"] }),
+          window("weekly", 30, { resetsAt: "2026-12-14T00:00:00Z" }),
+        ]),
+        now,
+        "claude-opus-5-5",
+      ),
+    ).toBe(30);
+    expect(
+      subscriptionUsedPercent(
+        provider([window("weekly", 95, { modelIds: ["claude-fable-5-2"] })]),
+        now,
+        "claude-fable-5-2",
+      ),
+    ).toBe(95);
+  });
+
+  it("turns orange from 75 % and red past 90 %", () => {
+    expect(usageGaugeTone(74.9)).toBe("ok");
+    expect(usageGaugeTone(75)).toBe("warning");
+    expect(usageGaugeTone(90)).toBe("warning");
+    expect(usageGaugeTone(90.1)).toBe("critical");
+    expect(usageGaugeTone(100)).toBe("critical");
   });
 });
