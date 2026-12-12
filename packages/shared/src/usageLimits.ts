@@ -1121,19 +1121,9 @@ export interface InstanceUsage {
   readonly weekly: InstanceUsageWindow | null;
 }
 
-const MODEL_FAMILY_STOP_WORDS = new Set(["and", "models", "model", "the", "quota"]);
-
-/** Antigravity meters model families apart and names each in its labels ("Gemini Models · Weekly"). */
-function modelFamilyWords(window: ServerProviderUsageWindow): readonly string[] {
-  const separator = window.label.lastIndexOf(" · ");
-  if (separator < 0) return [];
-  return (
-    window.label
-      .slice(0, separator)
-      .toLowerCase()
-      .match(/[a-z0-9]+/g) ?? []
-  ).filter((word) => !MODEL_FAMILY_STOP_WORDS.has(word));
-}
+/** Antigravity meters Gemini and Claude/GPT ("3p-") models in separate buckets, as `exhaustedUsageWindow` reads them. */
+const antigravityPool = (window: ServerProviderUsageWindow) =>
+  window.id.match(/^(gemini|3p)-/)?.[1];
 
 const CLAUDE_SCOPED_WINDOW_PREFIX = "seven_day_";
 const scopeToken = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
@@ -1153,9 +1143,16 @@ function windowScope(
     const token = window.id.slice(CLAUDE_SCOPED_WINDOW_PREFIX.length);
     return (model) => scopeToken(model).includes(token);
   }
-  const family = driver === "antigravity" ? modelFamilyWords(window) : [];
-  if (family.length > 0) {
-    return (model) => family.some((word) => model.toLowerCase().includes(word));
+  const pool = driver === "antigravity" ? antigravityPool(window) : undefined;
+  if (pool !== undefined) {
+    return (model) => {
+      const family = model.match(/^(gemini|claude|gpt)-/)?.[1];
+      return family === undefined || (pool === "gemini") === (family === "gemini");
+    };
+  }
+  // OpenCode's Go plan meters only its own models.
+  if (driver === "opencode" && window.id.startsWith("go_")) {
+    return (model) => model.startsWith("opencode-go/");
   }
   return null;
 }
@@ -1171,7 +1168,7 @@ function applicableWindows(
     const scope = windowScope(driver, window);
     if (scope === null) return true;
     if (model !== null) return scope(model);
-    return driver === "antigravity" && modelFamilyWords(window).length > 0;
+    return driver === "antigravity" && antigravityPool(window) !== undefined;
   });
 }
 
@@ -1198,11 +1195,14 @@ function pooledReadings(
     .filter((account) => account.limits.windows.length > 0);
   return collectLimitPools(scoped, now).flatMap((pool) =>
     pool.windows.map((window) => {
-      // The Usage screen names the first reset that gives quota back.
-      const reset = window.resets.find((entry) => entry.restoresPercent > 0) ?? window.resets[0];
+      // The Usage screen names the first coming reset that gives quota back.
+      const coming = window.resets.filter((entry) => entry.at > now);
+      const reset = coming.find((entry) => entry.restoresPercent > 0) ?? coming[0];
+      // A lone account keeps its decimals, so the colors switch at the exact thresholds.
+      const only = window.members.length === 1 ? window.members[0] : undefined;
       return {
         kind: window.kind,
-        usedPercent: window.usedPercent,
+        usedPercent: only ? only.window.usedPercent : window.usedPercent,
         resetsAt: reset ? DateTime.formatIso(DateTime.makeUnsafe(reset.at)) : undefined,
       };
     }),
