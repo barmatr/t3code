@@ -340,6 +340,11 @@ export function collectHttpQuotaSources(presentations: Parameters<typeof collect
 }
 
 export function collectLimitAccounts(presentations: LimitPresentations): readonly LimitAccount[] {
+  return [...limitAccountRows(presentations).values()];
+}
+
+/** The Usage screen's rows, keyed by the login each one merges. */
+function limitAccountRows(presentations: LimitPresentations): ReadonlyMap<string, LimitAccount> {
   const accounts = new Map<string, LimitAccount>();
   const creditSources = new Map<string, LimitAccount>();
   const hubRedeems = new Map<string, LimitAccount>();
@@ -467,7 +472,7 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
       }
     }
   }
-  return [...accounts.values()];
+  return accounts;
 }
 
 /** Hub accounts whose read failed and that no other report shows as a row, with their names. */
@@ -1101,4 +1106,164 @@ export function collectProviderUsageLimits(
     }
   }
   return { createdAt: DateTime.formatIso(DateTime.makeUnsafe(now)), accounts, notices };
+}
+
+export interface InstanceUsageWindow {
+  readonly usedPercent: number;
+  readonly resetsAt: string | undefined;
+}
+
+/** What a model picker shows for one instance, read from the Usage screen's own rows. */
+export interface InstanceUsage {
+  /** The most spent session or weekly window that applies. */
+  readonly usedPercent: number;
+  readonly session: InstanceUsageWindow | null;
+  readonly weekly: InstanceUsageWindow | null;
+}
+
+const MODEL_FAMILY_STOP_WORDS = new Set(["and", "models", "model", "the", "quota"]);
+
+/** Antigravity meters model families apart and names each in its labels ("Gemini Models · Weekly"). */
+function modelFamilyWords(window: ServerProviderUsageWindow): readonly string[] {
+  const separator = window.label.lastIndexOf(" · ");
+  if (separator < 0) return [];
+  return (
+    window.label
+      .slice(0, separator)
+      .toLowerCase()
+      .match(/[a-z0-9]+/g) ?? []
+  ).filter((word) => !MODEL_FAMILY_STOP_WORDS.has(word));
+}
+
+const CLAUDE_SCOPED_WINDOW_PREFIX = "seven_day_";
+const scopeToken = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+
+/** Whether a window is one model's or family's own, rather than the whole account's. */
+function windowScope(
+  driver: ServerProvider["driver"],
+  window: ServerProviderUsageWindow,
+): ((model: string) => boolean) | null {
+  if (window.modelIds !== undefined || window.providerIds !== undefined) {
+    return (model) =>
+      (window.modelIds === undefined || window.modelIds.includes(model)) &&
+      (window.providerIds === undefined || window.providerIds.includes(model.split("/")[0] ?? ""));
+  }
+  // Claude names a model's own week after it ("seven_day_fable"); the server limits it the same way.
+  if (driver === "claudeAgent" && window.id.startsWith(CLAUDE_SCOPED_WINDOW_PREFIX)) {
+    const token = window.id.slice(CLAUDE_SCOPED_WINDOW_PREFIX.length);
+    return (model) => scopeToken(model).includes(token);
+  }
+  const family = driver === "antigravity" ? modelFamilyWords(window) : [];
+  if (family.length > 0) {
+    return (model) => family.some((word) => model.toLowerCase().includes(word));
+  }
+  return null;
+}
+
+function applicableWindows(
+  driver: ServerProvider["driver"],
+  windows: readonly ServerProviderUsageWindow[],
+  model: string | null,
+  now: number,
+): ServerProviderUsageWindow[] {
+  const live = windows.filter((window) => {
+    if (window.kind !== "session" && window.kind !== "weekly") return false;
+    const resetsAt = resetMillis(window);
+    // A window past its reset is spent no more until the next read.
+    return resetsAt === null || resetsAt > now;
+  });
+  const scoped = live.map((window) => ({ window, scope: windowScope(driver, window) }));
+  // A model no family names, or no model at all, falls under every family's windows.
+  const named =
+    model !== null && scoped.some(({ scope }) => scope !== null && scope(model) === true);
+  return scoped
+    .filter(({ window, scope }) => {
+      if (scope === null) return true;
+      if (model !== null && named) return scope(model);
+      // Without a model, only family meters stand for the account; one model's own week does not.
+      return driver === "antigravity" && modelFamilyWords(window).length > 0;
+    })
+    .map(({ window }) => window);
+}
+
+function summarizeUsage(
+  windows: ReadonlyArray<Pick<ServerProviderUsageWindow, "kind" | "usedPercent" | "resetsAt">>,
+): InstanceUsage | null {
+  let usedPercent: number | null = null;
+  let session: InstanceUsageWindow | null = null;
+  let weekly: InstanceUsageWindow | null = null;
+  for (const window of windows) {
+    if (window.kind !== "session" && window.kind !== "weekly") continue;
+    const percent = Math.max(0, Math.min(100, window.usedPercent));
+    usedPercent = Math.max(usedPercent ?? 0, percent);
+    const slot = window.kind === "session" ? session : weekly;
+    if (slot === null || percent > slot.usedPercent) {
+      const next = { usedPercent: percent, resetsAt: window.resetsAt };
+      if (window.kind === "session") session = next;
+      else weekly = next;
+    }
+  }
+  return usedPercent === null ? null : { usedPercent, session, weekly };
+}
+
+/** One account reads as-is; several (a hub's) pool as the Usage screen pools them. */
+function rowWindows(accounts: readonly LimitAccount[], model: string | null, now: number) {
+  const scoped = accounts.map((account) => ({
+    ...account,
+    limits: {
+      ...account.limits,
+      windows: applicableWindows(account.driver, account.limits.windows, model, now),
+    },
+  }));
+  if (scoped.length <= 1) return scoped.flatMap((account) => account.limits.windows);
+  return collectLimitPools(scoped, now).flatMap((pool) =>
+    pool.windows.map((window) => ({
+      kind: window.kind,
+      usedPercent: window.usedPercent,
+      resetsAt: window.resets[0]
+        ? DateTime.formatIso(DateTime.makeUnsafe(window.resets[0].at))
+        : undefined,
+    })),
+  );
+}
+
+/**
+ * Reads an instance's usage from the rows the Usage screen shows: the row its own login merges
+ * into across environments, else the hub accounts its requests are routed to. Null when the
+ * Usage screen shows nothing for it.
+ */
+export function instanceUsageReader(presentations: LimitPresentations, now: number) {
+  const rows = limitAccountRows(presentations);
+  const resolveKey = limitAccountKeyResolver(presentations);
+  return (
+    environmentId: EnvironmentId,
+    instanceId: ProviderInstanceId | string,
+    model: string | null = null,
+  ): InstanceUsage | null => {
+    const config = presentations.get(environmentId)?.serverConfig;
+    const provider = config?.providers.find((candidate) => candidate.instanceId === instanceId);
+    if (!config || !provider) return null;
+    const sources = config.usageLimitSources ?? [];
+    // The Usage screen lists HTTP quota accounts by the instance they name.
+    const quota = sources.flatMap((source) =>
+      source.kind === "http"
+        ? (source.quotaAccounts ?? []).flatMap((account) =>
+            account.providerInstanceId === instanceId
+              ? applicableWindows(provider.driver, account.windows, model, now)
+              : [],
+          )
+        : [],
+    );
+    const native = rows.get(nativeRowKey(resolveKey, environmentId, provider));
+    if (native) return summarizeUsage([...rowWindows([native], model, now), ...quota]);
+    const hubs = instanceHubs(provider, sources);
+    const routes = hubRoutes(hubs, provider.driver, model);
+    const routed = hubs.flatMap((source) =>
+      source.accounts.filter(routes).flatMap((account) => {
+        const row = rows.get(hubRowKey(resolveKey, environmentId, source, account));
+        return row ? [row] : [];
+      }),
+    );
+    return summarizeUsage([...rowWindows([...new Set(routed)], model, now), ...quota]);
+  };
 }
