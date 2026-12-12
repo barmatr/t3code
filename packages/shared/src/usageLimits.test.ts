@@ -2194,10 +2194,10 @@ describe("instance usage, as the Usage screen shows it", () => {
       usageLimits: {
         checkedAt,
         windows: [
-          family("cg-5h", "Claude and GPT models · 5-hour", "session", 0),
-          family("gem-5h", "Gemini Models · 5-hour", "session", 0),
-          family("cg-week", "Claude and GPT models · Weekly", "weekly", 30),
-          family("gem-week", "Gemini Models · Weekly", "weekly", 11),
+          family("3p-5h", "Claude and GPT models · 5-hour", "session", 0),
+          family("gemini-5h", "Gemini Models · 5-hour", "session", 0),
+          family("3p-weekly", "Claude and GPT models · Weekly", "weekly", 30),
+          family("gemini-weekly", "Gemini Models · Weekly", "weekly", 11),
         ],
       },
     });
@@ -2362,6 +2362,29 @@ describe("instance usage, as the Usage screen shows it", () => {
     expect(read(mac, "antigravity")).toMatchObject({ usedPercent: 64 });
   });
 
+  it("keeps decimals for a lone account so colors switch at the exact thresholds", () => {
+    const codex = provider({
+      auth: { status: "authenticated", email: "d@example.com" },
+      usageLimits: { checkedAt, windows: [{ ...window, usedPercent: 74.6 }] },
+    });
+    const read = instanceUsageReader(new Map([[mac, presentation("Mac", [codex])]]), now);
+    expect(read(mac, "codex")?.usedPercent).toBe(74.6);
+  });
+
+  it("meters OpenCode's Go plan only for Go models", () => {
+    const opencode = provider({
+      driver: ProviderDriverKind.make("opencode"),
+      instanceId: ProviderInstanceId.make("opencode"),
+      auth: { status: "authenticated", email: "o@example.com" },
+      usageLimits: { checkedAt, windows: [{ ...weekly, id: "go_weekly", usedPercent: 100 }] },
+    });
+    const read = instanceUsageReader(new Map([[mac, presentation("Mac", [opencode])]]), now);
+    expect(read(mac, "opencode", "opencode-go/deepseek-v4.1-flash")).toMatchObject({
+      usedPercent: 100,
+    });
+    expect(read(mac, "opencode", "opencode/big-pickle")).toBeNull();
+  });
+
   it("keeps a window past its reset until the next read, as the Usage screen does", () => {
     const codex = provider({
       auth: { status: "authenticated", email: "c@example.com" },
@@ -2374,7 +2397,7 @@ describe("instance usage, as the Usage screen shows it", () => {
     expect(read(mac, "codex")).toMatchObject({ usedPercent: 95, session: { usedPercent: 95 } });
   });
 
-  it("gives a model no other family's window, and an unknown family none", () => {
+  it("gives a model no other family's window; an unknown family falls under every bucket", () => {
     const agy = provider({
       driver: antigravity,
       instanceId: ProviderInstanceId.make("antigravity"),
@@ -2382,13 +2405,14 @@ describe("instance usage, as the Usage screen shows it", () => {
       usageLimits: {
         checkedAt,
         windows: [
-          { ...weekly, id: "cg-week", label: "Claude and GPT models · Weekly", usedPercent: 96 },
+          { ...weekly, id: "3p-weekly", label: "Claude and GPT models · Weekly", usedPercent: 96 },
         ],
       },
     });
     const read = instanceUsageReader(new Map([[mac, presentation("Mac", [agy])]]), now);
     expect(read(mac, "antigravity", "gemini-4-neon")).toBeNull();
-    expect(read(mac, "antigravity", "antigravity-default")).toBeNull();
+    // As the server's own exhaustion rule does for a model no bucket names.
+    expect(read(mac, "antigravity", "antigravity-default")).toMatchObject({ usedPercent: 96 });
     expect(read(mac, "antigravity", "claude-sonnet-4-6")).toMatchObject({ usedPercent: 96 });
   });
 
