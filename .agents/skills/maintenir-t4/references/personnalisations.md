@@ -106,6 +106,13 @@ Repères : [Sidebar.tsx](../../../../apps/web/src/components/Sidebar.tsx) (`hotO
 
 Repères : [SidebarUsageGauge.tsx](../../../../apps/web/src/components/sidebar/SidebarUsageGauge.tsx) et [sidebarUsageGauge.logic.ts](../../../../apps/web/src/components/sidebar/sidebarUsageGauge.logic.ts), alimentés par `collectLimitAccounts` comme la page Usage.
 
+## Anneaux de consommation du sélecteur de modèle
+
+- Demande de Raoul du 12 décembre 2026 : le sélecteur de modèle aide au choix comme celui de T4 Mobile. Chaque ligne de modèle, chaque fournisseur de la liste de côté et le bouton du modèle du compositeur portent un anneau de consommation : vert sous 75 %, orange jusqu'à 90 %, rouge au-delà, gris pointillé si l'écran Usage ne montre rien. Au survol, la session et la semaine consommées et leur remise à zéro, dans les mots de l'écran Usage. Choisir un modèle laisse le sélecteur ouvert.
+- L'anneau doit dire exactement ce que dit l'écran Usage (vue « tous environnements ») : `instanceUsageReader` part des lignes de `collectLimitAccounts` et les regroupe par `collectLimitPools`. Un compte fondu par e-mail entre environnements compte : Claude E2 du Mac tient ses chiffres de l'instance `claudeAgent_e2` du VPS. La semaine Fable ne compte que pour Fable, et les seaux Antigravity `gemini-` et `3p-` que pour leur famille, comme `exhaustedUsageWindow`. T4 Mobile lit la même fonction.
+
+Repères : [ModelUsageRing.tsx](../../../../apps/web/src/components/chat/ModelUsageRing.tsx) et `instanceUsageReader` dans [usageLimits.ts](../../../../packages/shared/src/usageLimits.ts).
+
 ## Pièges de construction déjà rencontrés
 
 - **`node-pty`** : jusqu'à la base `3457`, la plage `^1.2.0-beta.15` pouvait résoudre une bêta plus récente que le patch local (`ERR_PNPM_UNUSED_PATCH`). Depuis la base `3754`, upstream fixe cette version dans les `overrides` de [pnpm-workspace.yaml](../../../../pnpm-workspace.yaml) (#23798) ; le correctif T4 a été retiré. Vérifier la cohérence du patch et des overrides si l'erreur réapparaît.
