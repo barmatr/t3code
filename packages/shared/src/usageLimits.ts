@@ -1160,77 +1160,77 @@ function windowScope(
   return null;
 }
 
+/** A model's or family's own window counts only for it; without a model, family meters stand for the account. */
 function applicableWindows(
   driver: ServerProvider["driver"],
   windows: readonly ServerProviderUsageWindow[],
   model: string | null,
-  now: number,
 ): ServerProviderUsageWindow[] {
-  const live = windows.filter((window) => {
+  return windows.filter((window) => {
     if (window.kind !== "session" && window.kind !== "weekly") return false;
-    const resetsAt = resetMillis(window);
-    // A window past its reset is spent no more until the next read.
-    return resetsAt === null || resetsAt > now;
+    const scope = windowScope(driver, window);
+    if (scope === null) return true;
+    if (model !== null) return scope(model);
+    return driver === "antigravity" && modelFamilyWords(window).length > 0;
   });
-  const scoped = live.map((window) => ({ window, scope: windowScope(driver, window) }));
-  // A model no family names, or no model at all, falls under every family's windows.
-  const named =
-    model !== null && scoped.some(({ scope }) => scope !== null && scope(model) === true);
-  return scoped
-    .filter(({ window, scope }) => {
-      if (scope === null) return true;
-      if (model !== null && named) return scope(model);
-      // Without a model, only family meters stand for the account; one model's own week does not.
-      return driver === "antigravity" && modelFamilyWords(window).length > 0;
-    })
-    .map(({ window }) => window);
 }
 
-function summarizeUsage(
-  windows: ReadonlyArray<Pick<ServerProviderUsageWindow, "kind" | "usedPercent" | "resetsAt">>,
-): InstanceUsage | null {
+interface UsageReading {
+  readonly kind: ServerProviderUsageWindow["kind"];
+  readonly usedPercent: number;
+  readonly resetsAt: string | undefined;
+}
+
+/** Pools the rows' applicable windows exactly as the Usage screen does, for one account or a hub's. */
+function pooledReadings(
+  accounts: readonly LimitAccount[],
+  model: string | null,
+  now: number,
+): UsageReading[] {
+  const scoped = accounts
+    .map((account) => ({
+      ...account,
+      limits: {
+        ...account.limits,
+        windows: applicableWindows(account.driver, account.limits.windows, model),
+      },
+    }))
+    .filter((account) => account.limits.windows.length > 0);
+  return collectLimitPools(scoped, now).flatMap((pool) =>
+    pool.windows.map((window) => {
+      // The Usage screen names the first reset that gives quota back.
+      const reset = window.resets.find((entry) => entry.restoresPercent > 0) ?? window.resets[0];
+      return {
+        kind: window.kind,
+        usedPercent: window.usedPercent,
+        resetsAt: reset ? DateTime.formatIso(DateTime.makeUnsafe(reset.at)) : undefined,
+      };
+    }),
+  );
+}
+
+function summarizeUsage(readings: readonly UsageReading[]): InstanceUsage | null {
   let usedPercent: number | null = null;
   let session: InstanceUsageWindow | null = null;
   let weekly: InstanceUsageWindow | null = null;
-  for (const window of windows) {
-    if (window.kind !== "session" && window.kind !== "weekly") continue;
-    const percent = Math.max(0, Math.min(100, window.usedPercent));
+  for (const reading of readings) {
+    if (reading.kind !== "session" && reading.kind !== "weekly") continue;
+    const percent = Math.max(0, Math.min(100, reading.usedPercent));
     usedPercent = Math.max(usedPercent ?? 0, percent);
-    const slot = window.kind === "session" ? session : weekly;
+    const slot = reading.kind === "session" ? session : weekly;
     if (slot === null || percent > slot.usedPercent) {
-      const next = { usedPercent: percent, resetsAt: window.resetsAt };
-      if (window.kind === "session") session = next;
+      const next = { usedPercent: percent, resetsAt: reading.resetsAt };
+      if (reading.kind === "session") session = next;
       else weekly = next;
     }
   }
   return usedPercent === null ? null : { usedPercent, session, weekly };
 }
 
-/** One account reads as-is; several (a hub's) pool as the Usage screen pools them. */
-function rowWindows(accounts: readonly LimitAccount[], model: string | null, now: number) {
-  const scoped = accounts.map((account) => ({
-    ...account,
-    limits: {
-      ...account.limits,
-      windows: applicableWindows(account.driver, account.limits.windows, model, now),
-    },
-  }));
-  if (scoped.length <= 1) return scoped.flatMap((account) => account.limits.windows);
-  return collectLimitPools(scoped, now).flatMap((pool) =>
-    pool.windows.map((window) => ({
-      kind: window.kind,
-      usedPercent: window.usedPercent,
-      resetsAt: window.resets[0]
-        ? DateTime.formatIso(DateTime.makeUnsafe(window.resets[0].at))
-        : undefined,
-    })),
-  );
-}
-
 /**
  * Reads an instance's usage from the rows the Usage screen shows: the row its own login merges
- * into across environments, else the hub accounts its requests are routed to. Null when the
- * Usage screen shows nothing for it.
+ * into across environments, else the hub accounts its requests are routed to, plus the HTTP quota
+ * accounts that name it. Null when the Usage screen shows nothing for it.
  */
 export function instanceUsageReader(presentations: LimitPresentations, now: number) {
   const rows = limitAccountRows(presentations);
@@ -1244,18 +1244,23 @@ export function instanceUsageReader(presentations: LimitPresentations, now: numb
     const provider = config?.providers.find((candidate) => candidate.instanceId === instanceId);
     if (!config || !provider) return null;
     const sources = config.usageLimitSources ?? [];
-    // The Usage screen lists HTTP quota accounts by the instance they name.
     const quota = sources.flatMap((source) =>
       source.kind === "http"
         ? (source.quotaAccounts ?? []).flatMap((account) =>
             account.providerInstanceId === instanceId
-              ? applicableWindows(provider.driver, account.windows, model, now)
+              ? applicableWindows(provider.driver, account.windows, model).map((window) => ({
+                  kind: window.kind,
+                  usedPercent: window.usedPercent,
+                  resetsAt: window.resetsAt,
+                }))
               : [],
           )
         : [],
     );
     const native = rows.get(nativeRowKey(resolveKey, environmentId, provider));
-    if (native) return summarizeUsage([...rowWindows([native], model, now), ...quota]);
+    const own = native ? pooledReadings([native], model, now) : [];
+    // A native row with nothing for this model leaves the hub's reading to show.
+    if (own.length > 0) return summarizeUsage([...own, ...quota]);
     const hubs = instanceHubs(provider, sources);
     const routes = hubRoutes(hubs, provider.driver, model);
     const routed = hubs.flatMap((source) =>
@@ -1264,6 +1269,6 @@ export function instanceUsageReader(presentations: LimitPresentations, now: numb
         return row ? [row] : [];
       }),
     );
-    return summarizeUsage([...rowWindows([...new Set(routed)], model, now), ...quota]);
+    return summarizeUsage([...pooledReadings([...new Set(routed)], model, now), ...quota]);
   };
 }
