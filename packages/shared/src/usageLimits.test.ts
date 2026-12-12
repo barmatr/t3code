@@ -26,6 +26,7 @@ import {
   paceRemainingPercent,
   usesChatGptSharing,
   resolveNewThreadModelSelection,
+  instanceUsageReader,
 } from "./usageLimits.ts";
 import { collectLimitNotices } from "./usageLimitsCopy.ts";
 
@@ -2082,5 +2083,243 @@ describe("ChatGPT sharing presentation", () => {
         auth: { status: "unauthenticated", subscriptionSharing: true },
       }),
     ).toBe(false);
+  });
+});
+
+describe("instance usage, as the Usage screen shows it", () => {
+  const checkedAt = "2026-09-03T11:00:00.000Z";
+  const claude = ProviderDriverKind.make("claudeAgent");
+  const antigravity = ProviderDriverKind.make("antigravity");
+  const mac = EnvironmentId.make("mac");
+  const other = EnvironmentId.make("other");
+  const weekly = {
+    id: "seven_day",
+    kind: "weekly",
+    label: "Weekly",
+    usedPercent: 12,
+    windowDurationMins: 7 * 24 * 60,
+    resetsAt: "2026-09-08T12:00:00.000Z",
+  } as const;
+  const fableWeek = {
+    ...weekly,
+    id: "seven_day_fable",
+    label: "Weekly · Fable",
+    usedPercent: 60,
+  } as const;
+  const presentation = (label: string, providers: ServerProvider[]) => ({
+    entry: { target: { label } },
+    serverConfig: { providers },
+  });
+
+  it("gives an instance whose own read is unusable the row its login merges into", () => {
+    const e2 = provider({
+      driver: claude,
+      instanceId: ProviderInstanceId.make("claude-renolib"),
+      displayName: "E2",
+      auth: { status: "authenticated", email: "e2@example.com" },
+      usageLimits: { checkedAt, windows: [], unavailable: { reason: "unsupported" } },
+    });
+    const elsewhere = provider({
+      driver: claude,
+      instanceId: ProviderInstanceId.make("claudeAgent"),
+      displayName: "E2",
+      auth: { status: "authenticated", email: "E2@example.com" },
+      usageLimits: { checkedAt, windows: [window, weekly] },
+    });
+    const presentations = new Map([
+      [mac, presentation("Mac", [e2])],
+      [other, presentation("Other", [elsewhere])],
+    ]);
+    const [row] = collectLimitAccounts(presentations);
+    const usage = instanceUsageReader(presentations, now)(mac, "claude-renolib");
+    expect(row?.displayName).toBe("E2");
+    expect(usage).toEqual({
+      usedPercent: 40,
+      session: { usedPercent: 40, resetsAt: window.resetsAt },
+      weekly: { usedPercent: 12, resetsAt: weekly.resetsAt },
+    });
+  });
+
+  it("is unknown when the Usage screen shows no row for the instance", () => {
+    const e3 = provider({
+      driver: claude,
+      instanceId: ProviderInstanceId.make("claudeAgent_e3"),
+      usageLimits: { checkedAt, windows: [], unavailable: { reason: "unsupported" } },
+    });
+    const presentations = new Map([[mac, presentation("Mac", [e3])]]);
+    expect(instanceUsageReader(presentations, now)(mac, "claudeAgent_e3")).toBeNull();
+    expect(instanceUsageReader(presentations, now)(mac, "missing")).toBeNull();
+  });
+
+  it("counts a model's own Claude week only for that model", () => {
+    const emax = provider({
+      driver: claude,
+      instanceId: ProviderInstanceId.make("claudeAgent"),
+      auth: { status: "authenticated", email: "emax@example.com" },
+      usageLimits: { checkedAt, windows: [window, weekly, fableWeek] },
+    });
+    const read = instanceUsageReader(new Map([[mac, presentation("Mac", [emax])]]), now);
+    expect(read(mac, "claudeAgent", "claude-fable-5-2")).toMatchObject({
+      usedPercent: 60,
+      weekly: { usedPercent: 60 },
+    });
+    expect(read(mac, "claudeAgent", "claude-opus-5-5")).toMatchObject({
+      usedPercent: 40,
+      weekly: { usedPercent: 12 },
+    });
+    expect(read(mac, "claudeAgent")).toMatchObject({
+      usedPercent: 40,
+      weekly: { usedPercent: 12 },
+    });
+  });
+
+  it("ties each Antigravity family's windows to that family's models", () => {
+    const family = (
+      id: string,
+      label: string,
+      kind: "session" | "weekly",
+      usedPercent: number,
+    ) => ({
+      id,
+      kind,
+      label,
+      usedPercent,
+      windowDurationMins: kind === "session" ? 300 : 7 * 24 * 60,
+      resetsAt: "2026-09-05T12:00:00.000Z",
+    });
+    const agy = provider({
+      driver: antigravity,
+      instanceId: ProviderInstanceId.make("antigravity"),
+      auth: { status: "authenticated", email: "me@example.com" },
+      usageLimits: {
+        checkedAt,
+        windows: [
+          family("cg-5h", "Claude and GPT models · 5-hour", "session", 0),
+          family("gem-5h", "Gemini Models · 5-hour", "session", 0),
+          family("cg-week", "Claude and GPT models · Weekly", "weekly", 30),
+          family("gem-week", "Gemini Models · Weekly", "weekly", 11),
+        ],
+      },
+    });
+    const read = instanceUsageReader(new Map([[mac, presentation("Mac", [agy])]]), now);
+    expect(read(mac, "antigravity", "gemini-4-neon")).toMatchObject({
+      usedPercent: 11,
+      session: { usedPercent: 0 },
+      weekly: { usedPercent: 11 },
+    });
+    expect(read(mac, "antigravity", "claude-sonnet-4-6")).toMatchObject({ usedPercent: 30 });
+    expect(read(mac, "antigravity", "gpt-oss-120b")).toMatchObject({ usedPercent: 30 });
+    // The provider as a whole shows its most spent family.
+    expect(read(mac, "antigravity")).toMatchObject({ usedPercent: 30 });
+  });
+
+  it("pools the hub accounts an instance is routed to, like the Usage screen", () => {
+    const hubWindow = (kind: "session" | "weekly", usedPercent: number) => ({
+      id: kind === "session" ? "five_hour" : "seven_day",
+      kind,
+      label: kind,
+      usedPercent,
+    });
+    const hub = {
+      id: UsageLimitSourceId.make("hub"),
+      kind: "cliproxy" as const,
+      label: "CLI Proxy",
+      origin: "http://hub.local:8317",
+      checkedAt,
+      accounts: [
+        {
+          id: "a.json",
+          driver: claude,
+          usageLimits: { checkedAt, windows: [hubWindow("session", 20), hubWindow("weekly", 70)] },
+        },
+        {
+          id: "b.json",
+          driver: claude,
+          usageLimits: { checkedAt, windows: [hubWindow("session", 60), hubWindow("weekly", 30)] },
+        },
+        {
+          id: "c.json",
+          driver: ProviderDriverKind.make("codex"),
+          usageLimits: { checkedAt, windows: [hubWindow("session", 99)] },
+        },
+      ],
+    };
+    const routed = provider({
+      driver: claude,
+      instanceId: ProviderInstanceId.make("e3"),
+      auth: { status: "authenticated", endpoint: "http://hub.local:8317" },
+    });
+    const direct = provider({ driver: claude, instanceId: ProviderInstanceId.make("e2") });
+    const read = instanceUsageReader(
+      new Map([
+        [
+          mac,
+          {
+            entry: { target: { label: "Mac" } },
+            serverConfig: { providers: [routed, direct], usageLimitSources: [hub] },
+          },
+        ],
+      ]),
+      now,
+    );
+    // Session 40 % and week 50 % across the two Claude accounts; the Codex account is not routed.
+    expect(read(mac, "e3", "claude-opus-5-5")).toMatchObject({
+      usedPercent: 50,
+      session: { usedPercent: 40 },
+      weekly: { usedPercent: 50 },
+    });
+    expect(read(mac, "e2")).toBeNull();
+  });
+
+  it("reads the HTTP quota accounts that name the instance", () => {
+    const http = {
+      id: UsageLimitSourceId.make("quota"),
+      kind: "http" as const,
+      label: "Quota",
+      checkedAt,
+      accounts: [],
+      quotaAccounts: [
+        {
+          id: "ag",
+          label: "Antigravity",
+          providerInstanceId: ProviderInstanceId.make("antigravity"),
+          windows: [{ ...weekly, usedPercent: 64 }],
+        },
+        { id: "other", label: "Other", windows: [{ ...weekly, usedPercent: 99 }] },
+      ],
+    };
+    const agy = provider({
+      driver: antigravity,
+      instanceId: ProviderInstanceId.make("antigravity"),
+    });
+    const read = instanceUsageReader(
+      new Map([
+        [
+          mac,
+          {
+            entry: { target: { label: "Mac" } },
+            serverConfig: { providers: [agy], usageLimitSources: [http] },
+          },
+        ],
+      ]),
+      now,
+    );
+    expect(read(mac, "antigravity")).toMatchObject({ usedPercent: 64 });
+  });
+
+  it("drops a window past its reset, as spent no more", () => {
+    const codex = provider({
+      auth: { status: "authenticated", email: "c@example.com" },
+      usageLimits: {
+        checkedAt,
+        windows: [{ ...window, usedPercent: 95, resetsAt: "2026-09-03T11:30:00.000Z" }, weekly],
+      },
+    });
+    const read = instanceUsageReader(new Map([[mac, presentation("Mac", [codex])]]), now);
+    expect(read(mac, "codex")).toEqual({
+      usedPercent: 12,
+      session: null,
+      weekly: { usedPercent: 12, resetsAt: weekly.resetsAt },
+    });
   });
 });

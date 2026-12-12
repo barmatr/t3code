@@ -42,6 +42,7 @@ import {
   use,
   useEffect,
   useEffectEvent,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -124,11 +125,12 @@ import {
   modelFavoriteKey,
   pendingModelAfterPress,
   providerSectionIsCollapsed,
-  subscriptionUsedPercent,
   THREAD_SETTINGS_TWO_COLUMN_MIN_WIDTH,
   visibleCatalogModels,
 } from "./thread-settings-sheet-state";
 import { formatProviderUpdateRequiredNotice } from "@t3tools/client-runtime/providerUpdateRequiredModels";
+import { instanceUsageReader } from "@t3tools/shared/usageLimits";
+import { environmentPresentations } from "../../state/presentation";
 import type { MessageResolver } from "../../i18n/messages";
 
 const PRIMARY_PROVIDER_DRIVERS: ReadonlySet<string> = new Set([
@@ -533,14 +535,16 @@ function ThreadSettingsSessionProvider(
   );
   // The sheet mounts when it opens; a window that resets while it is open keeps its last reading.
   const [openedAt] = useState(() => Date.now());
+  // Read from the Usage screen's own rows, across environments, so the ring says what it says.
+  const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
+  const readUsage = useMemo(
+    () => instanceUsageReader(presentations, openedAt),
+    [presentations, openedAt],
+  );
   const usageFor = (instanceId: string, model?: string) => ({
-    usedPercent: subscriptionUsedPercent({
-      providers: config?.providers ?? [],
-      sources: config?.usageLimitSources ?? [],
-      instanceId,
-      now: openedAt,
-      model,
-    }),
+    usedPercent: props.environmentId
+      ? (readUsage(props.environmentId, instanceId, model ?? null)?.usedPercent ?? null)
+      : null,
   });
 
   const isApplied = (option: ModelOption) =>
