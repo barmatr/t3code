@@ -2271,6 +2271,61 @@ describe("instance usage, as the Usage screen shows it", () => {
     expect(read(mac, "e2")).toBeNull();
   });
 
+  it("falls back to the hub when the instance's own row has nothing for the model", () => {
+    const hub = {
+      id: UsageLimitSourceId.make("hub"),
+      kind: "cliproxy" as const,
+      label: "CLI Proxy",
+      origin: "http://hub.local:8317",
+      checkedAt,
+      accounts: [
+        {
+          id: "a.json",
+          driver: claude,
+          usageLimits: {
+            checkedAt,
+            windows: [{ ...window, usedPercent: 0, resetsAt: "2026-09-03T13:00:00.000Z" }],
+          },
+        },
+        {
+          id: "b.json",
+          driver: claude,
+          usageLimits: {
+            checkedAt,
+            windows: [{ ...window, usedPercent: 80, resetsAt: "2026-09-03T16:00:00.000Z" }],
+          },
+        },
+      ],
+    };
+    const routed = provider({
+      driver: claude,
+      instanceId: ProviderInstanceId.make("e3"),
+      auth: { status: "authenticated", endpoint: "http://hub.local:8317" },
+      usageLimits: {
+        checkedAt,
+        windows: [{ id: "monthly_spend", kind: "monthly", label: "Monthly spend", usedPercent: 5 }],
+      },
+    });
+    const read = instanceUsageReader(
+      new Map([
+        [
+          mac,
+          {
+            entry: { target: { label: "Mac" } },
+            serverConfig: { providers: [routed], usageLimitSources: [hub] },
+          },
+        ],
+      ]),
+      now,
+    );
+    // Pooled to 40 %; the first reset that gives quota back is b's, at 16:00.
+    expect(read(mac, "e3", "claude-opus-5-5")).toEqual({
+      usedPercent: 40,
+      session: { usedPercent: 40, resetsAt: "2026-09-03T16:00:00.000Z" },
+      weekly: null,
+    });
+  });
+
   it("reads the HTTP quota accounts that name the instance", () => {
     const http = {
       id: UsageLimitSourceId.make("quota"),
@@ -2307,19 +2362,54 @@ describe("instance usage, as the Usage screen shows it", () => {
     expect(read(mac, "antigravity")).toMatchObject({ usedPercent: 64 });
   });
 
-  it("drops a window past its reset, as spent no more", () => {
+  it("keeps a window past its reset until the next read, as the Usage screen does", () => {
     const codex = provider({
       auth: { status: "authenticated", email: "c@example.com" },
       usageLimits: {
         checkedAt,
-        windows: [{ ...window, usedPercent: 95, resetsAt: "2026-09-03T11:30:00.000Z" }, weekly],
+        windows: [{ ...window, usedPercent: 95, resetsAt: "2026-09-03T11:59:00.000Z" }, weekly],
       },
     });
     const read = instanceUsageReader(new Map([[mac, presentation("Mac", [codex])]]), now);
-    expect(read(mac, "codex")).toEqual({
-      usedPercent: 12,
-      session: null,
-      weekly: { usedPercent: 12, resetsAt: weekly.resetsAt },
+    expect(read(mac, "codex")).toMatchObject({ usedPercent: 95, session: { usedPercent: 95 } });
+  });
+
+  it("gives a model no other family's window, and an unknown family none", () => {
+    const agy = provider({
+      driver: antigravity,
+      instanceId: ProviderInstanceId.make("antigravity"),
+      auth: { status: "authenticated", email: "me@example.com" },
+      usageLimits: {
+        checkedAt,
+        windows: [
+          { ...weekly, id: "cg-week", label: "Claude and GPT models · Weekly", usedPercent: 96 },
+        ],
+      },
+    });
+    const read = instanceUsageReader(new Map([[mac, presentation("Mac", [agy])]]), now);
+    expect(read(mac, "antigravity", "gemini-4-neon")).toBeNull();
+    expect(read(mac, "antigravity", "antigravity-default")).toBeNull();
+    expect(read(mac, "antigravity", "claude-sonnet-4-6")).toMatchObject({ usedPercent: 96 });
+  });
+
+  it("shows a spent week as no session left until the week resets, like the Usage screen", () => {
+    const spent = provider({
+      driver: claude,
+      instanceId: ProviderInstanceId.make("claudeAgent"),
+      auth: { status: "authenticated", email: "spent@example.com" },
+      usageLimits: {
+        checkedAt,
+        windows: [
+          { ...window, usedPercent: 20 },
+          { ...weekly, usedPercent: 100 },
+        ],
+      },
+    });
+    const read = instanceUsageReader(new Map([[mac, presentation("Mac", [spent])]]), now);
+    expect(read(mac, "claudeAgent")).toEqual({
+      usedPercent: 100,
+      session: { usedPercent: 100, resetsAt: weekly.resetsAt },
+      weekly: { usedPercent: 100, resetsAt: weekly.resetsAt },
     });
   });
 });
