@@ -18,8 +18,11 @@ export type ModelRowProps = {
   readonly onToggleHidden?: () => void;
   readonly hiddenUpdatePending?: boolean;
   readonly showProvider?: boolean;
-  /** The provider's most spent subscription window, shown beside its name; null when unknown. */
-  readonly usedPercent?: number | null;
+  /**
+   * The instance's most spent subscription window, as a ring beside its name, or before the model
+   * when the row does not name the provider; usedPercent null draws the unknown ring.
+   */
+  readonly usage?: { readonly usedPercent: number | null };
   readonly isFirst: boolean;
   readonly isLast: boolean;
 };
@@ -49,14 +52,15 @@ export function ModelRowContent(
 ) {
   const gt = useGT();
   const badge = props.option.providerBadge;
-  const usedPercent = props.showProvider ? (props.usedPercent ?? null) : null;
+  const usage = props.usage;
   const providerNameLabel = props.showProvider
     ? badge?.showBadge
       ? badge.displayName
-      : usedPercent !== null
+      : usage !== undefined
         ? props.option.providerLabel
         : null
     : null;
+  const usageBesideProvider = usage !== undefined && providerNameLabel !== null;
   const subtitle = [providerNameLabel, props.option.subtitle].filter(Boolean).join(" · ");
   const surfaceClassName = props.surfaceClassName ?? "border-grouped-card";
   return (
@@ -110,6 +114,9 @@ export function ModelRowContent(
         ) : null}
         <View className="min-w-0 flex-1">
           <View className="flex-row items-center gap-2">
+            {usage !== undefined && !usageBesideProvider ? (
+              <SubscriptionUsageGauge usedPercent={usage.usedPercent} />
+            ) : null}
             <Text
               className="min-w-0 shrink text-base font-t3-medium text-foreground"
               numberOfLines={props.labelNumberOfLines}
@@ -142,8 +149,10 @@ export function ModelRowContent(
             ) : null}
           </View>
           {subtitle ? (
-            <View className="flex-row items-center gap-1">
-              {usedPercent !== null ? <SubscriptionUsageGauge usedPercent={usedPercent} /> : null}
+            <View className="flex-row items-center gap-1.5">
+              {usageBesideProvider ? (
+                <SubscriptionUsageGauge usedPercent={usage.usedPercent} />
+              ) : null}
               <Text
                 className="min-w-0 shrink text-xs text-foreground-muted"
                 numberOfLines={props.labelNumberOfLines}

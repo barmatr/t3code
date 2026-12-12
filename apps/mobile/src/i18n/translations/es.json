@@ -11149,6 +11149,7 @@
   "fac83bd7643624dd": ["¿Detener ", ["label"], "?"],
   "dbdf2bf688ab29ef": "Detener",
   "a0428368522ee817": ["Suscripción consumida: ", ["usedPercent"], " %"],
+  "41278fd61896882a": "Consumo de la suscripción desconocido",
   "721cb639ea5ceb9c": "Agente gestionado por el proveedor. Su trabajo aparece en la transcripción.",
   "80c7d5ba3fa1bc47": "Abre el hilo de este agente",
   "1d6d80b2f96bbc4e": ["Abre una vista de solo lectura del hilo de este agente en ", ["label"]],
