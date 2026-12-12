@@ -164,8 +164,8 @@ function ProviderHeader(props: {
   readonly collapsible: boolean;
   readonly collapsed: boolean;
   readonly modelCount: number;
-  /** The provider's most spent subscription window; null when T3 does not know it. */
-  readonly usedPercent?: number | null;
+  /** The instance's most spent subscription window; null when T4 does not know it. */
+  readonly usage?: { readonly usedPercent: number | null };
   readonly onToggle: () => void;
 }) {
   const gt = useGT();
@@ -176,8 +176,8 @@ function ProviderHeader(props: {
       ) : (
         <ProviderIcon iconUrl={props.iconUrl} provider={props.driver} size={15} />
       )}
-      {props.usedPercent != null ? (
-        <SubscriptionUsageGauge usedPercent={props.usedPercent} />
+      {props.usage !== undefined ? (
+        <SubscriptionUsageGauge usedPercent={props.usage.usedPercent} />
       ) : null}
       {props.detail ? (
         <View className="min-w-0 flex-1 py-1">
@@ -351,7 +351,10 @@ type ThreadSettingsSessionValue = {
   readonly isApplied: (option: ModelOption) => boolean;
   /** Selects the model and closes the sheet: options always belong to the applied model. */
   readonly pressModel: (option: ModelOption) => void;
-  readonly usedPercentFor: (instanceId: string, model?: string) => number | null;
+  readonly usageFor: (
+    instanceId: string,
+    model?: string,
+  ) => { readonly usedPercent: number | null };
   readonly setFavoritesOnly: (favoritesOnly: boolean) => void;
   readonly setProviderFilter: (providerKey: string | null) => void;
   readonly setSearchQuery: (query: string) => void;
@@ -530,12 +533,15 @@ function ThreadSettingsSessionProvider(
   );
   // The sheet mounts when it opens; a window that resets while it is open keeps its last reading.
   const [openedAt] = useState(() => Date.now());
-  const usedPercentFor = (instanceId: string, model?: string) =>
-    subscriptionUsedPercent(
-      config?.providers.find((provider) => provider.instanceId === instanceId),
-      openedAt,
+  const usageFor = (instanceId: string, model?: string) => ({
+    usedPercent: subscriptionUsedPercent({
+      providers: config?.providers ?? [],
+      sources: config?.usageLimitSources ?? [],
+      instanceId,
+      now: openedAt,
       model,
-    );
+    }),
+  });
 
   const isApplied = (option: ModelOption) =>
     option.selection.instanceId === props.selectedModel?.instanceId &&
@@ -663,7 +669,7 @@ function ThreadSettingsSessionProvider(
     applyOptionChange,
     isApplied,
     pressModel,
-    usedPercentFor,
+    usageFor,
     setFavoritesOnly,
     setProviderFilter,
     setSearchQuery,
@@ -786,11 +792,7 @@ function ThreadSettingsModelListRow(props: {
       hiddenUpdatePending={session.pendingHiddenKeys.has(props.option.key)}
       option={props.option}
       showProvider={props.showProvider === true}
-      usedPercent={
-        props.showProvider === true
-          ? session.usedPercentFor(props.option.selection.instanceId, props.option.selection.model)
-          : null
-      }
+      usage={session.usageFor(props.option.selection.instanceId, props.option.selection.model)}
       selected={session.isApplied(props.option)}
     />
   );
@@ -831,7 +833,7 @@ function ThreadSettingsProviderListHeader(props: {
       iconUrl={props.provider.iconUrl}
       label={props.provider.label}
       modelCount={props.provider.modelCount}
-      usedPercent={session.usedPercentFor(props.provider.key)}
+      usage={session.usageFor(props.provider.key)}
       onToggle={onToggle}
     />
   );

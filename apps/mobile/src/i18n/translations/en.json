@@ -10958,6 +10958,7 @@
   "fac83bd7643624dd": ["Stop ", ["label"], "?"],
   "dbdf2bf688ab29ef": "Stop",
   "a0428368522ee817": ["Subscription used: ", ["usedPercent"], "%"],
+  "41278fd61896882a": "Subscription usage unknown",
   "721cb639ea5ceb9c": "Provider-managed agent. Its work appears in the transcript.",
   "80c7d5ba3fa1bc47": "Opens this agent's thread",
   "1d6d80b2f96bbc4e": ["Opens a read-only view of this agent's thread on ", ["label"]],
