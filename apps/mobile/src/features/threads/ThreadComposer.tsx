@@ -110,6 +110,7 @@ import {
 import { useSubmitAfterNativeImages } from "./useSubmitAfterNativeImages";
 import { ComposerCommandPopover } from "./ComposerCommandPopover";
 import { ComposerPopoverAnchor } from "./ComposerPopoverAnchor";
+import { composerMenuLayout } from "./composerMenuLayout";
 import { ComposerQueuedEditAttachments } from "./ComposerQueuedEdit";
 import { useComposerCommandMenu } from "./use-composer-command-menu";
 import type { ComposerEnvironmentCandidate } from "@t3tools/client-runtime/composerThreadItems";
@@ -143,6 +144,7 @@ export interface ThreadComposerProps {
   readonly placeholder: string;
   readonly contentMaxWidth?: number;
   readonly draftControls?: ReactNode;
+  readonly menuViewportHeight: number;
   readonly bottomInset?: number;
   readonly connectionState: RemoteClientConnectionState;
   readonly environmentLabel: string | null;
@@ -484,11 +486,24 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
   const { usesLargeControls, paddingVertical: surfacePaddingVertical } = useComposerChrome();
   const [compactRowWidth, setCompactRowWidth] = useState(0);
   const compactAttachmentLimit = compactRowWidth >= 500 ? 3 : 1;
+  const [composerBodyHeight, setComposerBodyHeight] = useState(0);
+  const menuTrigger =
+    !isSubmissionLocked &&
+    (composerMenu.items.length > 0 || composerMenu.trigger?.kind === "pull-request")
+      ? composerMenu.trigger
+      : null;
+  const menuLayout = menuTrigger
+    ? composerMenuLayout(
+        props.menuViewportHeight - THREAD_COMPOSER_BOTTOM_GUTTER,
+        composerBodyHeight,
+      )
+    : null;
   // Animate only while typing; a thread switch or restored draft lands in place.
   const compactEditor = useCompactComposerEditor(
     bodyText,
     draftMessage,
     Platform.OS === "ios" && isFocused,
+    menuLayout ? menuLayout.maxEditorHeight - 2 * surfacePaddingVertical : undefined,
   );
   const showsCompactDictation = isVoiceInputPresented;
   const isToolbarVisible = isVoiceInputPresented;
@@ -777,16 +792,16 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
       />
       <Animated.View
         className="relative w-full self-center"
+        onLayout={(event) => setComposerBodyHeight(event.nativeEvent.layout.height)}
         style={{ maxWidth: props.contentMaxWidth }}
       >
-        {props.draftControls}
-        {!isSubmissionLocked &&
-        composerMenu.trigger &&
-        (composerMenu.items.length > 0 || composerMenu.trigger.kind === "pull-request") ? (
+        {menuLayout?.hideDraftControls ? null : props.draftControls}
+        {menuTrigger && menuLayout ? (
           <ComposerPopoverAnchor>
             <ComposerCommandPopover
+              layout={menuLayout}
               items={composerMenu.items}
-              triggerKind={composerMenu.trigger.kind}
+              triggerKind={menuTrigger.kind}
               isLoading={composerMenu.isLoading}
               error={composerMenu.error}
               onSelect={composerMenu.onSelect}

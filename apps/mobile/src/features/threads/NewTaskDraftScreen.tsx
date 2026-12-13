@@ -87,6 +87,7 @@ import {
   useHardwareKeyboardCommand,
 } from "../keyboard/hardwareKeyboardCommands";
 import { resolveProjectThreadCreationBranch } from "./projectThreadCreationValidation";
+import { SHORT_DRAFT_VIEWPORT_HEIGHT } from "./composerMenuLayout";
 import { resolveDraftProjectSelection } from "./new-task-project-selection";
 import {
   resolveNewTaskBranchLabel,
@@ -107,9 +108,6 @@ import { mobilePreferencesAtom } from "../../state/preferences";
 
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 
-// Below this (keyboard up on iPad, phone landscape) the hero cannot fit above the composer,
-// so the project and environment pickers move into the composer controls instead.
-const SHORT_DRAFT_VIEWPORT_HEIGHT = 380;
 const HEADING_PROJECT_SLOT = "\uE000";
 
 function NewTaskWorkspaceIcon(props: {

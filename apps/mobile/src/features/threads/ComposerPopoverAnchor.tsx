@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { View } from "react-native";
 
 import { useComposerPopoverHost } from "./ComposerPopoverHost";
+import { COMPOSER_MENU_GAP } from "./composerMenuLayout";
 
 export function ComposerPopoverAnchor(props: { readonly children: ReactNode }) {
   const popoverHeight = useComposerPopoverHost()?.popoverHeight;
@@ -15,7 +16,8 @@ export function ComposerPopoverAnchor(props: { readonly children: ReactNode }) {
   );
   return (
     <View
-      className="absolute inset-x-0 bottom-full z-10 mb-2"
+      className="absolute inset-x-0 bottom-full z-10"
+      style={{ marginBottom: COMPOSER_MENU_GAP }}
       onLayout={(event) => {
         popoverHeight?.set(event.nativeEvent.layout.height);
       }}
