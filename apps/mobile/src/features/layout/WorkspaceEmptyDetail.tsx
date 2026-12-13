@@ -1,4 +1,5 @@
 import { T, useGT } from "gt-react-native";
+import { isDirectionTab } from "../home/agents-project";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { Platform, Pressable, View } from "react-native";
 
@@ -15,7 +16,7 @@ export function WorkspaceEmptyDetail(props: {
   readonly onAddConnection?: () => void;
 }) {
   const gt = useGT();
-  const agents = props.tab === "pullRequests";
+  const agents = isDirectionTab(props.tab);
   const issues = props.tab === "issues";
   const settings = props.tab === "settings";
   if (props.tab !== undefined && props.tab !== "settings" && !workspaceUsesColumns(props.tab))
@@ -67,7 +68,7 @@ export function WorkspaceEmptyDetail(props: {
               {settings
                 ? gt`Choose a page from the sidebar.`
                 : agents
-                  ? gt`Open a Direction agentique conversation from the list.`
+                  ? gt`Open a conversation from the list.`
                   : issues
                     ? gt`Choose an issue from the sidebar to read it.`
                     : Platform.OS === "android"

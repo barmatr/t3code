@@ -7,7 +7,7 @@ import {
   navigationCustomizationAvailable,
   resolveHiddenNavigationTabs,
   enabledNavigationTabs,
-  sharedSlotAbsentee,
+  hiddenNavigationTabsWithSharedSlot,
   type NavigationTab,
 } from "./navigation-tab-order";
 import type { AppSymbolName } from "../../../components/ui/AppSymbol";
@@ -26,6 +26,8 @@ export const WORKSPACE_TAB_LABELS = {
 
 export const NAVIGATION_TAB_ICONS = {
   threads: "text.bubble",
+  directionEmax: "briefcase",
+  directionImagine: "lightbulb",
   pullRequests: "robot",
   issues: "git.issue",
   workflows: "point.3.connected.trianglepath.dotted",
@@ -44,12 +46,13 @@ export function useHiddenNavigationTabs() {
   const preferences = useAtomValue(mobilePreferencesAtom);
   const selected = useWorkspaceTabsSelector((state) => state.selectedTab) ?? "threads";
   const saved = AsyncResult.isSuccess(preferences) ? preferences.value : undefined;
-  return [
-    ...(navigationCustomizationAvailable()
+  return hiddenNavigationTabsWithSharedSlot(
+    navigationCustomizationAvailable()
       ? resolveHiddenNavigationTabs(saved?.hiddenNavigationTabs)
-      : []),
-    sharedSlotAbsentee(selected, saved?.sharedSlotTab),
-  ];
+      : [],
+    selected,
+    saved?.sharedSlotTab,
+  );
 }
 
 export function useEnabledNavigationTabs() {

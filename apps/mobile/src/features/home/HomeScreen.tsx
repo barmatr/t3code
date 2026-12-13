@@ -1,3 +1,4 @@
+import type { DirectionTab } from "./agents-project";
 import { useProjectGroupDrag, ProjectGroupDragRow } from "../threads/useProjectGroupDrag";
 import { plural, part } from "gt-react-native";
 import { msg, useGT, useMessages } from "gt-react-native";
@@ -151,7 +152,7 @@ function AgentsSectionHeader({
 interface HomeScreenProps {
   readonly visible: boolean;
   readonly fixedScope?: string | undefined;
-  readonly workspaceTab?: "threads" | "pullRequests" | undefined;
+  readonly workspaceTab?: "threads" | DirectionTab | undefined;
   readonly projects: ReadonlyArray<EnvironmentProject>;
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   readonly pendingTasks: ReadonlyArray<PendingNewTask>;

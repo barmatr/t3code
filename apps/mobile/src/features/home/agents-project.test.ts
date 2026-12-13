@@ -4,6 +4,9 @@ import { expect, it } from "vite-plus/test";
 
 import {
   AGENTS_PROJECT,
+  DIRECTION_PROJECTS,
+  DIRECTION_TABS,
+  directionTabOf,
   isAgentsProject,
   isHomeTabProject,
   resolveAgentsProject,
@@ -32,10 +35,28 @@ it("keeps the Agents shortcut on its exact project and machine, including when u
   }));
   // The same scope guard drives Chats' conversations, pending tasks and project picker.
   expect(refs.filter((ref) => isHomeTabProject(ref))).toEqual(refs.slice(0, 2));
-  expect(refs.filter((ref) => isHomeTabProject(ref, true))).toEqual(refs.slice(2));
+  expect(refs.filter((ref) => isHomeTabProject(ref, "pullRequests"))).toEqual(refs.slice(2));
   expect(
     [wrongMachine, sameName, project]
       .map(({ environmentId, id }) => ({ environmentId, projectId: id }))
       .filter(isAgentsProject),
   ).toEqual([{ environmentId: project.environmentId, projectId: project.id }]);
+});
+
+it("gives each Direction tab its own project on the Mac, all kept out of Chats", () => {
+  const refs = DIRECTION_TABS.map((tab) => DIRECTION_PROJECTS[tab]);
+  expect(new Set(refs.map((ref) => ref.projectId)).size).toBe(3);
+  for (const tab of DIRECTION_TABS) {
+    const ref = DIRECTION_PROJECTS[tab];
+    expect(directionTabOf(ref)).toBe(tab);
+    expect(isAgentsProject(ref)).toBe(true);
+    expect(isHomeTabProject(ref)).toBe(false);
+    expect(DIRECTION_TABS.filter((other) => isHomeTabProject(ref, other))).toEqual([tab]);
+  }
+  expect(
+    directionTabOf({
+      environmentId: EnvironmentId.make("another-machine"),
+      projectId: DIRECTION_PROJECTS.directionEmax.projectId,
+    }),
+  ).toBeNull();
 });

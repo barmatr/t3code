@@ -291,6 +291,21 @@ Apple a ensuite validé et distribué le même fichier. Les journaux distinguent
 ces étapes. Projet iOS en production ; connexion simulée, Device, Metro et
 backend de recette fermés. L’installation physique de ce build reste à confirmer.
 
+### Trois onglets de Direction, un par entité
+
+Besoin `direction-onglets-par-entite` du 13 décembre 2026 (Raoul : « je veux vraiment
+que, dans la barre, il y ait deux nouveaux onglets »). La barre porte, après Chats,
+**EMAX** (porte-documents), **Imagine-App** (ampoule) et **Agents** (robot, l’ancien
+onglet Direction agentique, qui garde sa clé `pullRequests` et partage toujours sa
+place avec Issues). Chacun ne montre que les fils de son projet du Mac, définis dans
+`apps/mobile/src/features/home/agents-project.ts`, rangés dans les mêmes sections ;
+les titres qui commencent par « Aiguilleur » ou « Sécurité du » vont dans Agents.
+Les en-têtes nomment EMAX Conseils, Imagine-App et Agents. Les trois projets restent
+hors de Chats. La barre système d’iOS ne tient que cinq éléments : **Usage** passe
+donc en tête des Réglages, et la personnalisation de la navigation redevient
+disponible (Réglages → Navigation) pour le remettre dans la barre. Un ordre de
+navigation enregistré reçoit les deux nouveaux onglets avant Agents.
+
 ### Feu bleu au retour au premier plan
 
 Le titre **T4 Code BETA** s’entoure brièvement du même feu bleu que le changement

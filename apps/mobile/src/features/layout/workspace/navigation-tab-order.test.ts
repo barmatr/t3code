@@ -5,6 +5,7 @@ import {
   moveNavigationTab,
   overflowNavigationTabs,
   enabledNavigationTabs,
+  hiddenNavigationTabsWithSharedSlot,
   sharedSlotAbsentee,
   toggleNavigationTabVisibility,
   resolveSelectedNavigationTab,
@@ -15,7 +16,8 @@ import {
 
 describe("navigation tab order", () => {
   it("enables customization only above four registered sections, excluding Settings", () => {
-    expect(navigationCustomizationAvailable()).toBe(false);
+    // Chats, the three Direction tabs, issues and usage: one more than the bar holds.
+    expect(navigationCustomizationAvailable()).toBe(true);
     expect(navigationCustomizationAvailable(3)).toBe(false);
     expect(navigationCustomizationAvailable(4)).toBe(false);
     expect(navigationCustomizationAvailable(5)).toBe(true);
@@ -25,8 +27,57 @@ describe("navigation tab order", () => {
   it("fills missing sections and drops removed placeholders, duplicates, and Settings", () => {
     expect(
       resolveNavigationTabOrder(["usage", "home", "inbox", "settings", "usage", null]),
-    ).toEqual(["usage", "threads", "pullRequests", "issues"]);
+    ).toEqual(["threads", "directionEmax", "directionImagine", "pullRequests", "issues", "usage"]);
     expect(resolveNavigationTabOrder()).toEqual(NAVIGATION_TAB_ORDER);
+  });
+
+  it("puts the entity tabs before Agents in an order saved before they existed", () => {
+    expect(resolveNavigationTabOrder(["usage", "threads", "pullRequests", "issues"])).toEqual([
+      "usage",
+      "threads",
+      "directionEmax",
+      "directionImagine",
+      "pullRequests",
+      "issues",
+    ]);
+    expect(resolveNavigationTabOrder(["pullRequests", "threads", "issues", "usage"])).toEqual([
+      "pullRequests",
+      "threads",
+      "directionEmax",
+      "directionImagine",
+      "issues",
+      "usage",
+    ]);
+  });
+
+  it("gives the bar Chats, EMAX, Imagine-App and Agents, and Usage to Settings", () => {
+    const absent = [sharedSlotAbsentee("threads", undefined)];
+    expect(visibleNavigationTabs(undefined, absent)).toEqual([
+      "threads",
+      "directionEmax",
+      "directionImagine",
+      "pullRequests",
+    ]);
+    expect(overflowNavigationTabs(undefined, absent)).toEqual(["usage"]);
+    expect(visibleNavigationTabs(undefined, [sharedSlotAbsentee("issues", undefined)])).toEqual([
+      "threads",
+      "directionEmax",
+      "directionImagine",
+      "issues",
+    ]);
+  });
+
+  it("lets Issues take the shared slot when Agents is hidden", () => {
+    expect(hiddenNavigationTabsWithSharedSlot([], "threads", undefined)).toEqual(["issues"]);
+    expect(hiddenNavigationTabsWithSharedSlot(["pullRequests"], "threads", undefined)).toEqual([
+      "pullRequests",
+    ]);
+    expect(
+      visibleNavigationTabs(
+        undefined,
+        hiddenNavigationTabsWithSharedSlot(["pullRequests"], "threads", undefined),
+      ),
+    ).toEqual(["threads", "directionEmax", "directionImagine", "issues"]);
   });
 
   it("gives the shared slot to the open list, or else the one opened last", () => {
@@ -48,31 +99,34 @@ describe("navigation tab order", () => {
     }
   });
 
-  it("shows every real section without overflow and keeps Settings selected during editing", () => {
+  it("keeps Settings selected during editing", () => {
     // Pull requests and issues share a place, so the bar is always given one of them as hidden.
     const absent = ["issues"];
-    expect(visibleNavigationTabs(undefined, absent)).toEqual(
-      NAVIGATION_TAB_ORDER.filter((tab) => tab !== "issues"),
-    );
-    expect(overflowNavigationTabs(undefined, absent)).toEqual([]);
     expect(selectedNavigationTab(undefined, "threads", true)).toBe("settings");
-    expect(selectedNavigationTab(undefined, "usage", false, absent)).toBe("usage");
+    expect(selectedNavigationTab(undefined, "pullRequests", false, absent)).toBe("pullRequests");
+    expect(selectedNavigationTab(undefined, "usage", false, absent)).toBe("settings");
     expect(selectedNavigationTab(undefined, "usage", false, absent, 2)).toBe("settings");
   });
 
   it("removes hidden sections from navigation and restores their saved positions", () => {
     const order = moveNavigationTab(undefined, "usage", 0);
     const hidden = toggleNavigationTabVisibility([], "usage");
-    expect(enabledNavigationTabs(order, hidden)).toEqual(["threads", "pullRequests", "issues"]);
+    expect(enabledNavigationTabs(order, hidden)).toEqual([
+      "threads",
+      "directionEmax",
+      "directionImagine",
+      "pullRequests",
+      "issues",
+    ]);
     expect(toggleNavigationTabVisibility(hidden, "usage")).toEqual([]);
-    expect(visibleNavigationTabs(order, [], 5)).toEqual(order);
+    expect(visibleNavigationTabs(order, [], 6)).toEqual(order);
     expect(enabledNavigationTabs(undefined, ["home", "inbox", "settings"])).toEqual(
       NAVIGATION_TAB_ORDER,
     );
   });
 
   it("falls back when the selected section is hidden, including when all are hidden", () => {
-    expect(resolveSelectedNavigationTab(undefined, ["threads"], "threads")).toBe("pullRequests");
+    expect(resolveSelectedNavigationTab(undefined, ["threads"], "threads")).toBe("directionEmax");
     expect(resolveSelectedNavigationTab(undefined, ["threads"], "usage")).toBe("usage");
     expect(
       resolveSelectedNavigationTab(undefined, NAVIGATION_TAB_ORDER, "threads"),

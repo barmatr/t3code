@@ -1,3 +1,4 @@
+import type { DirectionTab } from "../../home/agents-project";
 import { useGT } from "gt-react-native";
 import { Platform } from "react-native";
 
@@ -14,7 +15,7 @@ import { WorkspaceEmptyDetail } from "../WorkspaceEmptyDetail";
 export function WorkspaceListEmptyDetail(props: {
   readonly hasConnections: boolean;
   /** T4: the Agents list reuses the second tab slot and has its own empty detail. */
-  readonly tab?: "threads" | "pullRequests";
+  readonly tab?: "threads" | DirectionTab;
   readonly onAddConnection: () => void;
   readonly onStartNewTask: () => void;
 }) {

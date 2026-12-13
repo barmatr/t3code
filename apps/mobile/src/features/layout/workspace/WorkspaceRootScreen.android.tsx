@@ -101,9 +101,7 @@ function WorkspaceRoot() {
         <AppBar
           embedded
           title={
-            tab === "issues"
-              ? gt({ context: "screen title, list of issues" })`Issues`
-              : gt`Direction agentique`
+            tab === "issues" ? gt({ context: "screen title, list of issues" })`Issues` : gt`Agents`
           }
         />
         <WorkspaceEmptyDetail tab={tab} />
@@ -118,7 +116,7 @@ function WorkspaceRoot() {
         )}
       />
     ) : (
-      <HomeRouteScreen agents />
+      <HomeRouteScreen key={tab} direction={tab} />
     );
 
   return (

@@ -1,4 +1,5 @@
 import { useGT } from "gt-react-native";
+import { isDirectionTab } from "../home/agents-project";
 import {
   WorkspaceColumnsRendererContext,
   WorkspacePresentationHostContext,
@@ -591,11 +592,12 @@ function AdaptiveWorkspaceLayoutContent(
       if (layout.variant === "medium") setPrimarySidebarVisible(false);
       workspace?.dispatch({
         type: "select",
-        tab:
-          detail.name === "Thread" &&
-          appAtomRegistry.get(workspace.stateAtom).selectedTab === "pullRequests"
-            ? "pullRequests"
-            : workspaceTabOf(detail.name),
+        tab: (() => {
+          const selected = appAtomRegistry.get(workspace.stateAtom).selectedTab;
+          return detail.name === "Thread" && isDirectionTab(selected)
+            ? selected
+            : workspaceTabOf(detail.name);
+        })(),
       });
       startOpeningDetail(detail);
       navigation.dispatch(selectWorkspaceDetail(detail, sheet));

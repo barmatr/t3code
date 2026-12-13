@@ -40,14 +40,24 @@ import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspace
 import { WorkspaceListEmptyDetail } from "../layout/workspace/WorkspaceListEmptyDetail";
 import { WorkspaceListHeader } from "../layout/workspace/WorkspaceListHeader";
 import { buildHomeListFilterMenuItems, homeListFilterEnvironments } from "./home-list-filter-menu";
-import { AGENTS_PROJECT, isHomeTabProject, resolveAgentsProject } from "./agents-project";
+import {
+  DIRECTION_PROJECTS,
+  isHomeTabProject,
+  resolveAgentsProject,
+  type DirectionTab,
+} from "./agents-project";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { useHiddenProjectKeys, useProjectPickerScopes } from "../../state/project-visibility";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 
-/** T4: `agents` renders the Agents tab, a fixed list of Direction agentique threads. */
-export function HomeRouteScreen(props: { readonly agents?: boolean; readonly sidebar?: boolean }) {
+/** T4: `direction` renders one Direction tab, a fixed list of that project's threads. */
+export function HomeRouteScreen(props: {
+  readonly direction?: DirectionTab;
+  readonly sidebar?: boolean;
+}) {
+  const agents = props.direction !== undefined;
+  const directionProject = DIRECTION_PROJECTS[props.direction ?? "pullRequests"];
   const gt = useGT();
   const m = useMessages();
   const nativePrimaryColumn = use(NativePrimaryColumnContext);
@@ -56,33 +66,33 @@ export function HomeRouteScreen(props: { readonly agents?: boolean; readonly sid
   const selectDetail = useSelectWorkspaceDetail();
   const allProjects = useProjects();
   const hiddenProjectKeys = useHiddenProjectKeys();
-  const agentsProject = resolveAgentsProject(allProjects);
+  const agentsProject = resolveAgentsProject(allProjects, props.direction);
   const projects = allProjects.filter(
     (project) =>
       isHomeTabProject(
         { environmentId: project.environmentId, projectId: project.id },
-        props.agents,
+        props.direction,
       ) && !hiddenProjectKeys.has(scopedProjectKey(project.environmentId, project.id)),
   );
   // Stop rebuilding the streaming thread list while Thread covers Home.
   const visible = useHomeRouteVisible();
   const threads = useLaunchingThreads(
     useAtomValueWhileVisible(steadyNavigationThreadShellsAtom, visible),
-  ).filter((thread) => isHomeTabProject(thread, props.agents));
+  ).filter((thread) => isHomeTabProject(thread, props.direction));
   const { environments: workspaceEnvironments, state: catalogState } = useWorkspaceState();
   const { savedConnectionsById } = useSavedRemoteConnections();
   const navigation = useNavigation();
   const selectTab = useSelectWorkspaceTab();
   const workspace = useWorkspaceTabControls();
-  const workspaceTab = props.agents ? "pullRequests" : "threads";
+  const workspaceTab = props.direction ?? "threads";
   const tabState = useWorkspaceTabsSelector((state) => state.tabs[workspaceTab]);
   const [localSearchQuery, setLocalSearchQuery] = useState("");
   const searchQuery =
-    Platform.OS === "android" && !props.agents
+    Platform.OS === "android" && !agents
       ? primarySidebarSearchQuery
       : (tabState?.query ?? localSearchQuery);
   const setSearchQuery = (query: string) => {
-    if (Platform.OS === "android" && !props.agents) setPrimarySidebarSearchQuery(query);
+    if (Platform.OS === "android" && !agents) setPrimarySidebarSearchQuery(query);
     else if (workspace) workspace.dispatch({ type: "query", query, tab: workspaceTab });
     else setLocalSearchQuery(query);
   };
@@ -122,11 +132,13 @@ export function HomeRouteScreen(props: { readonly agents?: boolean; readonly sid
     regenerateThreadTitle,
     unsettleThread,
   } = useThreadListActions();
-  const pendingTasks = usePendingNewTasks().filter((task) => isHomeTabProject(task, props.agents));
+  const pendingTasks = usePendingNewTasks().filter((task) =>
+    isHomeTabProject(task, props.direction),
+  );
   const { openPendingTask, confirmDeletePendingTask } =
     usePendingTaskListActions(selectThreadRoute);
   const environments = homeListFilterEnvironments(workspaceEnvironments).filter(
-    (environment) => !props.agents || environment.environmentId === AGENTS_PROJECT.environmentId,
+    (environment) => !agents || environment.environmentId === directionProject.environmentId,
   );
   const availableEnvironmentIds = useMemo(
     () => new Set(environments.map((environment) => environment.environmentId)),
@@ -140,13 +152,13 @@ export function HomeRouteScreen(props: { readonly agents?: boolean; readonly sid
     setHot,
     setAgentsHot,
   } = useHomeListOptions(availableEnvironmentIds);
-  const hot = props.agents ? listOptions.agentsHot : listOptions.hot;
-  const onHotChange = props.agents ? setAgentsHot : setHot;
-  const selectedEnvironmentId = props.agents
-    ? AGENTS_PROJECT.environmentId
+  const hot = agents ? listOptions.agentsHot : listOptions.hot;
+  const onHotChange = agents ? setAgentsHot : setHot;
+  const selectedEnvironmentId = agents
+    ? directionProject.environmentId
     : listOptions.selectedEnvironmentId;
-  const projectGroupingMode = props.agents ? "separate" : listOptions.projectGroupingMode;
-  const selectedAge = props.agents ? "all" : listOptions.selectedAge;
+  const projectGroupingMode = agents ? "separate" : listOptions.projectGroupingMode;
+  const selectedAge = agents ? "all" : listOptions.selectedAge;
   // A legacy per-environment scratch key resolves here on every render; the stored
   // value is only rewritten when the user picks a filter.
   const resolvedProjectKey = resolveScratchProjectScopeKey(
@@ -170,8 +182,8 @@ export function HomeRouteScreen(props: { readonly agents?: boolean; readonly sid
     key: scope.key,
     label: scope.title,
   }));
-  const selectedProjectKey = props.agents
-    ? scopedProjectKey(AGENTS_PROJECT.environmentId, AGENTS_PROJECT.projectId)
+  const selectedProjectKey = agents
+    ? scopedProjectKey(directionProject.environmentId, directionProject.projectId)
     : projectFilterOptions.some((project) => project.key === resolvedProjectKey)
       ? resolvedProjectKey
       : null;
@@ -192,7 +204,7 @@ export function HomeRouteScreen(props: { readonly agents?: boolean; readonly sid
       <>
         <WorkspaceListHeader
           accessibilityLabel={
-            props.agents
+            agents
               ? gt`${{ product: "T4 Mobile" }}, Agents`
               : gt`${{ product: "T4 Mobile" }}, Threads`
           }
@@ -203,19 +215,19 @@ export function HomeRouteScreen(props: { readonly agents?: boolean; readonly sid
           search={{
             value: searchQuery,
             onChangeText: setSearchQuery,
-            placeholder: props.agents
+            placeholder: agents
               ? gt`Search agents`
               : gt({ context: "search field placeholder" })`Search`,
-            accessibilityLabel: props.agents ? gt`Search agents` : gt`Search threads`,
+            accessibilityLabel: agents ? gt`Search agents` : gt`Search threads`,
           }}
           filter={{
             customized:
-              !props.agents &&
+              !agents &&
               (selectedEnvironmentId !== null ||
                 selectedProjectKey !== null ||
                 selectedAge !== "all"),
             // The Agents list has a fixed scope: no environment, project or age filter.
-            items: props.agents
+            items: agents
               ? []
               : buildHomeListFilterMenuItems(
                   {
@@ -234,12 +246,12 @@ export function HomeRouteScreen(props: { readonly agents?: boolean; readonly sid
           }}
         />
 
-        {props.agents && !agentsProject ? (
+        {agents && !agentsProject ? (
           <ScreenContent>
             <View className="flex-1 justify-center px-8">
               <EmptyState
-                title={gt`${{ project: AGENTS_PROJECT.title }} is unavailable`}
-                detail={gt`Connect the MacBook hosting ${{ project: AGENTS_PROJECT.title }} to find your agents.`}
+                title={gt`${{ project: directionProject.title }} is unavailable`}
+                detail={gt`Connect the MacBook hosting ${{ project: directionProject.title }} to find your agents.`}
                 actionLabel={gt`Connections`}
                 onAction={() => openSettings(navigation, "SettingsEnvironments")}
               />
@@ -247,7 +259,7 @@ export function HomeRouteScreen(props: { readonly agents?: boolean; readonly sid
           </ScreenContent>
         ) : (
           <HomeScreen
-            fixedScope={props.agents ? AGENTS_PROJECT.title : undefined}
+            fixedScope={agents ? directionProject.title : undefined}
             workspaceTab={workspaceTab}
             visible={visible}
             catalogState={catalogState}

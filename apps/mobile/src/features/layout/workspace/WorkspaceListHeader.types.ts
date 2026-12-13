@@ -1,3 +1,4 @@
+import type { DirectionTab } from "../../home/agents-project";
 import type { AppBarMenuItem } from "../../../components/ui/AppBar.types";
 
 /** The header of the workspace thread list, on Home and in the sidebar column. */
@@ -17,7 +18,7 @@ export interface WorkspaceListHeaderProps {
     readonly items: ReadonlyArray<AppBarMenuItem>;
   };
   /** T4: the tab this list fills; the Agents list reuses the second slot. Defaults to threads. */
-  readonly workspaceTab?: "threads" | "pullRequests" | undefined;
+  readonly workspaceTab?: "threads" | DirectionTab | undefined;
   /** T4: hot filter state for the header control. */
   readonly hot?: boolean | undefined;
   readonly onHotChange?: ((hot: boolean) => void) | undefined;

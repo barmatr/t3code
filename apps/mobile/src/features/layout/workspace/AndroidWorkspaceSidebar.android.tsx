@@ -74,7 +74,7 @@ export function AndroidWorkspaceSidebar() {
             </WorkspaceTabsContext>
           ) : (
             <WorkspaceTabsContext value={context}>
-              <HomeRouteScreen agents sidebar />
+              <HomeRouteScreen key={tab} direction={tab} sidebar />
             </WorkspaceTabsContext>
           )
         }

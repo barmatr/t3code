@@ -1,5 +1,6 @@
 import { HotFilterButton } from "../../home/ThreadListFilters";
 import { useHomeHotFilter } from "../../home/home-list-options";
+import { isDirectionTab } from "../../home/agents-project";
 import { msg, useGT, useMessages } from "gt-react-native";
 import { useActiveNewTask } from "../../../state/active-new-task";
 import { Toolbar } from "../../../components/ui/Toolbar";
@@ -27,6 +28,8 @@ import { useWorkspaceCompose } from "./useWorkspaceCompose";
 
 const SEARCH_LABELS = {
   threads: msg("Search threads"),
+  directionEmax: msg("Search agents"),
+  directionImagine: msg("Search agents"),
   pullRequests: msg("Search agents"),
   issues: msg("Search issues"),
   settings: msg("Search settings"),
@@ -57,7 +60,7 @@ export function WorkspaceToolbar(props: {
   const settingsMenu = useSettingsEnvironmentMenu();
   // The Settings list takes the selected tab's place, so search follows it.
   const selectedTab = workspace.settingsOpen ? "settings" : workspace.state.selectedTab;
-  const hotFilter = useHomeHotFilter(selectedTab === "pullRequests");
+  const hotFilter = useHomeHotFilter(isDirectionTab(selectedTab));
   const tab = workspace.state.tabs[selectedTab];
   const searchLabel = m(
     SEARCH_LABELS[selectedTab === "usage" || selectedTab === "workflows" ? "threads" : selectedTab],
@@ -202,7 +205,7 @@ export function WorkspaceToolbar(props: {
         </Toolbar>
       ) : (
         <Toolbar placement="right">
-          {selectedTab === "threads" || selectedTab === "pullRequests" ? (
+          {selectedTab === "threads" || isDirectionTab(selectedTab) ? (
             <Toolbar.Custom hidesSharedBackground>
               <HotFilterButton hot={hotFilter.hot} onChange={hotFilter.onChange} />
             </Toolbar.Custom>
