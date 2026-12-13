@@ -1,4 +1,5 @@
 import { WorkspaceNoTabs } from "./WorkspaceNoTabs";
+import { isDirectionTab } from "../../home/agents-project";
 import { isSharedSlotTab } from "./navigation-tab-order";
 import { SharedSlotTitle } from "./SharedSlotTitle";
 import { WORKSPACE_TAB_LABELS, useEnabledNavigationTabs } from "./navigation-tabs";
@@ -50,7 +51,10 @@ import {
 } from "./useSystemWorkspaceTabBar";
 import { openSettings } from "../../settings/settings-navigation";
 
-const TAB_TITLES = WORKSPACE_TAB_LABELS;
+const TAB_TITLES = {
+  ...WORKSPACE_TAB_LABELS,
+  directionEmax: "EMAX Conseils",
+};
 
 function WorkspaceRootTitle(props: {
   readonly columnWidth: number;
@@ -181,8 +185,8 @@ function WorkspaceRootContent() {
             <WorkspaceNoTabs />
           ) : state.selectedTab === "threads" ? (
             <HomeRouteScreen />
-          ) : state.selectedTab === "pullRequests" ? (
-            <HomeRouteScreen agents />
+          ) : isDirectionTab(state.selectedTab) ? (
+            <HomeRouteScreen key={state.selectedTab} direction={state.selectedTab} />
           ) : state.selectedTab === "issues" ? (
             <IssuesScreen />
           ) : (

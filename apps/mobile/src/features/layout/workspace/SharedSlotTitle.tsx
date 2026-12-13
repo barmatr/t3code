@@ -9,7 +9,7 @@ import { isSharedSlotTab, type SharedSlotTab } from "./navigation-tab-order";
 import { useSelectWorkspaceTab } from "./useSelectWorkspaceTab";
 
 const TITLES = {
-  pullRequests: msg("Direction agentique"),
+  pullRequests: msg({ context: "navigation tab, personal agent threads" })`Agents`,
   issues: msg({ context: "screen title, list of issues" })`Issues`,
 } as const;
 

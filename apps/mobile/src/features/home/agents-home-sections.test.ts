@@ -97,10 +97,14 @@ it("groups by complete French role prefixes and includes Comité de direction", 
     "AGENTE — entretien",
     "Agents",
     "Agentes",
+    "Aiguilleur",
+    "Sécurité du Mac — revue",
+    "SE\u0301CURITE\u0301 DU serveur",
   ];
   const miscellaneous = [
     "Publication Slack — durcissement contre un agent malveillant",
-    "Aiguilleur",
+    "Aiguilleurs du ciel",
+    "Sécurité des données",
     "Chantier — vérification avant présentation",
     "Agentique",
     "Agenté",
@@ -480,13 +484,15 @@ it.each([
   ["fr", fr, "Agents"],
   ["ru", ru, "Агенты"],
 ] as const)(
-  "names Direction factory and Direction agentique alike in %s, and keeps Agents",
+  "names Direction factory alike in %s, and the Agents tab like the Agents section",
   (locale, translations, agents) => {
     initializeGT({ defaultLocale: "en", locale, translations: { [locale]: translations } });
     try {
       const m = getCurrentMessages();
       expect(m(msg("Direction factory"))).toBe("Direction factory");
-      expect(m(NAVIGATION_TAB_LABELS.pullRequests)).toBe("Direction agentique");
+      expect(m(NAVIGATION_TAB_LABELS.pullRequests)).toBe(agents);
+      expect(NAVIGATION_TAB_LABELS.directionEmax).toBe("EMAX");
+      expect(NAVIGATION_TAB_LABELS.directionImagine).toBe("Imagine-App");
       expect(m(msg("Agents"))).toBe(agents);
     } finally {
       initializeGT();

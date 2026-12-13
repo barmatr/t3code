@@ -65,16 +65,23 @@ describe("workspace root navigation", () => {
     expect(workspaceUsesColumns("pullRequests")).toBe(true);
   });
 
-  it("keeps the registered defaults while customization is unavailable", () => {
+  it("lists Chats and the three Direction tabs first, and keeps a saved order", () => {
     expect(resolveWorkspaceTabOrder(undefined)).toEqual([
       "threads",
+      "directionEmax",
+      "directionImagine",
       "pullRequests",
       "issues",
       "usage",
     ]);
-    expect(resolveWorkspaceTabOrder(["home", "usage", "issues", "threads"])).toEqual(
-      resolveWorkspaceTabOrder(undefined),
-    );
+    expect(resolveWorkspaceTabOrder(["home", "usage", "issues", "threads"])).toEqual([
+      "usage",
+      "issues",
+      "threads",
+      "directionEmax",
+      "directionImagine",
+      "pullRequests",
+    ]);
   });
 
   it("retains separate queries and positions across tabs, and cancels only the current search", () => {

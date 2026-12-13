@@ -19,7 +19,8 @@ export type HomeListItem =
 
 const DIRECTOR_TITLE =
   /^(?:directeurs?|directrices?|comité\s+de\s+direction)(?![\p{L}\p{M}\p{N}\p{Pc}])/iu;
-const AGENT_TITLE = /^agente?s?(?![\p{L}\p{M}\p{N}\p{Pc}])/iu;
+// The dispatcher and the security agent live in the Agents project too.
+const AGENT_TITLE = /^(?:agente?s?|aiguilleur|sécurité\s+du)(?![\p{L}\p{M}\p{N}\p{Pc}])/iu;
 // Same rule as t4code sidebarFilters.ts and scripts/t4/notifications/shell.ts: keep the three alike.
 const FACTORY_TITLE = /^factory(?![\p{L}\p{M}\p{N}\p{Pc}])/iu;
 const FACTORY_PROFILE =

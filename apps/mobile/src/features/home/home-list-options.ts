@@ -8,7 +8,7 @@ import type { ThreadListFilters } from "../../persistence/mobile-preferences";
 import { saveMobilePreferences } from "../../state/preferences";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { HomeProjectSortOrder } from "./homeThreadList";
-import { AGENTS_PROJECT } from "./agents-project";
+import { DIRECTION_PROJECTS, DIRECTION_TABS } from "./agents-project";
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import { migrateThreadAge, type ThreadAge } from "../../lib/thread-age";
 
@@ -28,11 +28,13 @@ export interface ResolvedHomeListOptions extends HomeListOptions {
 function defaultHomeListOptions(filters?: ThreadListFilters): HomeListOptions {
   return {
     selectedEnvironmentId: filters?.environmentId ?? null,
-    selectedProjectKey:
-      filters?.projectKey ===
-      scopedProjectKey(AGENTS_PROJECT.environmentId, AGENTS_PROJECT.projectId)
-        ? null
-        : (filters?.projectKey ?? null),
+    selectedProjectKey: DIRECTION_TABS.some(
+      (tab) =>
+        filters?.projectKey ===
+        scopedProjectKey(DIRECTION_PROJECTS[tab].environmentId, DIRECTION_PROJECTS[tab].projectId),
+    )
+      ? null
+      : (filters?.projectKey ?? null),
     selectedAge: migrateThreadAge(filters?.age) ?? "all",
     hot: filters?.hot ?? false,
     agentsHot: filters?.agentsHot ?? false,
