@@ -5,6 +5,9 @@ public final class T3BackgroundGraceSubscriber: ExpoAppDelegateSubscriber {
   private var task = UIBackgroundTaskIdentifier.invalid
 
   public func applicationWillResignActive(_ application: UIApplication) {
+    if UIDevice.current.userInterfaceIdiom == .phone {
+      application.isIdleTimerDisabled = false
+    }
     guard task == .invalid else { return }
     task = application.beginBackgroundTask(withName: "T3 connection grace") { [weak self] in
       self?.endTask(application)
@@ -12,6 +15,9 @@ public final class T3BackgroundGraceSubscriber: ExpoAppDelegateSubscriber {
   }
 
   public func applicationDidBecomeActive(_ application: UIApplication) {
+    if UIDevice.current.userInterfaceIdiom == .phone {
+      application.isIdleTimerDisabled = true
+    }
     endTask(application)
   }
 
