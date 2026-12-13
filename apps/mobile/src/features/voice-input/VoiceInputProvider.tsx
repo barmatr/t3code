@@ -48,6 +48,8 @@ const VOICE_RECORDING_OPTIONS = {
 };
 
 function keepScreenAwake(tag: string): () => void {
+  // On iPhone the app delegate owns the idle timer. Ending dictation must not re-enable it.
+  if (Platform.OS === "ios" && !Platform.isPad) return () => {};
   const activation = activateKeepAwakeAsync(tag);
   void activation.catch(() => {});
   // Release after activation settles, even if the recording ends immediately.
