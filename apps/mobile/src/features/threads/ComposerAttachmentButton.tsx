@@ -17,13 +17,15 @@ export function ComposerAttachmentButton(props: {
   readonly supportsFiles: boolean;
   readonly onPickMedia: () => Promise<void>;
   readonly onPickFiles: () => Promise<void>;
+  readonly onSettle?: (() => void) | null;
 }) {
   const gt = useGT();
   const m = useMessages();
   const { scale } = useAndroidControlSizing();
+  const label = props.onSettle ? gt`More actions` : gt`Add attachment`;
   const button = (
     <Pressable
-      accessibilityLabel={gt`Add attachment`}
+      accessibilityLabel={label}
       accessibilityRole="button"
       accessibilityState={{ disabled: props.disabled }}
       className="size-[44px] shrink-0 items-center justify-center rounded-full active:opacity-70 disabled:opacity-50"
@@ -44,17 +46,28 @@ export function ComposerAttachmentButton(props: {
     return button;
   }
 
+  const actions = ATTACHMENT_MENU_ACTIONS.map((action) => ({ ...action, title: m(action.title) }));
+  if (props.onSettle) {
+    actions.push({
+      id: "settle",
+      title: gt({ context: "verb, thread action" })`Settle`,
+      image: "checkmark",
+    });
+  }
+
   return (
     <Menu
       accessible
-      accessibilityLabel={gt`Add attachment`}
+      accessibilityLabel={label}
       accessibilityRole="button"
-      actions={ATTACHMENT_MENU_ACTIONS.map((action) => ({ ...action, title: m(action.title) }))}
+      actions={actions}
       onPressAction={({ nativeEvent }) => {
         if (nativeEvent.event === "photos") {
           void props.onPickMedia();
         } else if (nativeEvent.event === "files") {
           void props.onPickFiles();
+        } else if (nativeEvent.event === "settle") {
+          props.onSettle?.();
         }
       }}
     >
