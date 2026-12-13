@@ -590,6 +590,7 @@ function ThreadDetailBody(
     reportFailure: false,
   });
   const unsnoozeThread = useAtomCommand(threadEnvironment.unsnooze, { reportFailure: false });
+  const settleThread = useAtomCommand(threadEnvironment.settle, { reportFailure: false });
   const unsettleThread = useAtomCommand(threadEnvironment.unsettle, { reportFailure: false });
   const canTriageThread = !useEnvironmentScopeDenied(
     props.environmentId,
@@ -697,9 +698,19 @@ function ThreadDetailBody(
     lastVisitedAt: props.selectedThread.lastVisitedAt,
     latestRunCompletedAt: props.selectedThread.latestRun?.completedAt ?? null,
   });
-  const runStatusAction = async (action: "stop" | "wake" | "unsettle" | "dismiss") => {
+  const canSettle =
+    props.selectedThreadDetailRef !== null &&
+    contentPresentationKind === "ready" &&
+    configLoaded &&
+    canTriageThread &&
+    !settled &&
+    !snoozed &&
+    !props.activeThreadBusy &&
+    queuedCount === 0 &&
+    !statusPending;
+  const runStatusAction = async (action: "stop" | "wake" | "settle" | "unsettle" | "dismiss") => {
     const permitted =
-      action === "wake" || action === "unsettle" ? canTriageThread : props.canOperateThread;
+      action === "stop" || action === "dismiss" ? props.canOperateThread : canTriageThread;
     if (statusPending || !permitted) return;
     const request: BackgroundWorkStopRequest = {
       threadKey: selectedThreadKey,
@@ -737,12 +748,14 @@ function ThreadDetailBody(
                 },
               })
             : await unsnoozeThread({ ...target, input: { ...target.input, reason: "user" } })
-          : action === "unsettle"
-            ? await unsettleThread({ ...target, input: { ...target.input, reason: "user" } })
-            : await visitThread({
-                ...target,
-                input: { ...target.input, visitedAt: wokeAt ?? lifecycleNow },
-              });
+          : action === "settle"
+            ? await settleThread(target)
+            : action === "unsettle"
+              ? await unsettleThread({ ...target, input: { ...target.input, reason: "user" } })
+              : await visitThread({
+                  ...target,
+                  input: { ...target.input, visitedAt: wokeAt ?? lifecycleNow },
+                });
     props.setStatusRequests((current) =>
       current[request.threadKey] !== request
         ? current
@@ -2054,6 +2067,7 @@ function ThreadDetailBody(
                         onChangeDraftMessage={props.onChangeDraftMessage}
                         onPickDraftMedia={props.onPickDraftMedia}
                         onPickDraftFiles={props.onPickDraftFiles}
+                        onSettle={canSettle ? () => void runStatusAction("settle") : null}
                         onNativePasteImages={props.onNativePasteImages}
                         onNativePasteText={props.onNativePasteText}
                         onRemoveDraftImage={props.onRemoveDraftImage}
