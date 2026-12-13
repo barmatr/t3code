@@ -120,7 +120,8 @@ export function collectLimitNotices(
         !limits.unavailable.message &&
         !limits.externalUsage
       ) {
-        notices.add(`${label(environmentLabel, name)}: ${resolve(msg("No limits reported."))}`);
+        const subject = name === "Claude" ? name : `Claude · ${name}`;
+        notices.add(`${label(environmentLabel, subject)}: ${resolve(msg("No limits reported."))}`);
         continue;
       }
       if (
