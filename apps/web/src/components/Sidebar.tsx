@@ -5,6 +5,9 @@ import { Fragment } from "react";
 import {
   agentRole,
   agentsProject,
+  directionEntities,
+  directionEntity,
+  directionProjectKeys,
   groupAgentThreads,
   isAgentsProject,
   useSidebarAge,
@@ -12,6 +15,7 @@ import {
   useSidebarMachine,
   useAgentsView,
   useAgentsHot,
+  useDirectionEntity,
 } from "./sidebar/sidebarFilters";
 import { isThreadAge, THREAD_AGE_OPTIONS } from "./sidebar/thread-age";
 import { useThreadAgeFilter } from "./sidebar/useThreadAgeFilter";
@@ -157,6 +161,7 @@ import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { useOrderWhileOpen } from "../hooks/useOrderWhileOpen";
 import { useProjectPin } from "../hooks/useProjectGroupUpdate";
 import { useSidebarProjectGroups } from "../hooks/useSidebarProjectGroups";
+import { Toggle, ToggleGroup } from "./ui/toggle-group";
 import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
 import { registerSettleAndAdvance } from "../settleAndAdvance";
 import { resolveThreadActionProjectRef, startNewThreadFromContext } from "../lib/chatThreadActions";
@@ -971,7 +976,7 @@ function useSidebarLookups() {
   const environments = useEnvironmentIdentities();
   const serverConfigs = useServerConfigs();
   const providerEntriesByEnvironment = useAtomValue(sidebarProviderEntriesAtom);
-  const projectGroups = useSidebarProjectGroups(agentsProject);
+  const projectGroups = useSidebarProjectGroups(directionProjectKeys);
   const environmentLabelById = new Map(
     environments.map((environment) => [environment.environmentId, environment.label] as const),
   );
@@ -1216,6 +1221,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const [optimisticDrop, setOptimisticDrop] = useState<SidebarOptimisticDrop | null>(null);
   const threadSearchInputRef = useRef<HTMLInputElement>(null);
   const [agentsView, setAgentsView] = useAgentsView();
+  const [directionEntityId, setDirectionEntityId] = useDirectionEntity();
+  const directionProject = directionEntity(directionEntityId).project;
   const [normalSearch, setNormalSearch] = useState("");
   const [agentsSearch, setAgentsSearch] = useState("");
   const threadSearchQuery = agentsView ? agentsSearch : normalSearch;
@@ -1492,15 +1499,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     : scopeGroups.length === pickableGroups.length
       ? []
       : scopeGroups;
-  const machineScope = agentsView ? agentsProject.environmentId : machine;
+  const machineScope = agentsView ? directionProject.environmentId : machine;
   const projectKeys = memberProjectKeys(visibleProjectGroups);
-  const agentsProjectKey = `${agentsProject.environmentId}:${agentsProject.projectId}` as const;
+  const agentsProjectKey =
+    `${directionProject.environmentId}:${directionProject.projectId}` as const;
   const hasAgentsProject = projectByKey.has(agentsProjectKey);
   const visibleProjects = projects.filter((project) => {
     const key = `${project.environmentId}:${project.id}`;
     return agentsView
       ? key === agentsProjectKey
-      : key !== agentsProjectKey &&
+      : !directionProjectKeys.has(key) &&
           (machine === "" || project.environmentId === machine) &&
           (projectKeys === null || projectKeys.has(key));
   });
@@ -1705,7 +1713,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       agentsView,
       hotOnly,
       machineScope,
-      agentsView ? null : projectScopeKey,
+      agentsView ? directionEntityId : projectScopeKey,
       ageFilter.cutoff !== null ? age : "all",
       basis,
     ]),
@@ -3516,7 +3524,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const handleNewThreadClick = (event?: ReactMouseEvent) => {
     if (agentsView) {
       if (!hasAgentsProject) return;
-      void handleNewThread(agentsProject);
+      void handleNewThread(directionProject);
       return;
     }
     const scopedProjectRef = resolveScopedNewThreadProjectRef({
@@ -4048,8 +4056,26 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   </select>
                 </>
               )}
-              {/* oxlint-disable-next-line t3code/no-untranslated-copy -- proper project and machine names */}
-              {agentsView && <span>Direction agentique · Mac</span>}
+              {agentsView && (
+                <ToggleGroup
+                  // oxlint-disable-next-line t3code/no-untranslated-copy -- fixed T4 interface wording
+                  aria-label="Direction"
+                  className="w-full *:flex-auto"
+                  value={[directionEntityId]}
+                  onValueChange={(next) => {
+                    const entity = directionEntities.find(({ id }) => id === next[0]);
+                    if (!entity) return;
+                    clearSelection();
+                    setDirectionEntityId(entity.id);
+                  }}
+                >
+                  {directionEntities.map((entity) => (
+                    <Toggle key={entity.id} value={entity.id}>
+                      <span className="-mx-1 text-xs">{entity.label}</span>
+                    </Toggle>
+                  ))}
+                </ToggleGroup>
+              )}
             </div>
             {ageFilter.checking && (
               <span role="status" className="px-2 text-xs">

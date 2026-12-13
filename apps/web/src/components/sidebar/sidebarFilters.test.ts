@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { sortPinnedThreadsForSidebar } from "../Sidebar.logic";
-import { agentRole, groupAgentThreads } from "./sidebarFilters";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+
+import {
+  agentRole,
+  agentsProject,
+  directionEntities,
+  groupAgentThreads,
+  isAgentsProject,
+} from "./sidebarFilters";
 
 const titles = (threads: ReadonlyArray<{ readonly title: string }>) =>
   threads.map((thread) => thread.title);
@@ -155,5 +163,46 @@ describe("Direction factory section", () => {
     expect(groupAgentThreads(others).map((thread) => agentRole(thread.title))).not.toContain(
       "Direction factory",
     );
+  });
+});
+
+describe("Direction entities", () => {
+  it("routes the dispatcher and the security agent to Agents, not Divers", () => {
+    for (const title of [
+      "Aiguilleur",
+      "  aiguilleur — demandes du jour",
+      "Sécurité du Mac",
+      "Se\u0301curite\u0301 du serveur",
+      "SÉCURITÉ DU VPS",
+    ])
+      expect(agentRole(title)).toBe("Agents");
+    for (const title of ["Aiguilleurs du ciel", "Sécurité", "Sécurité des données", "Aiguille"])
+      expect(agentRole(title)).toBe("Divers");
+    expect(agentRole("Directeur commercial — EMAX Conseils — semaine du 14/12")).toBe("Directeurs");
+    expect(agentRole("Comité de direction — Imagine-App")).toBe("Directeurs");
+  });
+
+  it("keeps the three Direction projects on the Mac out of the ordinary threads", () => {
+    expect(directionEntities.map((entity) => entity.label)).toEqual([
+      "EMAX Conseils",
+      "Imagine-App",
+      "Agents",
+    ]);
+    expect(directionEntities[2]!.project).toBe(agentsProject);
+    for (const { project } of directionEntities) expect(isAgentsProject(project)).toBe(true);
+    const [emax] = directionEntities;
+    expect(
+      isAgentsProject({
+        environmentId: EnvironmentId.make("remote"),
+        projectId: emax.project.projectId,
+      }),
+    ).toBe(false);
+    expect(
+      isAgentsProject({
+        environmentId: emax.project.environmentId,
+        projectId: ProjectId.make("other"),
+      }),
+    ).toBe(false);
+    expect(isAgentsProject(null)).toBe(false);
   });
 });

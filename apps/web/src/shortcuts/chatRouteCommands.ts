@@ -1,7 +1,8 @@
 import {
-  agentsProject,
+  directionEntity,
   isAgentsProject,
   readAgentsView,
+  readDirectionEntity,
 } from "../components/sidebar/sidebarFilters";
 import { AuthPreviewOperateScope, type EnvironmentId } from "@t3tools/contracts";
 import type { AnyRouter } from "@tanstack/react-router";
@@ -84,12 +85,13 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
     );
   const newAgentsThread = () => {
     if (!readAgentsView()) return false;
+    const { project } = directionEntity(readDirectionEntity());
     if (
-      readProjects().some((p) =>
-        isAgentsProject({ environmentId: p.environmentId, projectId: p.id }),
+      readProjects().some(
+        (p) => p.environmentId === project.environmentId && p.id === project.projectId,
       )
     )
-      void handleNewThread(agentsProject);
+      void handleNewThread(project);
     return true;
   };
   const readThreadContext = () => {

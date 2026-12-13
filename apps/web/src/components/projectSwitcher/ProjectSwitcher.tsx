@@ -1,4 +1,4 @@
-import { agentsProject, useAgentsView } from "../sidebar/sidebarFilters";
+import { directionProjectKeys, useAgentsView } from "../sidebar/sidebarFilters";
 import { useNavigate } from "@tanstack/react-router";
 import {
   scopeProjectRef,
@@ -107,7 +107,7 @@ function ThreadCountRows({ counts, id }: { counts: ThreadCounts; id?: string }) 
 
 export function ProjectSwitcher() {
   const [agentsView, setAgentsView] = useAgentsView();
-  const projects = useSidebarProjectGroups(agentsProject);
+  const projects = useSidebarProjectGroups(directionProjectKeys);
   const filterKeys = useUiStateStore((state) => state.sidebarProjectScopeKeys);
   const recentProjectKeys = useRecentProjectKeys(projects);
   const focusedKey = useUiStateStore((state) => state.sidebarFocusedProjectKey);

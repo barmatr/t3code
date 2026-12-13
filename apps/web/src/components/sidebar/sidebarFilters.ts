@@ -3,16 +3,45 @@ import * as Schema from "effect/Schema";
 import { readLocalStorageValue, useLocalStorage } from "../../hooks/useLocalStorage";
 import { THREAD_AGE_OPTIONS } from "./thread-age";
 
+const macEnvironmentId = EnvironmentId.make("0a16ae11-4b0b-47f1-851d-5c4272f6f64f");
 export const agentsProject = {
-  environmentId: EnvironmentId.make("0a16ae11-4b0b-47f1-851d-5c4272f6f64f"),
+  environmentId: macEnvironmentId,
   projectId: ProjectId.make("mcp:849be1d4-c343-428a-946d-a411d3f33a54"),
 };
+// One Direction project per entity on the Mac; the Agents one keeps the routing and upkeep agents.
+export const directionEntities = [
+  {
+    id: "emax",
+    // oxlint-disable-next-line t3code/no-untranslated-copy -- company name
+    label: "EMAX Conseils",
+    project: {
+      environmentId: macEnvironmentId,
+      projectId: ProjectId.make("mcp:776f9890-704f-42c1-8f43-48957d348cff"),
+    },
+  },
+  {
+    id: "imagine",
+    // oxlint-disable-next-line t3code/no-untranslated-copy -- company name
+    label: "Imagine-App",
+    project: {
+      environmentId: macEnvironmentId,
+      projectId: ProjectId.make("mcp:8e3b5884-4bbe-48f0-8f3b-fb44b8083d85"),
+    },
+  },
+  // oxlint-disable-next-line t3code/no-untranslated-copy -- fixed T4 interface wording
+  { id: "agents", label: "Agents", project: agentsProject },
+] as const;
+export type DirectionEntityId = (typeof directionEntities)[number]["id"];
+export const directionProjectKeys = new Set(
+  directionEntities.map(({ project }) => `${project.environmentId}:${project.projectId}`),
+);
+export const directionEntity = (id: DirectionEntityId) =>
+  directionEntities.find((entity) => entity.id === id)!;
+/** True for any of the three Direction projects, which stay out of the ordinary threads. */
 export function isAgentsProject(
   ref: { environmentId: EnvironmentId; projectId: ProjectId } | undefined | null,
 ) {
-  return (
-    ref?.environmentId === agentsProject.environmentId && ref.projectId === agentsProject.projectId
-  );
+  return !!ref && directionProjectKeys.has(`${ref.environmentId}:${ref.projectId}`);
 }
 
 const roleLabels = ["Directeurs", "Direction factory", "Agents", "Divers"] as const;
@@ -43,8 +72,9 @@ function roleOf(start: string, rank: number | null) {
     return "Directeurs";
   // oxlint-disable-next-line t3code/no-untranslated-copy -- fixed T4 interface wording
   if (rank !== null) return "Direction factory";
-  // oxlint-disable-next-line t3code/no-untranslated-copy -- fixed T4 interface wording
-  if (/^agente?s?(?![\p{L}\p{M}\p{N}\p{Pc}])/iu.test(start)) return "Agents";
+  if (/^(?:agente?s?|aiguilleur|sécurité\s+du)(?![\p{L}\p{M}\p{N}\p{Pc}])/iu.test(start))
+    // oxlint-disable-next-line t3code/no-untranslated-copy -- fixed T4 interface wording
+    return "Agents";
   // oxlint-disable-next-line t3code/no-untranslated-copy -- fixed T4 interface wording
   return "Divers";
 }
@@ -92,4 +122,14 @@ export const useSidebarMachine = () => useLocalStorage("t4:sidebar-machine", "",
 const agentsViewKey = "t4:sidebar-agents-view";
 export const useAgentsView = () => useLocalStorage(agentsViewKey, false, Schema.Boolean);
 export const readAgentsView = () => readLocalStorageValue(agentsViewKey, false, Schema.Boolean);
+const directionEntitySchema = Schema.Literals(directionEntities.map((entity) => entity.id));
+const directionEntityKey = "t4:sidebar-direction-entity";
+export const useDirectionEntity = () =>
+  useLocalStorage<DirectionEntityId, DirectionEntityId>(
+    directionEntityKey,
+    "agents",
+    directionEntitySchema,
+  );
+export const readDirectionEntity = () =>
+  readLocalStorageValue(directionEntityKey, "agents", directionEntitySchema);
 export const useAgentsHot = () => useLocalStorage("t4:sidebar-agents-hot", false, Schema.Boolean);

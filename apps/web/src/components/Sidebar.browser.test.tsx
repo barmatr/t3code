@@ -1941,6 +1941,58 @@ it("preserves the machine, age, search and independent Hot toggles across Direct
   await expect.element(hot).toHaveAttribute("aria-pressed", "true");
 });
 
+it("shows one Direction entity at a time and remembers the chosen one", async () => {
+  using stack = new DisposableStack();
+  localStorage.setItem("t4:sidebar-agents-view", "true");
+  stack.defer(() => localStorage.removeItem("t4:sidebar-agents-view"));
+  stack.defer(() => localStorage.removeItem("t4:sidebar-direction-entity"));
+  const { directionEntities } = await import("./sidebar/sidebarFilters");
+  const [emax, imagine, agents] = directionEntities;
+  vi.mocked(useProjects).mockReturnValue(
+    directionEntities.map(({ project: ref }) => ({
+      ...project(ref.projectId),
+      environmentId: ref.environmentId,
+    })),
+  );
+  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+  vi.mocked(useQuietThreadShells).mockReturnValue([
+    makeThreadFixture({
+      ...emax.project,
+      id: ThreadId.make("emax-1"),
+      title: "Directeur commercial — EMAX Conseils — semaine du 14/12",
+      latestUserMessageAt: "2026-12-13T09:00:00Z",
+    }),
+    makeThreadFixture({
+      ...agents.project,
+      id: ThreadId.make("agents-1"),
+      title: "Aiguilleur",
+      latestUserMessageAt: "2026-12-13T09:00:00Z",
+    }),
+  ]);
+  await using screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  const position = (label: string) => screen.getByRole("button", { name: label, exact: true });
+  await expect.element(position("Agents")).toHaveAttribute("aria-pressed", "true");
+  await expect.element(screen.getByText("Aiguilleur", { exact: true })).toBeInTheDocument();
+  expect(screen.container.textContent).not.toContain("Directeur commercial");
+
+  await position(emax.label).click();
+  await expect
+    .element(screen.getByText("Directeur commercial — EMAX Conseils — semaine du 14/12"))
+    .toBeInTheDocument();
+  await expect.element(screen.getByText("Aiguilleur", { exact: true })).not.toBeInTheDocument();
+  expect(localStorage.getItem("t4:sidebar-direction-entity")).toBe(JSON.stringify("emax"));
+
+  await position(imagine.label).click();
+  await expect.element(screen.getByText("No threads found")).toBeInTheDocument();
+  await expect
+    .element(screen.getByText("Directeur commercial — EMAX Conseils — semaine du 14/12"))
+    .not.toBeInTheDocument();
+});
+
 it("files factory threads under Direction factory in a fixed order, pinned or not, in the list and in search", async () => {
   using stack = new DisposableStack();
   localStorage.setItem("t4:sidebar-agents-view", "true");
