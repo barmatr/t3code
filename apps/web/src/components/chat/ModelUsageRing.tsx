@@ -33,8 +33,8 @@ export function useInstanceUsage(
 
 /** Same thresholds and colors as T4 Mobile's ring. */
 function toneClass(usedPercent: number): string {
-  if (usedPercent > 90) return "text-red-500";
-  return usedPercent >= 75 ? "text-amber-500" : "text-green-500";
+  if (usedPercent > 75) return "text-red-500";
+  return usedPercent > 50 ? "text-amber-500" : "text-green-500";
 }
 
 /** In the Usage screen's words: "in 1d 7h", or "now" for a window past its reset. */
@@ -55,7 +55,11 @@ function windowLine(name: string, window: InstanceUsageWindow | null, now: numbe
 export function describeInstanceUsage(usage: InstanceUsage | null, now = Date.now()): string {
   // oxlint-disable-next-line t3code/no-untranslated-copy -- fixed T4 interface wording
   if (!usage) return "Usage unknown: no limit on the Usage screen applies to this model.";
-  return [windowLine("Session", usage.session, now), windowLine("Week", usage.weekly, now)]
+  const partial = usage.usedPercent === null;
+  return [
+    windowLine("Session", usage.session, now) ?? (partial ? "Session: unknown" : null),
+    windowLine("Week", usage.weekly, now) ?? (partial ? "Week: unknown" : null),
+  ]
     .filter((line) => line !== null)
     .join("\n");
 }
@@ -75,8 +79,11 @@ export const ModelUsageRing = memo(function ModelUsageRing(props: {
   const strokeWidth = size >= 14 ? 3 : 2.5;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
-  const { usedPercent } = props;
-  const filled = (circumference * Math.min(100, Math.max(0, usedPercent ?? 0))) / 100;
+  const usedPercent =
+    props.usedPercent !== null && Number.isFinite(props.usedPercent)
+      ? Math.max(0, Math.min(100, props.usedPercent))
+      : null;
+  const filled = (circumference * (usedPercent ?? 0)) / 100;
   const label =
     usedPercent === null
       ? "Subscription usage unknown"
@@ -112,7 +119,7 @@ export const ModelUsageRing = memo(function ModelUsageRing(props: {
           className={toneClass(usedPercent)}
           strokeWidth={strokeWidth}
           strokeDasharray={`${filled} ${circumference}`}
-          strokeLinecap={filled >= circumference ? "butt" : "round"}
+          strokeLinecap="butt"
           transform={`rotate(-90 ${size / 2} ${size / 2})`}
         />
       ) : null}

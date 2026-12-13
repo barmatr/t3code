@@ -1,4 +1,4 @@
-import type { ServerProviderUsageWindow } from "@t3tools/contracts";
+import { ProviderDriverKind, type ServerProviderUsageWindow } from "@t3tools/contracts";
 import type { LimitAccount, LimitPresentations } from "@t3tools/shared/usageLimits";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -31,6 +31,21 @@ const window = (overrides: Partial<ServerProviderUsageWindow>) =>
   }) as ServerProviderUsageWindow;
 
 describe("weeklyUsageChips", () => {
+  it("uses only the reported Gemini week, and leaves absent or expired readings unknown", () => {
+    const other = window({ id: "3p-weekly", usedPercent: 94 });
+    const gemini = window({ id: "gemini-weekly", usedPercent: 10.9 });
+    const chip = (windows: ServerProviderUsageWindow[]) =>
+      weeklyUsageChips(
+        [{ ...account("agy", windows), driver: ProviderDriverKind.make("antigravity") }],
+        NONE,
+        NOW,
+      )[0]?.usedPercent;
+    expect(chip([other, gemini])).toBe(11);
+    expect(chip([other])).toBeNull();
+    expect(chip([{ ...gemini, usedPercent: 0 }])).toBe(0);
+    expect(chip([{ ...gemini, resetsAt: "2026-11-17T11:00:00.000Z" }])).toBeNull();
+  });
+
   it("shows the account-wide weekly share used, ignoring session windows", () => {
     const chips = weeklyUsageChips(
       [account("a", [window({ id: "primary", kind: "session", usedPercent: 90 }), window({})])],

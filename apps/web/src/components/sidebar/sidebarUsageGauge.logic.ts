@@ -13,6 +13,8 @@ export interface WeeklyUsageChip {
 /** The account-wide weekly window; model-scoped ones (such as Claude's Fable-only week) only stand in when it is missing. */
 function weeklyWindow(account: LimitAccount): ServerProviderUsageWindow | undefined {
   const weekly = account.limits.windows.filter((window) => window.kind === "weekly");
+  if (account.driver === "antigravity")
+    return weekly.find((window) => window.id === "gemini-weekly");
   return (
     weekly.find((window) => window.modelIds === undefined && window.providerIds === undefined) ??
     weekly.toSorted((left, right) => right.usedPercent - left.usedPercent)[0]
@@ -31,16 +33,18 @@ export function weeklyUsageChips(
 ): readonly WeeklyUsageChip[] {
   const chips: WeeklyUsageChip[] = accounts.flatMap((account) => {
     const window = weeklyWindow(account);
-    if (!window) return [];
-    const resetsAt = window.resetsAt === undefined ? Number.NaN : Date.parse(window.resetsAt);
-    const used = Number.isFinite(resetsAt) && resetsAt <= now ? 0 : window.usedPercent;
+    if (!window && account.driver !== "antigravity") return [];
+    const resetsAt = window?.resetsAt === undefined ? Number.NaN : Date.parse(window.resetsAt);
+    const expired = Number.isFinite(resetsAt) && resetsAt <= now;
+    let used = window?.usedPercent ?? null;
+    if (expired) used = account.driver === "antigravity" ? null : 0;
     return [
       {
         key: account.key,
         driver: account.driver,
         displayName: account.displayName,
         accentColor: account.accentColor,
-        usedPercent: Math.round(Math.max(0, Math.min(100, used))),
+        usedPercent: used === null ? null : Math.round(Math.max(0, Math.min(100, used))),
       },
     ];
   });
@@ -48,14 +52,15 @@ export function weeklyUsageChips(
   for (const [environmentId, presentation] of presentations) {
     for (const provider of presentation.serverConfig?.providers ?? []) {
       const key = `${environmentId}:${provider.instanceId}`;
-      if (
-        !provider.enabled ||
-        !provider.installed ||
-        provider.usageLimits?.unavailable?.reason !== "probeFailed" ||
-        listed.has(key)
-      ) {
-        continue;
-      }
+      const limits = provider.usageLimits;
+      if (!provider.enabled || !provider.installed || !limits || listed.has(key)) continue;
+      const showUnknown =
+        limits.unavailable?.reason === "probeFailed" ||
+        provider.driver === "antigravity" ||
+        (provider.driver === "claudeAgent" &&
+          provider.auth.status === "authenticated" &&
+          limits.unavailable?.reason === "unsupported");
+      if (!showUnknown) continue;
       chips.push({
         key,
         driver: provider.driver,
