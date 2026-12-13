@@ -1192,11 +1192,23 @@ function applicableWindows(
   model: string | null,
 ): ServerProviderUsageWindow[] {
   if (driver === "antigravity") return geminiUsageWindows(windows);
-  return windows.filter((window) => {
+  const applicable = windows.filter((window) => {
     if (window.kind !== "session" && window.kind !== "weekly") return false;
     const scope = windowScope(driver, window);
     return scope === null || (model !== null && scope(model));
   });
+  // Usage lists the general week and Fable's week separately. A named model reads
+  // its own weekly percentage if the account supplied one; other models use the general week.
+  if (
+    driver === "claudeAgent" &&
+    model !== null &&
+    applicable.some(
+      (window) => window.kind === "weekly" && window.id.startsWith(CLAUDE_SCOPED_WINDOW_PREFIX),
+    )
+  ) {
+    return applicable.filter((window) => window.id !== "seven_day");
+  }
+  return applicable;
 }
 
 interface UsageReading {

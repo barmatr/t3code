@@ -2151,6 +2151,48 @@ describe("instance usage, as the Usage screen shows it", () => {
     expect(instanceUsageReader(presentations, now)(mac, "missing")).toBeNull();
   });
 
+  it("uses the published E3 account in its environment and the same week as the model's Usage segment", () => {
+    const remote = provider({
+      driver: claude,
+      instanceId: ProviderInstanceId.make("claudeAgent_e2"),
+      displayName: "E3externe",
+      auth: {
+        status: "authenticated",
+        email: "subscriber@example.com",
+        workspaceId: "reported-org",
+      },
+      usageLimits: {
+        checkedAt,
+        windows: [
+          { ...weekly, usedPercent: 2 },
+          { ...fableWeek, usedPercent: 0 },
+        ],
+      },
+    });
+    const local = provider({
+      driver: claude,
+      instanceId: ProviderInstanceId.make("claudeAgent_e3"),
+      displayName: "E3externe",
+      auth: { status: "authenticated", workspaceId: "different-org" },
+      usageLimits: { checkedAt, windows: [], unavailable: { reason: "unsupported" } },
+    });
+    const views = new Map([
+      [other, presentation("VPS", [remote])],
+      [mac, presentation("Mac", [local])],
+    ]);
+    const pool = collectLimitPools(collectLimitAccounts(views), now)[0]!;
+    expect(pool.windows.map((w) => [w.id, w.remainingPercent])).toEqual([
+      ["seven_day", 98],
+      ["seven_day_fable", 100],
+    ]);
+    const read = instanceUsageReader(views, now);
+    expect(read(other, remote.instanceId)?.usedPercent).toBe(2);
+    expect(read(other, remote.instanceId, "claude-opus-5-5")?.weekly?.usedPercent).toBe(2);
+    expect(read(other, remote.instanceId, "claude-fable-5-2")?.weekly?.usedPercent).toBe(0);
+    expect(read(other, remote.instanceId, "claude-fable-5-2")?.usedPercent).toBe(0);
+    expect(read(mac, local.instanceId, "claude-fable-5-2")).toBeNull();
+  });
+
   it("counts a model's own Claude week only for that model", () => {
     const emax = provider({
       driver: claude,

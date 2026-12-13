@@ -25,18 +25,24 @@ export function SubscriptionUsageGauge(props: {
   const strokeWidth = 3.5;
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
-  const known = props.usedPercent !== null;
-  const usedPercent = Math.round(props.usedPercent ?? 0);
-  const filled = (circumference * Math.min(100, Math.max(0, props.usedPercent ?? 0))) / 100;
+  const usedPercent =
+    props.usedPercent !== null && Number.isFinite(props.usedPercent)
+      ? Math.max(0, Math.min(100, props.usedPercent))
+      : null;
+  const filled = (circumference * (usedPercent ?? 0)) / 100;
   return (
     <View
       accessible
       accessibilityLabel={
-        known ? gt`Subscription used: ${{ usedPercent }}%` : gt`Subscription usage unknown`
+        usedPercent !== null
+          ? gt`Subscription used: ${{ usedPercent: Math.round(usedPercent) }}%`
+          : gt`Subscription usage unknown`
       }
       accessibilityRole="image"
       className="shrink-0"
-      testID={known ? "subscription-usage-gauge" : "subscription-usage-gauge-unknown"}
+      testID={
+        usedPercent !== null ? "subscription-usage-gauge" : "subscription-usage-gauge-unknown"
+      }
     >
       <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
         <Circle
@@ -46,18 +52,20 @@ export function SubscriptionUsageGauge(props: {
           fill="none"
           stroke={TRACK_COLOR}
           strokeWidth={strokeWidth}
-          strokeDasharray={known ? undefined : `${circumference / 12} ${circumference / 12}`}
+          strokeDasharray={
+            usedPercent !== null ? undefined : `${circumference / 12} ${circumference / 12}`
+          }
         />
-        {props.usedPercent !== null && filled > 0 ? (
+        {usedPercent !== null && filled > 0 ? (
           <Circle
             cx={size / 2}
             cy={size / 2}
             r={radius}
             fill="none"
-            stroke={TONE_COLORS[usageGaugeTone(props.usedPercent)]}
+            stroke={TONE_COLORS[usageGaugeTone(usedPercent)]}
             strokeWidth={strokeWidth}
             strokeDasharray={`${filled} ${circumference}`}
-            strokeLinecap={filled >= circumference ? "butt" : "round"}
+            strokeLinecap="butt"
             transform={`rotate(-90 ${size / 2} ${size / 2})`}
           />
         ) : null}

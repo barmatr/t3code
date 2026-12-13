@@ -133,6 +133,6 @@ export const THREAD_SETTINGS_TWO_COLUMN_MIN_WIDTH = 560;
 export type UsageGaugeTone = "ok" | "warning" | "critical";
 
 export function usageGaugeTone(usedPercent: number): UsageGaugeTone {
-  if (usedPercent > 90) return "critical";
-  return usedPercent >= 75 ? "warning" : "ok";
+  if (usedPercent > 75) return "critical";
+  return usedPercent > 50 ? "warning" : "ok";
 }

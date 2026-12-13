@@ -231,11 +231,9 @@ describe("thread settings sheet state", () => {
 });
 
 describe("subscription usage gauge", () => {
-  it("turns orange from 75 % and red past 90 %", () => {
-    expect(usageGaugeTone(74.9)).toBe("ok");
-    expect(usageGaugeTone(75)).toBe("warning");
-    expect(usageGaugeTone(90)).toBe("warning");
-    expect(usageGaugeTone(90.1)).toBe("critical");
-    expect(usageGaugeTone(100)).toBe("critical");
+  it("turns orange above half used and red above three quarters", () => {
+    for (const used of [0, 49.9, 50]) expect(usageGaugeTone(used)).toBe("ok");
+    for (const used of [50.1, 74.9, 75]) expect(usageGaugeTone(used)).toBe("warning");
+    for (const used of [75.1, 100]) expect(usageGaugeTone(used)).toBe("critical");
   });
 });
