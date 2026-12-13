@@ -413,7 +413,7 @@ describe("pools", () => {
       usageLimits: {
         checkedAt,
         credentialFingerprint: "google-key",
-        windows: [{ ...window, id: "gemini-weekly", usedPercent: 20 }],
+        windows: [{ ...window, id: "gemini-weekly", kind: "weekly" as const, usedPercent: 20 }],
       },
     });
     const hubAccount = {
@@ -422,7 +422,7 @@ describe("pools", () => {
       usageLimits: {
         checkedAt: "2026-09-03T11:30:00.000Z",
         credentialFingerprint: "google-key",
-        windows: [{ ...window, id: "gemini-weekly", usedPercent: 30 }],
+        windows: [{ ...window, id: "gemini-weekly", kind: "weekly" as const, usedPercent: 30 }],
       },
     };
     const accounts = collectLimitAccounts(
@@ -2173,7 +2173,35 @@ describe("instance usage, as the Usage screen shows it", () => {
     });
   });
 
-  it("ties each Antigravity family's windows to that family's models", () => {
+  it("identifies an authenticated Claude instance with unreadable limits in its own environment", () => {
+    const remoteE2 = provider({
+      driver: claude,
+      instanceId: ProviderInstanceId.make("claudeAgent"),
+      displayName: "E2-externe",
+      usageLimits: { checkedAt, windows: [], unavailable: { reason: "unsupported" } },
+    });
+    const remoteE3 = provider({
+      driver: claude,
+      instanceId: ProviderInstanceId.make("claudeAgent_e2"),
+      displayName: "E3-externe",
+      usageLimits: { checkedAt, windows: [weekly] },
+    });
+    const local = provider({
+      driver: claude,
+      instanceId: remoteE2.instanceId,
+      displayName: "EMAX",
+      usageLimits: { checkedAt, windows: [weekly] },
+    });
+    const views = new Map([
+      [other, presentation("VPS", [remoteE2, remoteE3])],
+      [mac, presentation("Mac", [local])],
+    ]);
+    expect(collectLimitNotices(views)).toEqual(["VPS · E2-externe: No limits reported."]);
+    expect(collectLimitAccounts(views).map((a) => a.displayName)).toEqual(["E3-externe", "EMAX"]);
+    expect(instanceUsageReader(views, now)(other, remoteE2.instanceId)).toBeNull();
+  });
+
+  it("uses only the two Gemini windows for Antigravity usage on every model", () => {
     const family = (
       id: string,
       label: string,
@@ -2207,10 +2235,36 @@ describe("instance usage, as the Usage screen shows it", () => {
       session: { usedPercent: 0 },
       weekly: { usedPercent: 11 },
     });
-    expect(read(mac, "antigravity", "claude-sonnet-4-6")).toMatchObject({ usedPercent: 30 });
-    expect(read(mac, "antigravity", "gpt-oss-120b")).toMatchObject({ usedPercent: 30 });
-    // The provider as a whole shows its most spent family.
-    expect(read(mac, "antigravity")).toMatchObject({ usedPercent: 30 });
+    for (const model of [null, "claude-sonnet-4-6", "gpt-oss-120b"]) {
+      expect(read(mac, "antigravity", model)).toMatchObject({ usedPercent: 11 });
+    }
+    const views = new Map([[mac, presentation("Mac", [agy])]]);
+    const accounts = collectLimitAccounts(views);
+    expect(collectLimitPools(accounts, now)[0]?.windows.map((w) => w.id)).toEqual([
+      "gemini-5h",
+      "gemini-weekly",
+    ]);
+    expect(collectLimitNotices(views)).toEqual([]);
+    for (const missing of ["gemini-5h", "gemini-weekly"]) {
+      const partial = {
+        ...agy,
+        usageLimits: {
+          checkedAt,
+          windows: agy.usageLimits!.windows.filter((w) => w.id !== missing),
+        },
+      };
+      const view = new Map([[mac, presentation("Mac", [partial])]]);
+      const reading = instanceUsageReader(view, now)(mac, "antigravity");
+      expect(reading?.[missing === "gemini-5h" ? "session" : "weekly"]).toBeNull();
+      expect(reading?.usedPercent).toBeNull();
+      expect(reading?.[missing === "gemini-5h" ? "weekly" : "session"]?.usedPercent).toBe(
+        missing === "gemini-5h" ? 11 : 0,
+      );
+      expect(collectLimitNotices(view)).toHaveLength(1);
+      expect(collectLimitNotices(view)[0]).toContain(
+        missing === "gemini-5h" ? "Gemini Model 5 Hours" : "Gemini Model Weekly",
+      );
+    }
   });
 
   it("pools the hub accounts an instance is routed to, like the Usage screen", () => {
@@ -2338,7 +2392,10 @@ describe("instance usage, as the Usage screen shows it", () => {
           id: "ag",
           label: "Antigravity",
           providerInstanceId: ProviderInstanceId.make("antigravity"),
-          windows: [{ ...weekly, usedPercent: 64 }],
+          windows: [
+            { ...weekly, id: "gemini-weekly", usedPercent: 64 },
+            { ...weekly, id: "3p-weekly", usedPercent: 99 },
+          ],
         },
         { id: "other", label: "Other", windows: [{ ...weekly, usedPercent: 99 }] },
       ],
@@ -2359,7 +2416,11 @@ describe("instance usage, as the Usage screen shows it", () => {
       ]),
       now,
     );
-    expect(read(mac, "antigravity")).toMatchObject({ usedPercent: 64 });
+    expect(read(mac, "antigravity")).toMatchObject({
+      usedPercent: null,
+      weekly: { usedPercent: 64 },
+      session: null,
+    });
   });
 
   it("keeps decimals for a lone account so colors switch at the exact thresholds", () => {
@@ -2397,7 +2458,7 @@ describe("instance usage, as the Usage screen shows it", () => {
     expect(read(mac, "codex")).toMatchObject({ usedPercent: 95, session: { usedPercent: 95 } });
   });
 
-  it("gives a model no other family's window; an unknown family falls under every bucket", () => {
+  it("shows unknown Antigravity usage when only third-party windows are available", () => {
     const agy = provider({
       driver: antigravity,
       instanceId: ProviderInstanceId.make("antigravity"),
@@ -2411,9 +2472,8 @@ describe("instance usage, as the Usage screen shows it", () => {
     });
     const read = instanceUsageReader(new Map([[mac, presentation("Mac", [agy])]]), now);
     expect(read(mac, "antigravity", "gemini-4-neon")).toBeNull();
-    // As the server's own exhaustion rule does for a model no bucket names.
-    expect(read(mac, "antigravity", "antigravity-default")).toMatchObject({ usedPercent: 96 });
-    expect(read(mac, "antigravity", "claude-sonnet-4-6")).toMatchObject({ usedPercent: 96 });
+    expect(read(mac, "antigravity", "antigravity-default")).toBeNull();
+    expect(read(mac, "antigravity", "claude-sonnet-4-6")).toBeNull();
   });
 
   it("shows a spent week as no session left until the week resets, like the Usage screen", () => {

@@ -320,6 +320,27 @@ export interface LimitAccount {
   readonly limits: ServerProviderUsageLimits;
 }
 
+const GEMINI_METERS = [
+  { id: "gemini-5h", kind: "session", label: "Gemini Model 5 Hours" },
+  { id: "gemini-weekly", kind: "weekly", label: "Gemini Model Weekly" },
+] as const;
+
+function geminiMeter(window: ServerProviderUsageWindow) {
+  return GEMINI_METERS.find((meter) => meter.id === window.id && meter.kind === window.kind);
+}
+
+/** Client display policy. Provider routing and exhaustion still use the full server report. */
+function geminiUsageWindows(windows: readonly ServerProviderUsageWindow[]) {
+  return windows.flatMap((window) => {
+    const meter = geminiMeter(window);
+    return meter ? [{ ...window, label: meter.label }] : [];
+  });
+}
+
+export function missingGeminiMeters(windows: readonly ServerProviderUsageWindow[]) {
+  return GEMINI_METERS.filter((meter) => !windows.some((window) => geminiMeter(window) === meter));
+}
+
 export function collectHttpQuotaSources(presentations: Parameters<typeof collectLimitAccounts>[0]) {
   return [...presentations].flatMap(([environmentId, presentation]) =>
     (presentation.serverConfig?.usageLimitSources ?? []).flatMap((source) =>
@@ -327,6 +348,14 @@ export function collectHttpQuotaSources(presentations: Parameters<typeof collect
         ? [
             {
               ...source,
+              quotaAccounts: source.quotaAccounts.map((account) => {
+                const provider = presentation.serverConfig?.providers.find(
+                  (p) => p.instanceId === account.providerInstanceId,
+                );
+                return provider?.driver === "antigravity"
+                  ? { ...account, windows: geminiUsageWindows(account.windows) }
+                  : account;
+              }),
               key: `${environmentId}:${source.id}`,
               label:
                 presentations.size > 1
@@ -349,7 +378,17 @@ function limitAccountRows(presentations: LimitPresentations): ReadonlyMap<string
   const creditSources = new Map<string, LimitAccount>();
   const hubRedeems = new Map<string, LimitAccount>();
   const planSources = new Map<string, LimitAccount>();
-  const merge = (key: string, next: LimitAccount) => {
+  const merge = (key: string, report: LimitAccount) => {
+    const next =
+      report.driver === "antigravity"
+        ? {
+            ...report,
+            limits: {
+              ...report.limits,
+              windows: geminiUsageWindows(report.limits.windows),
+            },
+          }
+        : report;
     // Prefer hub redemption to clear its routing cooldown too; displayed balance still follows the freshest read.
     const previousHub = hubRedeems.get(key);
     if (
@@ -1115,15 +1154,11 @@ export interface InstanceUsageWindow {
 
 /** What a model picker shows for one instance, read from the Usage screen's own rows. */
 export interface InstanceUsage {
-  /** The most spent session or weekly window that applies. */
-  readonly usedPercent: number;
+  /** The most spent applicable window, or unknown when a Gemini meter is missing. */
+  readonly usedPercent: number | null;
   readonly session: InstanceUsageWindow | null;
   readonly weekly: InstanceUsageWindow | null;
 }
-
-/** Antigravity meters Gemini and Claude/GPT ("3p-") models in separate buckets, as `exhaustedUsageWindow` reads them. */
-const antigravityPool = (window: ServerProviderUsageWindow) =>
-  window.id.match(/^(gemini|3p)-/)?.[1];
 
 const CLAUDE_SCOPED_WINDOW_PREFIX = "seven_day_";
 const scopeToken = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
@@ -1143,13 +1178,6 @@ function windowScope(
     const token = window.id.slice(CLAUDE_SCOPED_WINDOW_PREFIX.length);
     return (model) => scopeToken(model).includes(token);
   }
-  const pool = driver === "antigravity" ? antigravityPool(window) : undefined;
-  if (pool !== undefined) {
-    return (model) => {
-      const family = model.match(/^(gemini|claude|gpt)-/)?.[1];
-      return family === undefined || (pool === "gemini") === (family === "gemini");
-    };
-  }
   // OpenCode's Go plan meters only its own models.
   if (driver === "opencode" && window.id.startsWith("go_")) {
     return (model) => model.startsWith("opencode-go/");
@@ -1157,18 +1185,17 @@ function windowScope(
   return null;
 }
 
-/** A model's or family's own window counts only for it; without a model, family meters stand for the account. */
+/** Antigravity always displays the Gemini subscription; other scoped meters apply to their model. */
 function applicableWindows(
   driver: ServerProvider["driver"],
   windows: readonly ServerProviderUsageWindow[],
   model: string | null,
 ): ServerProviderUsageWindow[] {
+  if (driver === "antigravity") return geminiUsageWindows(windows);
   return windows.filter((window) => {
     if (window.kind !== "session" && window.kind !== "weekly") return false;
     const scope = windowScope(driver, window);
-    if (scope === null) return true;
-    if (model !== null) return scope(model);
-    return driver === "antigravity" && antigravityPool(window) !== undefined;
+    return scope === null || (model !== null && scope(model));
   });
 }
 
@@ -1209,7 +1236,10 @@ function pooledReadings(
   );
 }
 
-function summarizeUsage(readings: readonly UsageReading[]): InstanceUsage | null {
+function summarizeUsage(
+  readings: readonly UsageReading[],
+  driver: ServerProvider["driver"],
+): InstanceUsage | null {
   let usedPercent: number | null = null;
   let session: InstanceUsageWindow | null = null;
   let weekly: InstanceUsageWindow | null = null;
@@ -1224,7 +1254,9 @@ function summarizeUsage(readings: readonly UsageReading[]): InstanceUsage | null
       else weekly = next;
     }
   }
-  return usedPercent === null ? null : { usedPercent, session, weekly };
+  if (usedPercent === null) return null;
+  const incomplete = driver === "antigravity" && (session === null || weekly === null);
+  return { usedPercent: incomplete ? null : usedPercent, session, weekly };
 }
 
 /**
@@ -1260,15 +1292,19 @@ export function instanceUsageReader(presentations: LimitPresentations, now: numb
     const native = rows.get(nativeRowKey(resolveKey, environmentId, provider));
     const own = native ? pooledReadings([native], model, now) : [];
     // A native row with nothing for this model leaves the hub's reading to show.
-    if (own.length > 0) return summarizeUsage([...own, ...quota]);
+    if (own.length > 0) return summarizeUsage([...own, ...quota], provider.driver);
     const hubs = instanceHubs(provider, sources);
     const routes = hubRoutes(hubs, provider.driver, model);
     const routed = hubs.flatMap((source) =>
       source.accounts.filter(routes).flatMap((account) => {
+        if (provider.driver === "antigravity" && account.driver !== provider.driver) return [];
         const row = rows.get(hubRowKey(resolveKey, environmentId, source, account));
         return row ? [row] : [];
       }),
     );
-    return summarizeUsage([...pooledReadings([...new Set(routed)], model, now), ...quota]);
+    return summarizeUsage(
+      [...pooledReadings([...new Set(routed)], model, now), ...quota],
+      provider.driver,
+    );
   };
 }
