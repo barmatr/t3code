@@ -10,6 +10,8 @@ import type { M } from "gt-i18n";
 import {
   collectExternalUsageLinks as collectExternalUsageLinksWith,
   cursorUsageWindowDetails as cursorUsageWindowDetailsBase,
+  collectLimitAccounts,
+  missingGeminiMeters,
   type LimitPool,
   type LimitPresentations,
   providersWithLimits,
@@ -88,11 +90,39 @@ export function collectLimitNotices(
   const notices = new Set<string>();
   // A failed hub read needs no notice when another report already shows the account's row.
   const failedAccounts = unshownFailedHubAccounts(presentations);
+  const noteMissingGemini = (name: string, windows: readonly ServerProviderUsageWindow[]) => {
+    for (const meter of missingGeminiMeters(windows)) {
+      notices.add(`${name} · ${meter.label}: ${resolve(msg("No limits reported."))}`);
+    }
+  };
+  for (const account of collectLimitAccounts(presentations)) {
+    if (account.driver === "antigravity") {
+      noteMissingGemini(account.displayName ?? "Antigravity", account.limits.windows);
+    }
+  }
   for (const presentation of presentations.values()) {
     const environmentLabel = presentation.entry.target.label;
     for (const provider of providersWithLimits(presentation.serverConfig?.providers ?? [])) {
       const limits = provider.usageLimits;
-      // A bare unsupported means the account has no limits; an external usage link shows its message.
+      const name = provider.displayName?.trim() || String(provider.driver);
+      if (
+        provider.driver === "antigravity" &&
+        limits?.windows.length === 0 &&
+        !limits.needsUsageAccess
+      ) {
+        noteMissingGemini(label(environmentLabel, name), []);
+      }
+      // Claude can authenticate a subscription while its usage probe returns no windows.
+      if (
+        provider.driver === "claudeAgent" &&
+        provider.auth.status === "authenticated" &&
+        limits?.unavailable?.reason === "unsupported" &&
+        !limits.unavailable.message &&
+        !limits.externalUsage
+      ) {
+        notices.add(`${label(environmentLabel, name)}: ${resolve(msg("No limits reported."))}`);
+        continue;
+      }
       if (
         limits?.unavailable?.reason === "unsupported" &&
         (!limits.unavailable.message || limits.externalUsage)
@@ -100,10 +130,16 @@ export function collectLimitNotices(
         continue;
       }
       const notice = limits ? limitsNotice(limits, resolve) : null;
-      const name = provider.displayName?.trim() || String(provider.driver);
       if (notice) notices.add(`${label(environmentLabel, name)}: ${notice}`);
     }
     for (const source of presentation.serverConfig?.usageLimitSources ?? []) {
+      for (const account of source.quotaAccounts ?? []) {
+        const provider = presentation.serverConfig?.providers.find(
+          (p) => p.instanceId === account.providerInstanceId,
+        );
+        if (provider?.driver === "antigravity")
+          noteMissingGemini(label(environmentLabel, account.label), account.windows);
+      }
       if (source.error) {
         notices.add(`${label(environmentLabel, source.label)}: ${source.error}`);
       } else if (source.accounts.length === 0 && source.unreadProviders?.length) {
