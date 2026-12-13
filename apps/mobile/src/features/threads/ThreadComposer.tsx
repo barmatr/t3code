@@ -715,6 +715,7 @@ export const ThreadComposer = function ThreadComposer(props: ThreadComposerProps
     // Only the expanded label can truncate; shrinking the icon-only control clips the icon.
     <View className={compactEditor.isExpanded ? "min-w-0 shrink" : "shrink-0"}>
       <ComposerModelControl
+        environmentId={props.environmentId}
         size={usesLargeControls ? "large" : "regular"}
         modelOption={currentModelOption}
         selection={currentModelSelection}

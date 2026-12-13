@@ -1,4 +1,6 @@
-import type { ModelSelection, ProviderDriverKind } from "@t3tools/contracts";
+import { useAtomValue } from "@effect/atom-react";
+import { instanceUsageReader } from "@t3tools/shared/usageLimits";
+import type { EnvironmentId, ModelSelection, ProviderDriverKind } from "@t3tools/contracts";
 import { useGT, useMessages } from "gt-react-native";
 import {
   buildTraitsTriggerDisplay,
@@ -7,10 +9,31 @@ import {
 } from "@t3tools/client-runtime/model-traits";
 import type { ModelOption } from "../lib/modelOptions";
 import { resolveProviderOptionDescriptors } from "../lib/providerOptions";
+import { environmentPresentations } from "../state/presentation";
+import { useNowMinuteMs } from "../lib/clock";
+import { SubscriptionUsageGauge } from "../features/threads/SubscriptionUsageGauge";
 import { ComposerInlineControl } from "./ComposerToolbar";
 import { ProviderIcon, ProviderInstanceIcon, providerInstanceNameLabel } from "./ProviderIcon";
 
+function SelectedModelUsage({
+  environmentId,
+  selection,
+}: {
+  environmentId: EnvironmentId;
+  selection: ModelSelection;
+}) {
+  const presentations = useAtomValue(environmentPresentations.presentationsWithProvidersAtom);
+  const now = useNowMinuteMs();
+  const usage = instanceUsageReader(presentations, now)(
+    environmentId,
+    selection.instanceId,
+    selection.model,
+  );
+  return <SubscriptionUsageGauge usedPercent={usage?.usedPercent ?? null} size={14} />;
+}
+
 export function ComposerModelControl(props: {
+  readonly environmentId: EnvironmentId;
   readonly modelOption: ModelOption | null;
   readonly selection: ModelSelection | null;
   readonly provider: ProviderDriverKind | undefined;
@@ -79,6 +102,12 @@ export function ComposerModelControl(props: {
           />
         )
       }
+      suffix={
+        props.selection ? (
+          <SelectedModelUsage environmentId={props.environmentId} selection={props.selection} />
+        ) : null
+      }
+      suffixWidth={14}
       label={shortLabel}
       subtitle={
         compactReasoning.length > 10
