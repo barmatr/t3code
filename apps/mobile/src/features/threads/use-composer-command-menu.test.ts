@@ -123,6 +123,29 @@ describe("mobile slash commands", () => {
   });
 });
 
+it("replaces only the trailing skill query in a multiline draft", () => {
+  const prefix = "First line\nSecond line\nThird line\nLast line\n";
+  const draftMessage = prefix + "/wri";
+  const text = prefix + "$writing-for-agents ";
+  expect(
+    resolveComposerCommandSelection({
+      draftMessage,
+      trigger: { rangeStart: prefix.length, rangeEnd: draftMessage.length },
+      item: {
+        id: "skill:writing-for-agents",
+        type: "skill",
+        skill: {
+          name: "writing-for-agents",
+          path: "/skills/writing-for-agents/SKILL.md",
+          enabled: true,
+        },
+        label: "Writing for Agents",
+        description: "",
+      },
+    }),
+  ).toEqual({ text, cursor: text.length });
+});
+
 describe("mobile model mentions", () => {
   const provider = (
     instanceId: string,

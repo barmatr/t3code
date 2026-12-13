@@ -26,6 +26,7 @@ import type { MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/cn";
 import type { ModelOption } from "../../lib/modelOptions";
 import { pullRequestStatus } from "../pull-requests/pullRequestStatus";
+import { MENU_ROW_HEIGHT, type composerMenuLayout } from "./composerMenuLayout";
 export type ComposerCommandItem =
   | {
       readonly id: string;
@@ -87,6 +88,7 @@ export type ComposerCommandItem =
     };
 
 interface ComposerCommandPopoverProps {
+  readonly layout: ReturnType<typeof composerMenuLayout>;
   readonly items: ReadonlyArray<ComposerCommandItem>;
   readonly triggerKind: ComposerTriggerKind | null;
   readonly isLoading: boolean;
@@ -196,7 +198,10 @@ const CommandRow = memo(function CommandRow(props: {
       accessibilityRole="button"
       onPress={props.onPress}
       className="flex-row items-center gap-2.5 border-border px-3.5 py-2.5 active:opacity-60"
-      style={{ borderBottomWidth: props.isLast ? 0 : StyleSheet.hairlineWidth }}
+      style={{
+        minHeight: MENU_ROW_HEIGHT,
+        borderBottomWidth: props.isLast ? 0 : StyleSheet.hairlineWidth,
+      }}
     >
       {props.item.type === "path" ? (
         <PierreEntryIcon path={props.item.path} kind={props.item.kind} size={16} />
@@ -250,8 +255,8 @@ export const ComposerCommandPopover = memo(function ComposerCommandPopover(
   const label = groupLabel(props.triggerKind, props.items, m);
 
   return (
-    <PopoverSurface>
-      {label ? (
+    <PopoverSurface style={{ maxHeight: props.layout.maxHeight }}>
+      {props.layout.showHeading && label ? (
         <View className="px-3.5 pt-2.5 pb-1">
           <Text className="text-3xs font-t3-bold tracking-[0.8px] uppercase text-foreground-muted">
             {label}
@@ -260,9 +265,9 @@ export const ComposerCommandPopover = memo(function ComposerCommandPopover(
       ) : null}
       {props.items.length > 0 ? (
         <ScrollView
-          className="max-h-[180px]"
+          style={{ maxHeight: props.layout.listHeight, flexShrink: 1 }}
+          pagingEnabled={props.layout.listHeight === MENU_ROW_HEIGHT}
           keyboardShouldPersistTaps="always"
-          showsVerticalScrollIndicator={false}
         >
           {props.items.map((item, index) => (
             <CommandRow

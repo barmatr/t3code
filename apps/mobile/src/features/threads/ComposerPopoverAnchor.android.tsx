@@ -3,8 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { View, type ViewInstance } from "react-native";
 
 import { useComposerPopoverHost } from "./ComposerPopoverHost";
-
-const COMPOSER_GAP = 8;
+import { COMPOSER_MENU_GAP } from "./composerMenuLayout";
 
 type Frame = { readonly x: number; readonly y: number; readonly width: number };
 
@@ -36,7 +35,7 @@ export function ComposerPopoverAnchor(props: { readonly children: ReactNode }) {
         <View
           pointerEvents="box-none"
           className="absolute top-0 justify-end"
-          style={{ left: frame.x, width: frame.width, height: frame.y - COMPOSER_GAP }}
+          style={{ left: frame.x, width: frame.width, height: frame.y - COMPOSER_MENU_GAP }}
         >
           <View
             onLayout={(event) => {
@@ -61,7 +60,14 @@ export function ComposerPopoverAnchor(props: { readonly children: ReactNode }) {
   );
 
   if (host === null) {
-    return <View className="absolute inset-x-0 bottom-full z-10 mb-2">{props.children}</View>;
+    return (
+      <View
+        className="absolute inset-x-0 bottom-full z-10"
+        style={{ marginBottom: COMPOSER_MENU_GAP }}
+      >
+        {props.children}
+      </View>
+    );
   }
 
   return (

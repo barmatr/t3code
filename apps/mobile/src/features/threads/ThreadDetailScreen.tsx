@@ -2002,6 +2002,14 @@ function ThreadDetailBody(
                             : gt`Ask anything`
                         }
                         contentMaxWidth={contentMaxWidth}
+                        menuViewportHeight={
+                          screenAreaHeight -
+                          navigationHeaderHeight -
+                          controlInsets.bottom -
+                          (keyboardStickyEnabled && liveKeyboardHeight > 0
+                            ? liveKeyboardHeight
+                            : composerBottomInset)
+                        }
                         draftControls={props.draftMode?.controls(draftViewportHeight)}
                         connectionState={props.connectionStateLabel}
                         environmentLabel={props.environmentLabel}
