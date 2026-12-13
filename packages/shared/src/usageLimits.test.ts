@@ -2196,7 +2196,7 @@ describe("instance usage, as the Usage screen shows it", () => {
       [other, presentation("VPS", [remoteE2, remoteE3])],
       [mac, presentation("Mac", [local])],
     ]);
-    expect(collectLimitNotices(views)).toEqual(["VPS · E2-externe: No limits reported."]);
+    expect(collectLimitNotices(views)).toEqual(["VPS · Claude · E2-externe: No limits reported."]);
     expect(collectLimitAccounts(views).map((a) => a.displayName)).toEqual(["E3-externe", "EMAX"]);
     expect(instanceUsageReader(views, now)(other, remoteE2.instanceId)).toBeNull();
   });
