@@ -21674,11 +21674,18 @@
   "1c882890d60a10ff": "Restaure",
   "978ddc74c8ebe025": ["+", ["percent"], " % du quota"],
   "1d276746d73a51bd": "Utilisation du crédit de réinitialisation…",
-  "06ec0d8964fa64d8": [["name"], " : ", ["remaining"], " % restant"],
+  "ad00d34677359165": [["name"], " : ", ["remaining"], " % restant, ", ["used"], " % utilisé"],
   "a8a79aa2f38c0d46": "Segment",
   "6bbf019322d4310a": "Plafond de 0 $",
   "809a44f7d19a7a67": "Gérer l’utilisation",
-  "a00e74aaa421c524": "restant",
+  "b992d6b715741d82": [
+    "restant · ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " % utilisé"
+  ],
   "79dc57b3b1a40f91": [
     {
       "t": "span",

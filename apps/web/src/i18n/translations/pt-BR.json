@@ -21583,11 +21583,18 @@
   "1c882890d60a10ff": "Restaura",
   "978ddc74c8ebe025": ["+", ["percent"], "% do total"],
   "1d276746d73a51bd": "Usando crédito de redefinição…",
-  "06ec0d8964fa64d8": [["name"], ": ", ["remaining"], "% restante"],
+  "ad00d34677359165": [["name"], ": ", ["remaining"], "% restante, ", ["used"], "% usado"],
   "a8a79aa2f38c0d46": "Segmento",
   "6bbf019322d4310a": "Limite de $0",
   "809a44f7d19a7a67": "Gerenciar uso",
-  "a00e74aaa421c524": "restante",
+  "b992d6b715741d82": [
+    "restante · ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "% usado"
+  ],
   "79dc57b3b1a40f91": [
     {
       "t": "span",

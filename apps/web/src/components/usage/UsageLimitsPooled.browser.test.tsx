@@ -103,3 +103,43 @@ describe("UsageLimitsPooled next refill", () => {
     await expect.element(screen.getByText(/^↻ \+\d+%$/)).not.toBeInTheDocument();
   });
 });
+
+describe("UsageLimitsPooled reads like the model picker's ring", () => {
+  it("says what is left, then what is used, and colors each bar by what is used", async () => {
+    function claude(instanceId: string, displayName: string, usedPercent: number): ServerProvider {
+      return {
+        ...managedChatGpt(instanceId, displayName),
+        driver: ProviderDriverKind.make("claudeAgent"),
+        accentColor: "#22c55e",
+        usageLimits: {
+          checkedAt,
+          windows: [{ id: "weekly", label: "Weekly", kind: "weekly", usedPercent }],
+        },
+      };
+    }
+    const presentations = new Map([
+      [
+        EnvironmentId.make("desk"),
+        {
+          entry: { target: { label: "Desk" } },
+          serverConfig: {
+            providers: [claude("emax", "EMAX", 94), claude("e3", "E3externe", 31)],
+          },
+        },
+      ],
+    ]);
+    await using screen = await render(
+      <UsageLimitsPooled presentations={presentations} now={Date.parse(checkedAt)} />,
+    );
+
+    await expect.element(screen.getByText(/^left · \d+% used$/)).toBeVisible();
+    const nearlySpent = screen.getByRole("button", { name: /^EMAX: 6% left, 94% used/ });
+    await expect.element(nearlySpent).toBeInTheDocument();
+    expect(nearlySpent.element().querySelector(".bg-current")?.classList).toContain("text-red-500");
+    const barelyUsed = screen.getByRole("button", { name: /^E3externe: 69% left, 31% used/ });
+    expect(barelyUsed.element().querySelector(".bg-current")?.classList).toContain(
+      "text-green-500",
+    );
+    expect(nearlySpent.element().textContent).toContain("6% left · 94% used");
+  });
+});

@@ -21448,11 +21448,18 @@
   "1c882890d60a10ff": "Återställer",
   "978ddc74c8ebe025": ["+", ["percent"], " % av poolen"],
   "1d276746d73a51bd": "Använder återställningskredit…",
-  "06ec0d8964fa64d8": [["name"], ": ", ["remaining"], " % kvar"],
+  "ad00d34677359165": [["name"], ": ", ["remaining"], " % kvar, ", ["used"], " % använt"],
   "a8a79aa2f38c0d46": "Segment",
   "6bbf019322d4310a": "Tak på 0 $",
   "809a44f7d19a7a67": "Hantera användning",
-  "a00e74aaa421c524": "kvar",
+  "b992d6b715741d82": [
+    "kvar · ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " % använt"
+  ],
   "79dc57b3b1a40f91": [
     {
       "t": "span",

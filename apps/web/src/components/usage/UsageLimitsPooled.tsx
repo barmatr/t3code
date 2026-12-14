@@ -31,6 +31,7 @@ import { ensureLocalApi } from "../../localApi";
 import { usePrimarySettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
+import { usageToneClass } from "../chat/ModelUsageRing";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { providerClients } from "../settings/providerDriverMeta";
 import { RedactedSensitiveText } from "../settings/RedactedSensitiveText";
@@ -369,6 +370,7 @@ function SegmentTriggers({
   const popover = use(SegmentPopoverContext) ?? undefined;
   const payload: SegmentPayload = { account, window, reset, redeem };
   const remaining = remainingPercent(window);
+  const used = 100 - remaining;
   const timeLeft = paceRemainingPercent(window, now);
   const [segmentRef, paceMark] = usePaceMark(timeLeft);
   const m = useMessages();
@@ -377,7 +379,7 @@ function SegmentTriggers({
   const credits = account.limits.resetCredits?.availableCount ?? 0;
   const gt = useGT();
   const segmentLabel = [
-    gt`${{ name: account.displayName ?? (account.email ? accountInitials(account.email) : account.driver) }}: ${{ remaining }}% left`,
+    gt`${{ name: account.displayName ?? (account.email ? accountInitials(account.email) : account.driver) }}: ${{ remaining }}% left, ${{ used }}% used`,
     resetsIn,
     timeLeft === null ? null : gt`${{ timeLeft }}% of the window left`,
     credits
@@ -404,7 +406,7 @@ function SegmentTriggers({
             type="button"
             style={{ gridColumn: index, gridRow: 1, ...paceMark?.gappedTrack }}
             aria-label={segmentLabel}
-            className="relative h-5 min-w-0 cursor-pointer rounded-md bg-muted text-start outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background data-[popup-open]:ring-1 data-[popup-open]:ring-inset data-[popup-open]:ring-border @2xl/pool:h-8"
+            className="@container/segment relative h-5 min-w-0 cursor-pointer rounded-md bg-muted text-start outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background data-[popup-open]:ring-1 data-[popup-open]:ring-inset data-[popup-open]:ring-border @2xl/pool:h-8"
           />
         }
       >
@@ -413,8 +415,11 @@ function SegmentTriggers({
           <div className="absolute inset-0" style={paceMark?.gap}>
             <div
               aria-hidden
-              className="absolute inset-y-0 left-0 rounded-md opacity-35"
-              style={{ width: `${remaining}%`, backgroundColor: color }}
+              className={cn(
+                "absolute inset-y-0 left-0 rounded-md bg-current opacity-35",
+                usageToneClass(used),
+              )}
+              style={{ width: `${remaining}%` }}
             />
             {remaining < 100 && reset && refillPercent > 0 ? (
               <div
@@ -453,7 +458,7 @@ function SegmentTriggers({
           {/* A single-account bar repeats the headline percentage. */}
           {showAccountName ? (
             <span className="shrink-0 font-semibold text-foreground tabular-nums">
-              {remaining}%
+              <LeftThenUsed remaining={remaining} compact />
             </span>
           ) : null}
           {resetsIn || credits ? (
@@ -476,19 +481,39 @@ function SegmentTriggers({
           ) : null}
         </div>
       </PopoverTrigger>
-      <LegendRow payload={payload} color={color} now={now} index={index} />
+      <LegendRow payload={payload} now={now} index={index} />
+    </>
+  );
+}
+
+/**
+ * Left first, then used, as the model picker's ring counts it. A segment too narrow for both keeps
+ * the account name and refill time, and drops the used share its color already shows.
+ */
+function LeftThenUsed({
+  remaining,
+  compact = false,
+}: {
+  readonly remaining: number;
+  readonly compact?: boolean;
+}) {
+  const gt = useGT();
+  return (
+    <>
+      {gt`${{ remaining }}% left`}
+      <span className={compact ? "hidden @3xs/segment:inline" : undefined}>
+        {` · ${gt`${{ used: 100 - remaining }}% used`}`}
+      </span>
     </>
   );
 }
 
 function LegendRow({
   payload,
-  color,
   now,
   index,
 }: {
   readonly payload: SegmentPayload;
-  readonly color: string;
   readonly now: number;
   readonly index: number;
 }) {
@@ -510,14 +535,18 @@ function LegendRow({
       <span className="relative inline-flex size-4 shrink-0 items-center justify-center rounded-sm text-3xs leading-none font-semibold text-foreground/80 tabular-nums">
         <span
           aria-hidden
-          className="absolute inset-0 rounded-sm opacity-35"
-          style={{ backgroundColor: color }}
+          className={cn(
+            "absolute inset-0 rounded-sm bg-current opacity-35",
+            usageToneClass(100 - remaining),
+          )}
         />
         <span className="sr-only">{`${gt`Segment`} `}</span>
         <span className="relative">{index}</span>
       </span>
       <AccountName account={account} className="min-w-0 truncate font-medium text-foreground" />
-      <span className="shrink-0 font-semibold text-foreground tabular-nums">{remaining}%</span>
+      <span className="shrink-0 font-semibold text-foreground tabular-nums">
+        <LeftThenUsed remaining={remaining} />
+      </span>
       <span className="ms-auto flex shrink-0 items-center gap-1.5 text-2xs text-muted-foreground tabular-nums">
         {resetsIn ?? ""}
         {credits ? (
@@ -611,7 +640,7 @@ function PoolWindowCard({
   const m = useMessages();
   const nextRefill = pool.resets.find((reset) => reset.at > now && reset.restoresPercent > 0);
   return (
-    <div className="grid items-center gap-x-6 gap-y-3 rounded-lg border border-border/60 p-4 md:grid-cols-[11rem_minmax(0,1fr)]">
+    <div className="grid items-center gap-x-6 gap-y-3 rounded-lg border border-border/60 p-4 md:grid-cols-[13rem_minmax(0,1fr)]">
       <div className="flex flex-col gap-1">
         {label !== null ? (
           <span className="text-sm font-medium text-foreground">{label ?? pool.label}</span>
@@ -621,8 +650,10 @@ function PoolWindowCard({
             {pool.remainingPercent}%
           </span>
           <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-            <span>
-              <T context="remaining usage percentage">left</T>
+            <span className="whitespace-nowrap tabular-nums">
+              <T context="remaining usage percentage, then the used share">
+                left · <Var>{100 - pool.remainingPercent}</Var>% used
+              </T>
             </span>
             {pool.pace ? <PaceIcon pace={pool.pace} /> : null}
           </span>

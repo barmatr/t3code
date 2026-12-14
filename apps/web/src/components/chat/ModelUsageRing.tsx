@@ -31,8 +31,11 @@ export function useInstanceUsage(
     environmentId === null ? null : read(environmentId, instanceId, model ?? null);
 }
 
-/** Same thresholds and colors as T4 Mobile's ring. */
-function toneClass(usedPercent: number): string {
+/**
+ * Same thresholds and colors as T4 Mobile's ring. The Usage screen's bars share it, so a pool
+ * reads the same there as in the model picker; it sets `currentColor`.
+ */
+export function usageToneClass(usedPercent: number): string {
   if (usedPercent > 75) return "text-red-500";
   return usedPercent > 50 ? "text-amber-500" : "text-green-500";
 }
@@ -116,7 +119,7 @@ export const ModelUsageRing = memo(function ModelUsageRing(props: {
           r={radius}
           fill="none"
           stroke="currentColor"
-          className={toneClass(usedPercent)}
+          className={usageToneClass(usedPercent)}
           strokeWidth={strokeWidth}
           strokeDasharray={`${filled} ${circumference}`}
           strokeLinecap="butt"
