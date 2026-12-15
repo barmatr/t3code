@@ -21290,14 +21290,7 @@
   "a8a79aa2f38c0d46": "Segment",
   "6bbf019322d4310a": "$0 cap",
   "809a44f7d19a7a67": "Manage usage",
-  "b992d6b715741d82": [
-    "left · ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "% used"
-  ],
+  "f466b90b4c4631ac": "used",
   "79dc57b3b1a40f91": [
     {
       "t": "span",

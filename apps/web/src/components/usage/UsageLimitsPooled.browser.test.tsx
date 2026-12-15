@@ -105,7 +105,7 @@ describe("UsageLimitsPooled next refill", () => {
 });
 
 describe("UsageLimitsPooled reads like the model picker's ring", () => {
-  it("says what is left, then what is used, and colors each bar by what is used", async () => {
+  it("fills each bar with what is used, says only what is used, and colors it by use", async () => {
     function claude(instanceId: string, displayName: string, usedPercent: number): ServerProvider {
       return {
         ...managedChatGpt(instanceId, displayName),
@@ -132,14 +132,18 @@ describe("UsageLimitsPooled reads like the model picker's ring", () => {
       <UsageLimitsPooled presentations={presentations} now={Date.parse(checkedAt)} />,
     );
 
-    await expect.element(screen.getByText(/^left · \d+% used$/)).toBeVisible();
+    await expect.element(screen.getByText("used", { exact: true })).toBeVisible();
     const nearlySpent = screen.getByRole("button", { name: /^EMAX: 6% left, 94% used/ });
     await expect.element(nearlySpent).toBeInTheDocument();
-    expect(nearlySpent.element().querySelector(".bg-current")?.classList).toContain("text-red-500");
+    const nearlySpentFill = nearlySpent.element().querySelector<HTMLElement>(".bg-current");
+    expect(nearlySpentFill?.style.width).toBe("94%");
+    expect(nearlySpentFill?.classList).toContain("text-red-500");
+    expect(nearlySpent.element().textContent).toContain("94% used");
     const barelyUsed = screen.getByRole("button", { name: /^E3externe: 69% left, 31% used/ });
-    expect(barelyUsed.element().querySelector(".bg-current")?.classList).toContain(
-      "text-green-500",
-    );
-    expect(nearlySpent.element().textContent).toContain("6% left · 94% used");
+    const barelyUsedFill = barelyUsed.element().querySelector<HTMLElement>(".bg-current");
+    expect(barelyUsedFill?.style.width).toBe("31%");
+    expect(barelyUsedFill?.classList).toContain("text-green-500");
+    expect(screen.container.textContent).toContain("EMAX94% used");
+    expect(screen.container.textContent).not.toContain("left");
   });
 });

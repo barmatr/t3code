@@ -14,7 +14,6 @@ import {
 } from "@t3tools/shared/usageLimits";
 import { T, Var, useGT, useMessages, plural, part } from "gt-react";
 import type { Popover as PopoverPrimitive } from "@base-ui/react/popover";
-import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import { AlertTriangleIcon, ExternalLinkIcon, TicketIcon } from "lucide-react";
 import {
   createContext,
@@ -39,7 +38,7 @@ import { Button } from "../ui/button";
 import { OpenAI } from "../Icons";
 import { Alert, AlertTitle } from "../ui/alert";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
-import { PaceIcon, ResetCreditDialog, barColor, usePaceMark, useResetCredit } from "./UsageLimits";
+import { PaceIcon, ResetCreditDialog, usePaceMark, useResetCredit } from "./UsageLimits";
 import {
   collectExternalUsageLinks,
   collectLimitNotices,
@@ -309,7 +308,6 @@ function PoolSegment({
   readonly window: LimitPoolMember["window"];
   readonly reset: LimitPoolWindow["resets"][number] | undefined;
   readonly refillPercent: number;
-  readonly color: string;
   readonly now: number;
   readonly index: number;
   readonly showAccountName: boolean;
@@ -356,13 +354,11 @@ function SegmentTriggers({
   reset,
   redeem,
   refillPercent,
-  color,
   now,
   index,
   showAccountName,
 }: SegmentPayload & {
   readonly refillPercent: number;
-  readonly color: string;
   readonly now: number;
   readonly index: number;
   readonly showAccountName: boolean;
@@ -372,7 +368,9 @@ function SegmentTriggers({
   const remaining = remainingPercent(window);
   const used = 100 - remaining;
   const timeLeft = paceRemainingPercent(window, now);
-  const [segmentRef, paceMark] = usePaceMark(timeLeft);
+  // The bar fills with what is used, so even spending sits where the elapsed share of the window ends.
+  const [segmentRef, paceMark] = usePaceMark(timeLeft === null ? null : 100 - timeLeft);
+  const refunded = reset ? Math.min(used, refillPercent) : 0;
   const m = useMessages();
   const resetsIn = formatResetsIn(window, now, m);
   const refillIn = formatResetsIn(window, now, m, "refill");
@@ -419,16 +417,18 @@ function SegmentTriggers({
                 "absolute inset-y-0 left-0 rounded-md bg-current opacity-35",
                 usageToneClass(used),
               )}
-              style={{ width: `${remaining}%` }}
+              style={{ width: `${used}%` }}
             />
-            {remaining < 100 && reset && refillPercent > 0 ? (
+            {/* Hatches the end of the used share that the next refill gives back. */}
+            {refunded > 0 ? (
               <div
                 aria-hidden
-                className="absolute inset-y-0 right-0 opacity-20"
+                className={cn("absolute inset-y-0 opacity-40", usageToneClass(used))}
                 style={{
-                  width: `${Math.min(100 - remaining, refillPercent)}%`,
+                  left: `${used - refunded}%`,
+                  width: `${refunded}%`,
                   // A bare 45° gradient repeats every 5√2px, so some stripes rasterize thinner; a whole-pixel tile doesn't.
-                  backgroundImage: `repeating-linear-gradient(135deg, transparent 0 1px, ${color} 1px 2px, transparent 2px 50%)`,
+                  backgroundImage: `repeating-linear-gradient(135deg, transparent 0 1px, currentColor 1px 2px, transparent 2px 50%)`,
                   backgroundSize: "7px 7px",
                 }}
               />
@@ -458,7 +458,7 @@ function SegmentTriggers({
           {/* A single-account bar repeats the headline percentage. */}
           {showAccountName ? (
             <span className="shrink-0 font-semibold text-foreground tabular-nums">
-              <LeftThenUsed remaining={remaining} compact />
+              {gt`${{ used }}% used`}
             </span>
           ) : null}
           {resetsIn || credits ? (
@@ -482,28 +482,6 @@ function SegmentTriggers({
         </div>
       </PopoverTrigger>
       <LegendRow payload={payload} now={now} index={index} />
-    </>
-  );
-}
-
-/**
- * Left first, then used, as the model picker's ring counts it. A segment too narrow for both keeps
- * the account name and refill time, and drops the used share its color already shows.
- */
-function LeftThenUsed({
-  remaining,
-  compact = false,
-}: {
-  readonly remaining: number;
-  readonly compact?: boolean;
-}) {
-  const gt = useGT();
-  return (
-    <>
-      {gt`${{ remaining }}% left`}
-      <span className={compact ? "hidden @3xs/segment:inline" : undefined}>
-        {` · ${gt`${{ used: 100 - remaining }}% used`}`}
-      </span>
     </>
   );
 }
@@ -545,7 +523,7 @@ function LegendRow({
       </span>
       <AccountName account={account} className="min-w-0 truncate font-medium text-foreground" />
       <span className="shrink-0 font-semibold text-foreground tabular-nums">
-        <LeftThenUsed remaining={remaining} />
+        {gt`${{ used: 100 - remaining }}% used`}
       </span>
       <span className="ms-auto flex shrink-0 items-center gap-1.5 text-2xs text-muted-foreground tabular-nums">
         {resetsIn ?? ""}
@@ -575,15 +553,7 @@ function LegendRow({
   );
 }
 
-function PoolBar({
-  pool,
-  color,
-  now,
-}: {
-  readonly pool: LimitPoolWindow;
-  readonly color: string;
-  readonly now: number;
-}) {
+function PoolBar({ pool, now }: { readonly pool: LimitPoolWindow; readonly now: number }) {
   const restores = new Map(pool.resets.map((reset) => [reset.member.account.key, reset]));
   const gt = useGT();
   return (
@@ -600,7 +570,6 @@ function PoolBar({
               window={member.window}
               reset={restores.get(member.account.key)}
               refillPercent={member.refillPercent}
-              color={normalizeProviderAccentColor(member.account.accentColor) ?? color}
               now={now}
               index={position + 1}
               showAccountName={pool.columns.length > 1}
@@ -626,13 +595,11 @@ function PoolBar({
 
 function PoolWindowCard({
   pool,
-  color,
   now,
   label,
   description,
 }: {
   readonly pool: LimitPoolWindow;
-  readonly color: string;
   readonly now: number;
   readonly label?: string | null | undefined;
   readonly description?: string | undefined;
@@ -640,20 +607,18 @@ function PoolWindowCard({
   const m = useMessages();
   const nextRefill = pool.resets.find((reset) => reset.at > now && reset.restoresPercent > 0);
   return (
-    <div className="grid items-center gap-x-6 gap-y-3 rounded-lg border border-border/60 p-4 md:grid-cols-[13rem_minmax(0,1fr)]">
+    <div className="grid items-center gap-x-6 gap-y-3 rounded-lg border border-border/60 p-4 md:grid-cols-[11rem_minmax(0,1fr)]">
       <div className="flex flex-col gap-1">
         {label !== null ? (
           <span className="text-sm font-medium text-foreground">{label ?? pool.label}</span>
         ) : null}
         <span className="flex items-baseline gap-2">
           <span className="text-3xl font-semibold text-foreground tabular-nums">
-            {pool.remainingPercent}%
+            {100 - pool.remainingPercent}%
           </span>
           <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-            <span className="whitespace-nowrap tabular-nums">
-              <T context="remaining usage percentage, then the used share">
-                left · <Var>{100 - pool.remainingPercent}</Var>% used
-              </T>
+            <span className="whitespace-nowrap">
+              <T context="used share of the usage window">used</T>
             </span>
             {pool.pace ? <PaceIcon pace={pool.pace} /> : null}
           </span>
@@ -669,7 +634,7 @@ function PoolWindowCard({
           </span>
         ) : null}
       </div>
-      <PoolBar pool={pool} color={color} now={now} />
+      <PoolBar pool={pool} now={now} />
       {description ? (
         <p className="text-xs text-muted-foreground md:col-span-2">{description}</p>
       ) : null}
@@ -678,7 +643,6 @@ function PoolWindowCard({
 }
 
 function PoolSection({ pool, now }: { readonly pool: LimitPool; readonly now: number }) {
-  const color = barColor(pool.driver);
   const label = providerClients.get(pool.driver)?.label ?? String(pool.driver);
   const windows = displayLimitWindows(pool);
   const m = useMessages();
@@ -701,7 +665,6 @@ function PoolSection({ pool, now }: { readonly pool: LimitPool; readonly now: nu
           <PoolWindowCard
             key={`${window.kind}:${window.id}`}
             pool={window}
-            color={color}
             now={now}
             label={details?.label}
             description={details?.description}
@@ -772,7 +735,7 @@ export function UsageLimitsPooled({
                   >
                     <span>{window.label}</span>
                     <span>
-                      {gt`${{ remaining: remainingPercent(window) }}% left`}
+                      {gt`${{ used: 100 - remainingPercent(window) }}% used`}
                       {reset ? ` · ${reset}` : ""}
                     </span>
                   </div>

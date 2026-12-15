@@ -21563,14 +21563,7 @@
   "a8a79aa2f38c0d46": "Segmento",
   "6bbf019322d4310a": "Límite de 0 $",
   "809a44f7d19a7a67": "Gestionar uso",
-  "b992d6b715741d82": [
-    "restante · usado ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "%"
-  ],
+  "f466b90b4c4631ac": "usado",
   "79dc57b3b1a40f91": [
     {
       "t": "span",
