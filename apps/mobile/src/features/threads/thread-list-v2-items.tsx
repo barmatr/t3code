@@ -99,6 +99,12 @@ import {
 } from "./threadListV2";
 import { QueuedMessageIcon } from "./queued-message-icon";
 import { shouldRecedeThreadRow } from "./thread-row-emphasis";
+import {
+  resolveThreadTemperature,
+  threadColdAtMs,
+  threadEmberEndsAtMs,
+} from "./thread-temperature";
+import { ThreadTemperatureMarker } from "./thread-temperature-marker";
 import { ThreadSearchMatchExcerpt } from "./thread-search-match";
 import {
   ThreadHostPressureIcon,
@@ -1085,7 +1091,10 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     ...statusEntry,
     label: statusEntry.label === null ? null : m(statusEntry.label),
   };
-  const recede = shouldRecedeThreadRow({ status, selected });
+  const emberNowMs = useNowAfter(threadEmberEndsAtMs(thread));
+  const coldNowMs = useNowAfter(threadColdAtMs(thread));
+  const temperature = resolveThreadTemperature(thread, status, Math.max(emberNowMs, coldNowMs));
+  const recede = shouldRecedeThreadRow({ temperature, selected });
   const pendingSync = useAtomValue(
     threadEnvironment.pendingSyncAtom(thread.environmentId),
     (threads) => threads.has(thread.id),
@@ -1115,10 +1124,21 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     },
     m,
   );
-  const rowAccessibilityLabel =
-    hostPressure === null
-      ? baseAccessibilityLabel
-      : `${baseAccessibilityLabel}, ${hostPressure.title}`;
+  const temperatureLabel =
+    temperature === "hot"
+      ? gt({ context: "thread row marker, an agent reply not read yet" })`New reply`
+      : temperature === "ember"
+        ? gt({ context: "thread row marker, a reply read within the hour" })`Recent reply`
+        : temperature === "cold"
+          ? gt({ context: "thread row marker, untouched for days" })`Cold thread`
+          : null;
+  const rowAccessibilityLabel = [
+    baseAccessibilityLabel,
+    temperatureLabel,
+    hostPressure === null ? null : hostPressure.title,
+  ]
+    .filter((part) => part !== null)
+    .join(", ");
 
   const visitThread = useAtomCommand(threadEnvironment.visit, { reportFailure: false });
   const markThreadUnread = useAtomCommand(threadEnvironment.markUnread, { reportFailure: false });
@@ -1687,9 +1707,17 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
     title: thread.title,
     titleClassName: cn(
       "text-base",
-      !recede && "font-t3-medium",
+      temperature === "hot" ? "font-t3-bold" : !recede && "font-t3-medium",
       selected ? selectedThreadRowColors.foregroundClassName : rowAppearance.foregroundClassName,
       isRegeneratingTitle && "opacity-55",
+    ),
+    titleMarker: (
+      <ThreadTemperatureMarker
+        temperature={temperature}
+        flameKey={`${thread.environmentId}:${thread.id}:${thread.latestRun?.completedAt ?? ""}`}
+        lineHeight={metrics.titleLineHeight}
+        mutedTintClassName={rowAppearance.mutedIconTintClassName}
+      />
     ),
     project: props.project,
     branch: thread.branch,
@@ -1866,7 +1894,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
             sidebarPane && "px-3",
           )}
         >
-          <View className="min-w-0 flex-1">{cardContent}</View>
+          <View className="min-w-0 flex-1">{fadedCardContent}</View>
         </View>
       </RowPressable>
     );
@@ -1952,6 +1980,8 @@ export interface ThreadRowItemContent {
   readonly environmentId: EnvironmentId;
   readonly title: string;
   readonly titleClassName: string;
+  /** Sits before the title on its first line. */
+  readonly titleMarker?: ReactNode;
   readonly project:
     | (Pick<
         ComponentProps<typeof ProjectFavicon>,
@@ -1994,8 +2024,8 @@ export function threadRowItemNode(
 ): ReactNode {
   const { metrics, tone, project, pr, agents } = content;
   switch (token.id) {
-    case "title":
-      return (
+    case "title": {
+      const title = (
         <Text
           className={content.titleClassName}
           numberOfLines={token.form === "truncate" ? 1 : 2}
@@ -2004,6 +2034,15 @@ export function threadRowItemNode(
           {content.title}
         </Text>
       );
+      return content.titleMarker ? (
+        <View className="min-w-0 flex-row items-start gap-1.5">
+          {content.titleMarker}
+          <View className="min-w-0 shrink">{title}</View>
+        </View>
+      ) : (
+        title
+      );
+    }
     case "projectIcon":
       return project ? (
         <View className="justify-center" style={{ height: metrics.titleLineHeight }}>

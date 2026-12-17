@@ -88,6 +88,7 @@ import {
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
+import { ThreadListFlameContext } from "./thread-temperature-marker";
 
 type SidebarListItem =
   | ThreadListV2ListItem
@@ -123,7 +124,9 @@ export function ThreadNavigationSidebar(props: ThreadNavigationSidebarProps) {
   return (
     <ThreadPrDemandProvider visible={props.visible}>
       <WorkspaceSidebarColumn width={props.width}>
-        <ThreadNavigationSidebarPane {...props} />
+        <ThreadListFlameContext value={{ listKey: "sidebar", visible: props.visible }}>
+          <ThreadNavigationSidebarPane {...props} />
+        </ThreadListFlameContext>
       </WorkspaceSidebarColumn>
     </ThreadPrDemandProvider>
   );
