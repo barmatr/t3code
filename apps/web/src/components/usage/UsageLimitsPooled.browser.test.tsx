@@ -147,3 +147,66 @@ describe("UsageLimitsPooled reads like the model picker's ring", () => {
     expect(screen.container.textContent).not.toContain("left");
   });
 });
+
+describe("UsageLimitsPooled pace tick", () => {
+  it("stops short of a percentage it lands on, so the figure stays whole", async () => {
+    const now = Date.parse(checkedAt);
+    function codex(instanceId: string, usedPercent: number, resetsInHours: number): ServerProvider {
+      return {
+        ...managedChatGpt(instanceId, instanceId),
+        usageLimits: {
+          checkedAt,
+          windows: [
+            {
+              id: "weekly",
+              label: "Weekly",
+              kind: "weekly",
+              usedPercent,
+              windowDurationMins: 7 * 24 * 60,
+              resetsAt: new Date(now + resetsInHours * 3_600_000).toISOString(),
+            },
+          ],
+          resetCredits: { availableCount: 1 },
+        },
+      };
+    }
+    const presentations = new Map([
+      [
+        EnvironmentId.make("desk"),
+        {
+          entry: { target: { label: "Desk" } },
+          serverConfig: {
+            // Three narrow bars early in the week, as in the report: 40%, 39% and 32% elapsed.
+            providers: [
+              codex("EMAX", 38, 100),
+              codex("E2externe", 2, 102),
+              codex("E3externe", 5, 114),
+            ],
+          },
+        },
+      ],
+    ]);
+    const container = document.createElement("div");
+    container.style.width = "1000px";
+    await using screen = await render(
+      <UsageLimitsPooled presentations={presentations} now={now} />,
+      { container },
+    );
+
+    const bar = screen.getByRole("button", { name: /^E3externe: 95% left, 5% used/ });
+    const percent = bar.getByText("5% used", { exact: true });
+    await expect.element(percent).toBeVisible();
+    const figure = percent.element().getBoundingClientRect();
+    const ticks = [...bar.element().querySelectorAll<HTMLElement>("[data-pace-tick]")].map((tick) =>
+      tick.getBoundingClientRect(),
+    );
+    expect(ticks.length).toBeGreaterThan(0);
+    for (const tick of ticks) {
+      const middle = tick.left + tick.width / 2;
+      expect(middle).toBeGreaterThan(figure.left);
+      expect(middle).toBeLessThan(figure.right);
+      expect(tick.height).toBeGreaterThan(2);
+      expect(tick.bottom <= figure.top || tick.top >= figure.bottom).toBe(true);
+    }
+  });
+});

@@ -27,6 +27,7 @@ import {
 } from "react";
 
 import { ensureLocalApi } from "../../localApi";
+import { observeResize } from "../../lib/observeResize";
 import { usePrimarySettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
@@ -348,6 +349,47 @@ function RedeemableSegment({
   );
 }
 
+/**
+ * The vertical span of the bar's text that the pace tick at `at` percent would cross, so the tick
+ * can stop short of it and never strike a label through. Null when it crosses none.
+ */
+function usePaceTickCut(at: number | null) {
+  const [row, setRow] = useState<HTMLElement | null>(null);
+  const [cut, setCut] = useState<{ readonly top: number; readonly bottom: number } | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- measures the rendered labels against the tick before paint, and again as the bar or a label resizes
+  useLayoutEffect(() => {
+    if (!row || at === null) return;
+    const measure = () => {
+      const box = row.getBoundingClientRect();
+      // Client rects scale with CSS zoom, the tick's styles do not.
+      const scale = box.height > 0 ? row.offsetHeight / box.height : 0;
+      const width = row.offsetWidth;
+      // Same clamp as the tick's own position; the margin also covers the gap between two labels.
+      const x = Math.min(Math.max(3, (at / 100) * width), width - 3);
+      let top = Infinity;
+      let bottom = -Infinity;
+      for (const label of row.children) {
+        const rect = label.getBoundingClientRect();
+        const [left, right] = [(rect.left - box.left) * scale, (rect.right - box.left) * scale];
+        if (rect.width === 0 || x < left - 4 || x > right + 4) continue;
+        top = Math.min(top, (rect.top - box.top) * scale);
+        bottom = Math.max(bottom, (rect.bottom - box.top) * scale);
+      }
+      setCut((previous) =>
+        top >= bottom
+          ? null
+          : previous?.top === top && previous.bottom === bottom
+            ? previous
+            : { top, bottom },
+      );
+    };
+    measure();
+    // A label's width follows its text, so observing the labels also catches a changed figure.
+    return observeResize([row, ...row.children], measure);
+  }, [row, at]);
+  return [setRow, at === null ? null : cut] as const;
+}
+
 function SegmentTriggers({
   account,
   window,
@@ -369,12 +411,14 @@ function SegmentTriggers({
   const used = 100 - remaining;
   const timeLeft = paceRemainingPercent(window, now);
   // The bar fills with what is used, so even spending sits where the elapsed share of the window ends.
-  const [segmentRef, paceMark] = usePaceMark(timeLeft === null ? null : 100 - timeLeft);
+  const elapsed = timeLeft === null ? null : 100 - timeLeft;
+  const [segmentRef, paceMark] = usePaceMark(elapsed);
   const refunded = reset ? Math.min(used, refillPercent) : 0;
   const m = useMessages();
   const resetsIn = formatResetsIn(window, now, m);
   const refillIn = formatResetsIn(window, now, m, "refill");
   const credits = account.limits.resetCredits?.availableCount ?? 0;
+  const [textRowRef, tickCut] = usePaceTickCut(paceMark ? elapsed : null);
   const gt = useGT();
   const segmentLabel = [
     gt`${{ name: account.displayName ?? (account.email ? accountInitials(account.email) : account.driver) }}: ${{ remaining }}% left, ${{ used }}% used`,
@@ -435,9 +479,25 @@ function SegmentTriggers({
             ) : null}
           </div>
         </div>
-        {paceMark ? (
+        {paceMark && tickCut ? (
+          <>
+            <span
+              aria-hidden
+              data-pace-tick
+              className="absolute top-0.5 w-0.5 -translate-x-1/2 rounded-full bg-foreground"
+              style={{ ...paceMark.tick, height: Math.max(0, tickCut.top - 2) }}
+            />
+            <span
+              aria-hidden
+              data-pace-tick
+              className="absolute bottom-0.5 w-0.5 -translate-x-1/2 rounded-full bg-foreground"
+              style={{ ...paceMark.tick, top: tickCut.bottom }}
+            />
+          </>
+        ) : paceMark ? (
           <span
             aria-hidden
+            data-pace-tick
             className="absolute inset-y-0.5 w-0.5 -translate-x-1/2 rounded-full bg-foreground"
             style={paceMark.tick}
           />
@@ -448,7 +508,10 @@ function SegmentTriggers({
         >
           {index}
         </span>
-        <div className="relative hidden h-full min-w-0 items-center gap-1.5 overflow-hidden rounded-md px-2 text-xs @2xl/pool:flex">
+        <div
+          ref={textRowRef}
+          className="relative hidden h-full min-w-0 items-center gap-1.5 overflow-hidden rounded-md px-2 text-xs @2xl/pool:flex"
+        >
           {showAccountName ? (
             <AccountName
               account={account}
