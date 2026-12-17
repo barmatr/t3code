@@ -25,6 +25,8 @@ import IconArrowsMinimize from "@tabler/icons-react-native/IconArrowsMinimize";
 import IconBan from "@tabler/icons-react-native/IconBan";
 import IconBellRinging from "@tabler/icons-react-native/IconBellRinging";
 import IconBolt from "@tabler/icons-react-native/IconBolt";
+import IconFlame from "@tabler/icons-react-native/IconFlame";
+import IconSnowflake from "@tabler/icons-react-native/IconSnowflake";
 import IconBox from "@tabler/icons-react-native/IconBox";
 import IconBrain from "@tabler/icons-react-native/IconBrain";
 import IconCamera from "@tabler/icons-react-native/IconCamera";
@@ -331,12 +333,14 @@ const SF_ICON_LOOKUP: Partial<
 > = ANDROID_ICON_BY_SF_SYMBOL;
 
 const ANDROID_ICON_BY_MATERIAL_NAME = {
+  ac_unit: IconSnowflake,
   bolt: IconBolt,
   build: IconTool,
   chat: IconMessage,
   chat_bubble: IconMessage,
   check: IconCheck,
   close: IconX,
+  local_fire_department: IconFlame,
   construction: IconHammer,
   content_copy: IconCopy,
   content_paste: IconClipboard,

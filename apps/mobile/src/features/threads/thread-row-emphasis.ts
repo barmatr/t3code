@@ -1,8 +1,9 @@
-import type { ThreadListV2Status } from "./threadListV2";
+import type { ThreadTemperature } from "./thread-temperature";
 
+/** Only a cold thread fades; a working one keeps full weight. */
 export function shouldRecedeThreadRow(input: {
-  readonly status: ThreadListV2Status;
+  readonly temperature: ThreadTemperature;
   readonly selected: boolean;
 }): boolean {
-  return !input.selected && (input.status === "working" || input.status === "waiting");
+  return !input.selected && input.temperature === "cold";
 }

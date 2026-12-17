@@ -50,6 +50,7 @@ import { scopedProjectKey } from "../../lib/scopedEntities";
 import { useHiddenProjectKeys, useProjectPickerScopes } from "../../state/project-visibility";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { ScreenContent } from "../../components/ui/ScreenContent";
+import { ThreadListFlameContext } from "../threads/thread-temperature-marker";
 
 /** T4: `direction` renders one Direction tab, a fixed list of that project's threads. */
 export function HomeRouteScreen(props: {
@@ -258,58 +259,60 @@ export function HomeRouteScreen(props: {
             </View>
           </ScreenContent>
         ) : (
-          <HomeScreen
-            fixedScope={agents ? directionProject.title : undefined}
-            workspaceTab={workspaceTab}
-            visible={visible}
-            catalogState={catalogState}
-            environments={environments}
-            onAddConnection={() => openSettings(navigation, "SettingsEnvironmentNew")}
-            onArchiveThread={archiveThread}
-            onDeleteThread={confirmDeleteThread}
-            onSettleThread={settleThread}
-            onSnoozeThread={snoozeThread}
-            onUnsnoozeThread={unsnoozeThread}
-            onUnsettleThread={unsettleThread}
-            onPinThread={pinThread}
-            onUnpinThread={unpinThread}
-            onSetThreadAutoSettle={setThreadAutoSettle}
-            onMoveThread={moveThread}
-            onRenameThread={renameThread}
-            onRegenerateThreadTitle={regenerateThreadTitle}
-            onEnvironmentChange={setSelectedEnvironmentId}
-            onProjectChange={setSelectedProjectKey}
-            onAgeChange={setSelectedAge}
-            onOpenSettings={() => selectTab("settings")}
-            onSearchQueryChange={setSearchQuery}
-            onSelectThread={handleSelectThread}
-            onSelectPendingTask={openPendingTask}
-            onDeletePendingTask={confirmDeletePendingTask}
-            onNewThreadOnBranch={handleNewThreadOnBranch}
-            onNewThreadInProject={(project) => {
-              selectThreadRoute({
-                draft: {
-                  requestId: uuidv4(),
-                  environmentId: String(project.environmentId),
-                  projectId: String(project.id),
-                  title: project.title,
-                },
-              });
-            }}
-            onStartNewTask={startNewTask}
-            pendingTasks={pendingTasks}
-            projectGroupingMode={projectGroupingMode}
-            projects={projects}
-            projectSortOrder={listOptions.projectSortOrder}
-            savedConnectionsById={savedConnectionsById}
-            searchQuery={searchQuery}
-            selectedEnvironmentId={selectedEnvironmentId}
-            selectedProjectKey={selectedProjectKey}
-            hot={hot}
-            onHotChange={onHotChange}
-            selectedAge={selectedAge}
-            threads={threads}
-          />
+          <ThreadListFlameContext value={{ listKey: `home:${workspaceTab}`, visible }}>
+            <HomeScreen
+              fixedScope={agents ? directionProject.title : undefined}
+              workspaceTab={workspaceTab}
+              visible={visible}
+              catalogState={catalogState}
+              environments={environments}
+              onAddConnection={() => openSettings(navigation, "SettingsEnvironmentNew")}
+              onArchiveThread={archiveThread}
+              onDeleteThread={confirmDeleteThread}
+              onSettleThread={settleThread}
+              onSnoozeThread={snoozeThread}
+              onUnsnoozeThread={unsnoozeThread}
+              onUnsettleThread={unsettleThread}
+              onPinThread={pinThread}
+              onUnpinThread={unpinThread}
+              onSetThreadAutoSettle={setThreadAutoSettle}
+              onMoveThread={moveThread}
+              onRenameThread={renameThread}
+              onRegenerateThreadTitle={regenerateThreadTitle}
+              onEnvironmentChange={setSelectedEnvironmentId}
+              onProjectChange={setSelectedProjectKey}
+              onAgeChange={setSelectedAge}
+              onOpenSettings={() => selectTab("settings")}
+              onSearchQueryChange={setSearchQuery}
+              onSelectThread={handleSelectThread}
+              onSelectPendingTask={openPendingTask}
+              onDeletePendingTask={confirmDeletePendingTask}
+              onNewThreadOnBranch={handleNewThreadOnBranch}
+              onNewThreadInProject={(project) => {
+                selectThreadRoute({
+                  draft: {
+                    requestId: uuidv4(),
+                    environmentId: String(project.environmentId),
+                    projectId: String(project.id),
+                    title: project.title,
+                  },
+                });
+              }}
+              onStartNewTask={startNewTask}
+              pendingTasks={pendingTasks}
+              projectGroupingMode={projectGroupingMode}
+              projects={projects}
+              projectSortOrder={listOptions.projectSortOrder}
+              savedConnectionsById={savedConnectionsById}
+              searchQuery={searchQuery}
+              selectedEnvironmentId={selectedEnvironmentId}
+              selectedProjectKey={selectedProjectKey}
+              hot={hot}
+              onHotChange={onHotChange}
+              selectedAge={selectedAge}
+              threads={threads}
+            />
+          </ThreadListFlameContext>
         )}
         <ThreadUndoNotice visible={visible} onOpenThread={selectThreadRoute} />
       </>
