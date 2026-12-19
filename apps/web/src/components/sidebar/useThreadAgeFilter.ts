@@ -1,4 +1,5 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
@@ -61,6 +62,9 @@ export function useThreadAgeFilter(
                 thread.source.itemCount,
                 message?.id,
                 message === null ? null : DateTime.formatIso(message.updatedAt),
+                // A streamed reply leaves the shell row unchanged until the run ends;
+                // read a running thread again each minute so it enters the window.
+                threadRuntimeIsActive(thread.runtime) ? minuteMs : null,
               ]),
             },
           });
