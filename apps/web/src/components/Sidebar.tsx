@@ -19,6 +19,7 @@ import {
 } from "./sidebar/sidebarFilters";
 import { isThreadAge, THREAD_AGE_OPTIONS } from "./sidebar/thread-age";
 import { useThreadAgeFilter } from "./sidebar/useThreadAgeFilter";
+import { useThreadInputMarkers } from "./sidebar/threadInputMarkers";
 import { createPortal } from "react-dom";
 import { attachSidebarTree } from "../lib/sidebarTree";
 import { type EnvironmentId, type ScopedProjectRef } from "@t3tools/contracts";
@@ -1356,14 +1357,15 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     ? memberProjectKeys([chosenFocusedProjectGroup])
     : chosenCheckedProjectKeys;
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
-  const listedThreads =
+  const listedThreads = useThreadInputMarkers(
     promotingDraftThreadKeys.length === 0
       ? threads
       : threads.map((thread) =>
           promotingDraftThreadKeys.includes(threadShellKey(thread))
             ? asLaunchingThread(thread)
             : thread,
-        );
+        ),
+  );
   const routeRowThreadKey =
     routeThreadRef === null
       ? null

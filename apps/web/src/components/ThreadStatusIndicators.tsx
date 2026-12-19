@@ -65,6 +65,7 @@ import {
 } from "./Sidebar.logic";
 
 import type { SidebarThreadSummary } from "../types";
+import { useThreadInputMarker } from "./sidebar/threadInputMarkers";
 import { formatWorktreePathForDisplay } from "../worktreeCleanup";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 import {
@@ -1072,7 +1073,8 @@ function ThreadStatusLabel({
   );
 }
 
-export function ThreadRowLeadingStatus({ thread }: { thread: SidebarThreadSummary }) {
+export function ThreadRowLeadingStatus(props: { thread: SidebarThreadSummary }) {
+  const thread = useThreadInputMarker(props.thread);
   const gt = useGT();
   const m = useMessages();
   const { leaseLiveStatus, rowRef } = useSidebarRowSubscriptionLease(false);

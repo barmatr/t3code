@@ -1066,6 +1066,22 @@ describe("MessagesTimeline work rows", () => {
 });
 
 describe("MessagesTimeline messages", () => {
+  it("turns a trailing input marker into a pill and leaves a quoted one as text", async () => {
+    const props = baseProps();
+    await using screen = await renderElement(
+      <MessagesTimeline
+        {...props}
+        timelineEntries={[
+          message("Write it:\n\n```\n[[input]]\n```", { role: "assistant" }, "quoted"),
+          message("Option A or B?\n\n[[input]]", { role: "assistant" }, "asked"),
+        ]}
+      />,
+    );
+    await expect.element(screen.getByText("Option A or B?", { exact: true })).toBeVisible();
+    expect(screen.text().match(/\[\[input\]\]/g)).toHaveLength(1);
+    expect(screen.text()).toContain("Input");
+  });
+
   it("shows the empty-response fallback when a whitespace-only reply finishes streaming", async () => {
     const props = baseProps();
     const timeline = (streaming: boolean) => (

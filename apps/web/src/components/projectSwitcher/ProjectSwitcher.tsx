@@ -52,6 +52,8 @@ import {
   type ThreadCounts,
 } from "./projectSwitcher.logic";
 import { useProjectSwitcherPreference } from "./useProjectSwitcherPreference";
+import { readThreadInputMarkers } from "../sidebar/threadInputMarkers";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
 
 const ALL_PROJECTS_KEY = "t4:all-selected-projects";
 type SwitchOption = { key: string; label: string; project: SidebarProjectSnapshot | null };
@@ -75,7 +77,8 @@ const THREAD_COUNT_ROWS = [
 function readThreadCounts(projects: readonly SidebarProjectSnapshot[]) {
   const localLastVisitedAtById = useUiStateStore.getState().threadLastVisitedAtById;
   const now = new Date().toISOString();
-  return countProjectThreads(readListedThreadShells(), projects, (thread) =>
+  const threads = readThreadInputMarkers(appAtomRegistry, readListedThreadShells());
+  return countProjectThreads(threads, projects, (thread) =>
     resolveThreadTopStatus(thread, {
       lastVisitedAt: resolveThreadLastVisitedAt(
         thread.lastVisitedAt,

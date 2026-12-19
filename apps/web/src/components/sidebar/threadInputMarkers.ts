@@ -1,0 +1,92 @@
+import { useAtomValue } from "@effect/atom-react";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
+
+import { threadInputMarkerAtom } from "../../state/threads";
+import { resolveSidebarThreadStatus } from "../Sidebar.logic";
+
+/**
+ * T4: a finished reply ending with the `[[input]]` line reads as "Input" in thread lists.
+ * Only a done thread whose last run completed is read, once per version of that run.
+ */
+function markerAtom(thread: EnvironmentThreadShell) {
+  const run = thread.latestRun;
+  if (
+    thread.archivedAt != null ||
+    thread.settledOverride === "settled" ||
+    run?.status !== "completed" ||
+    resolveSidebarThreadStatus(thread) !== "ready"
+  )
+    return null;
+  return threadInputMarkerAtom({
+    environmentId: thread.environmentId,
+    input: {
+      threadId: thread.id,
+      version: JSON.stringify([
+        run.runId,
+        run.completedAt,
+        thread.latestUserMessageAt,
+        thread.visibleItemCount,
+      ]),
+    },
+  });
+}
+
+const marked = new WeakMap<object, { askedAt: string; thread: EnvironmentThreadShell }>();
+
+/**
+ * The list copy reads as a native question, so status, priority, filters and the folder dot
+ * follow. Lists only: the chat and notifications keep the real shell. Copies stay stable so
+ * memoized rows do not re-render.
+ */
+function markAsAsking<T extends EnvironmentThreadShell>(thread: T, askedAt: string): T {
+  const known = marked.get(thread);
+  if (known?.askedAt === askedAt) return known.thread as T;
+  const copy: T = { ...thread, hasPendingUserInput: true, pendingUserInputAt: askedAt };
+  marked.set(thread, { askedAt, thread: copy });
+  return copy;
+}
+
+function askedAt(result: AsyncResult.AsyncResult<{ readonly askedAt: string | null }, unknown>) {
+  return AsyncResult.isSuccess(result) ? result.value.askedAt : null;
+}
+
+export function useThreadInputMarkers<T extends EnvironmentThreadShell>(
+  threads: ReadonlyArray<T>,
+): ReadonlyArray<T> {
+  const asked = useAtomValue(
+    Atom.make((get) => {
+      const times = new Map<T, string>();
+      for (const thread of threads) {
+        const atom = markerAtom(thread);
+        const at = atom === null ? null : askedAt(get(atom));
+        if (at !== null) times.set(thread, at);
+      }
+      return times;
+    }),
+  );
+  if (asked.size === 0) return threads;
+  return threads.map((thread) => {
+    const at = asked.get(thread);
+    return at === undefined ? thread : markAsAsking(thread, at);
+  });
+}
+
+const NO_MARKER = Atom.make(AsyncResult.initial<{ readonly askedAt: string | null }>());
+
+export function useThreadInputMarker<T extends EnvironmentThreadShell>(thread: T): T {
+  const at = askedAt(useAtomValue(markerAtom(thread) ?? NO_MARKER));
+  return at === null ? thread : markAsAsking(thread, at);
+}
+
+/** For lists read on demand, such as the project switcher; the sidebar keeps these reads warm. */
+export function readThreadInputMarkers<T extends EnvironmentThreadShell>(
+  registry: AtomRegistry.AtomRegistry,
+  threads: ReadonlyArray<T>,
+): ReadonlyArray<T> {
+  return threads.map((thread) => {
+    const atom = markerAtom(thread);
+    const at = atom === null ? null : askedAt(registry.get(atom));
+    return at === null ? thread : markAsAsking(thread, at);
+  });
+}

@@ -96,6 +96,14 @@ Repères : [threadSettled.ts](../../../../packages/client-runtime/src/state/thre
 
 Repères : [Sidebar.tsx](../../../../apps/web/src/components/Sidebar.tsx) (`hotOnly`), [sidebarFilters.ts](../../../../apps/web/src/components/sidebar/sidebarFilters.ts) (`agentRole`, `groupAgentThreads`, `isMutedFactoryTitle`), [ThreadNotificationCoordinator.tsx](../../../../apps/web/src/components/ThreadNotificationCoordinator.tsx) (`present`), [HotFilterButton.tsx](../../../../apps/web/src/components/sidebar/HotFilterButton.tsx), [focusFire.ts](../../../../apps/web/src/components/projectSwitcher/focusFire.ts) (`burnFire`) et [Sidebar.logic.ts](../../../../apps/web/src/components/Sidebar.logic.ts) (`matchesUnreadThreadFilter`, `threadOpenedRecently`).
 
+## Statut « Input » par marqueur
+
+- Besoin `t4-statut-question` du 19 décembre 2026 : un agent qui pose une question dans le texte de sa réponse la termine par `[[input]]`, seul sur la dernière ligne (consigne du `~/.agents/AGENTS.md` de Raoul). Les listes de fils (barre latérale, palette de commandes, compteurs ⌥Tab) montrent alors « Input » au lieu de « Done », avec l'apparence, la priorité et les filtres (Hot, point de dossier) du « Input » natif : la ligne listée est une copie avec `hasPendingUserInput: true`, jamais la conversation, le panneau de question ni les notifications.
+- Le serveur ne donne pas le texte de la réponse dans la ligne du fil : le client lit un instantané borné de la conversation (au plus 3 pages), seulement pour un fil non archivé, non réglé, au statut « Done » et dont le dernier run est `completed`, une fois par version `[runId, completedAt, latestUserMessageAt, visibleItemCount]`. Un message de l'utilisateur après la réponse retire le statut ; ouvrir le fil ne suffit pas.
+- Seule la dernière ligne non vide compte, hors bloc de code. Dans la conversation, le marqueur devient une pastille discrète « Input » sous le message ; la copie du message l'omet. T4 Mobile partage la même détection (`threadInputMarker.ts`) : la changer dans les deux dépôts.
+
+Repères : [threadInputMarker.ts](../../../../packages/client-runtime/src/state/threadInputMarker.ts), [threadInputMarkers.ts](../../../../apps/web/src/components/sidebar/threadInputMarkers.ts) et `AssistantTimelineRow` dans [TimelineAssistantRows.tsx](../../../../apps/web/src/components/chat/TimelineAssistantRows.tsx).
+
 ## Jauge d'usage hebdomadaire
 
 - Demande de Raoul du 17 novembre 2026 : dans le pied de la barre latérale, l'icône **Usage** devient une jauge qui affiche, pour chaque compte de provider, l'icône du provider avec la pastille d'initiales de son instance (« EM » pour EMAX), puis le pourcentage de la semaine déjà consommé, par exemple « 60% ». Le clic ouvre la page Usage.

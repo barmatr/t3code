@@ -1385,3 +1385,4 @@ export * from "./threadState.ts";
 export * from "./threadTagFilter.ts";
 
 export * from "./threadMessageTime.ts";
+export * from "./threadInputMarker.ts";
