@@ -267,6 +267,7 @@ import {
 } from "../../lib/threadActivity";
 import {
   historyGapSeamsByRow,
+  splitThreadInputMarker,
   type ThreadHistoryGapSeam,
 } from "@t3tools/client-runtime/state/threads";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
@@ -1369,6 +1370,28 @@ function ArtifactTemplateCard(props: {
   );
 }
 
+/** T4: a reply that ends with `[[input]]` waits for the user; the marker shows as this pill. */
+function ThreadInputMarkerPill() {
+  const m = useMessages();
+  const label = m(msg({ context: "thread status, waiting for user input" })`Input`);
+  return (
+    <View
+      className="mt-2 flex-row items-center gap-1 self-start rounded-full border border-adaptive-indigo-600-300/40 px-2 py-0.5"
+      accessible
+      accessibilityLabel={label}
+    >
+      <SymbolView
+        name="questionmark.bubble"
+        size={11}
+        tintColorClassName="accent-adaptive-indigo-600-300"
+        type="monochrome"
+        weight="semibold"
+      />
+      <Text className="text-xs font-t3-bold text-adaptive-indigo-600-300">{label}</Text>
+    </View>
+  );
+}
+
 const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
   readonly markdown: string;
   readonly environmentId: EnvironmentId;
@@ -1382,12 +1405,13 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
   readonly skills?: ReadonlyArray<SelectableMarkdownSkill> | undefined;
 }) {
   const gt = useGT();
+  const { text: markdown, marker: asksInput } = splitThreadInputMarker(props.markdown);
   const liveMarkdown = useLiveThreadLinkLabels(
-    props.markdown,
+    markdown,
     props.environmentId,
     useLinkedEnvironments(
-      hasThreadLinks(props.markdown) ? props.environmentId : null,
-      linkedThreadEnvironmentIds(props.markdown, props.environmentId),
+      hasThreadLinks(markdown) ? props.environmentId : null,
+      linkedThreadEnvironmentIds(markdown, props.environmentId),
     ),
   );
   const [quoteSelection, setQuoteSelection] = useState<{
@@ -1406,7 +1430,7 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
       ...selector,
     });
   };
-  const models = useModelMentions(props.environmentId, props.markdown);
+  const models = useModelMentions(props.environmentId, markdown);
   const threadIcons = useThreadChipIcons(props.environmentId, liveMarkdown);
   const withGallery = useFilePreviewGallery();
   const onImagePress = props.linkHandlers.onImagePress;
@@ -1455,6 +1479,7 @@ const AssistantMarkdownContent = memo(function AssistantMarkdownContent(props: {
         skills={props.skills}
         models={models}
       />
+      {asksInput ? <ThreadInputMarkerPill /> : null}
       {quoteChoices.length > 0 && props.onCiteAssistantText ? (
         <Sheet title={gt`Choose quote source`} onClose={() => setQuoteSelection(null)}>
           <ScrollView
