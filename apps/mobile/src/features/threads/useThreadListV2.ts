@@ -29,6 +29,7 @@ import { useNowAfter, useNowMinuteMs } from "../../lib/clock";
 import { computeThreadMoveAvailability } from "./threadOrder";
 import type { ThreadAge } from "../../lib/thread-age";
 import { useThreadAgeFilter } from "./use-thread-age-filter";
+import { useThreadInputMarkers } from "./use-thread-input-markers";
 
 /**
  * Screens' select handlers read the content-only key set; a fresh one per list rebuild gave
@@ -110,7 +111,7 @@ export function useThreadListV2(input: {
     () => orderProjectScopes(input.projectGroups ?? [], projectOrder),
     [input.projectGroups, projectOrder],
   );
-  const threads = useMemo(
+  const visibleThreads = useMemo(
     () =>
       hiddenProjectKeys.size === 0
         ? input.threads
@@ -120,6 +121,7 @@ export function useThreadListV2(input: {
           ),
     [input.threads, hiddenProjectKeys],
   );
+  const threads = useThreadInputMarkers(visibleThreads);
   const visibleProjectRefs = useMemo(
     () =>
       hiddenProjectKeys.size === 0

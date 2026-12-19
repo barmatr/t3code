@@ -19,9 +19,11 @@ import { expect, it, vi } from "vite-plus/test";
 
 import { olderSettledThreads } from "../../state/threads";
 import { latestThreadMessageAtom } from "../../state/thread-age-filter";
+import { threadInputMarkerAtom } from "../../state/thread-input-marker";
 import type { Preferences } from "../../persistence/mobile-preferences";
 import { makeRawThreadShell } from "../../test-fixtures";
 import { useThreadListV2 } from "./useThreadListV2";
+import { resolveThreadListV2Status } from "./threadListV2";
 
 vi.mock("../../state/threads", () => ({
   olderSettledThreads: { shelfAtom: vi.fn(), rowsKey: vi.fn(), pageRowsAtom: vi.fn() },
@@ -29,6 +31,11 @@ vi.mock("../../state/threads", () => ({
 }));
 vi.mock("../../state/atom-registry", () => ({ appAtomRegistry: undefined }));
 vi.mock("../../state/thread-age-filter", () => ({ latestThreadMessageAtom: vi.fn() }));
+vi.mock("../../state/thread-input-marker", async () => {
+  const { Atom, AsyncResult } = await import("effect/reactivity");
+  const unread = Atom.make(AsyncResult.initial());
+  return { threadInputMarkerAtom: vi.fn(() => unread) };
+});
 const testPreferencesAtom = Atom.make(AsyncResult.success<Preferences>({}));
 vi.mock("../../state/preferences", () => ({
   get mobilePreferencesAtom() {
@@ -1116,4 +1123,113 @@ it("hot ignores age, preserves project/environment/search, and reacts to real Do
   });
   expect(new Set(ids())).toEqual(new Set(["unread", "waiting"]));
   expect(current!.items.filter((item) => item.type === "v2-project-header")).toHaveLength(2);
+});
+
+it("lists a reply ending with the input marker as a question until the user writes", async () => {
+  const now = Date.UTC(2026, 11, 19, 8);
+  vi.useFakeTimers({ now });
+  using _timers = { [Symbol.dispose]: () => vi.useRealTimers() };
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  using _globals = { [Symbol.dispose]: () => vi.unstubAllGlobals() };
+  const registry = AtomRegistry.make();
+  using _registry = { [Symbol.dispose]: () => registry.dispose() };
+  vi.mocked(olderSettledThreads.shelfAtom).mockReturnValue(
+    Atom.make<ReadonlyMap<EnvironmentId, OlderSettledShelfEnvironment>>(new Map()),
+  );
+  const environmentId = EnvironmentId.make("marker");
+  const environmentIds = new Set([environmentId]);
+  const completed = (id: string, minutesAgo: number) =>
+    makeRawThreadShell({
+      id: ThreadId.make(id),
+      projectId: ProjectId.make("project"),
+      settledOverride: "active",
+      latestRunId: RunId.make(`${id}-run`),
+      latestRunRequestedAt: DateTime.makeUnsafe(now - (minutesAgo + 1) * 60_000),
+      latestRunStartedAt: DateTime.makeUnsafe(now - (minutesAgo + 1) * 60_000),
+      latestRunCompletedAt: DateTime.makeUnsafe(now - minutesAgo * 60_000),
+      status: "completed",
+      updatedAt: DateTime.makeUnsafe(now - minutesAgo * 60_000),
+      lastVisitedAt: DateTime.makeUnsafe(now),
+      itemCount: 2,
+      visibleItemCount: 2,
+    });
+  const asked = Atom.make(
+    AsyncResult.success({ askedAt: new Date(now - 30 * 60_000).toISOString() }),
+  );
+  const notAsked = Atom.make(AsyncResult.success({ askedAt: null }));
+  const reads: string[] = [];
+  vi.mocked(threadInputMarkerAtom).mockImplementation(({ input }) => {
+    reads.push(input.threadId);
+    return (input.threadId === "marker" ? asked : notAsked) as never;
+  });
+  const threads = [
+    presentThreadShell(environmentId, completed("done", 40)),
+    presentThreadShell(environmentId, completed("marker", 30)),
+    presentThreadShell(environmentId, {
+      ...completed("native", 60),
+      status: "running",
+      activeRunId: RunId.make("native-run"),
+      pendingRuntimeRequest: {
+        kind: "user_input",
+        requestId: "native-question",
+        createdAt: DateTime.makeUnsafe(now - 60 * 60_000),
+      } as never,
+    }),
+  ];
+  let current: ReturnType<typeof useThreadListV2> | undefined;
+  function Probe(props: { readonly hot: boolean }) {
+    const result = useThreadListV2({
+      threads,
+      prioritizeFollowUp: true,
+      hot: props.hot,
+      pendingTasks: [],
+      environmentId: null,
+      projectRefs: null,
+      searchQuery: "",
+      searchMatches: new Map(),
+      settlementEnvironmentIds: environmentIds,
+      snoozeEnvironmentIds: environmentIds,
+      pinReorderEnvironmentIds: environmentIds,
+      activeReorderEnvironmentIds: environmentIds,
+      queuedThreadKeys: new Set(),
+      settledLimit: 10,
+      now: new Date(now).toISOString(),
+      pendingOrder: null,
+      shelfPreferencesLoaded: true,
+      workingShelfEnabled: false,
+      workingShelfExpanded: false,
+      snoozedShelfExpanded: false,
+      settledShelfExpanded: true,
+      selectedThreadKey: null,
+    });
+    useLayoutEffect(() => {
+      current = result;
+    });
+    return null;
+  }
+  const root = createRoot(document.createElement("div"));
+  using _root = { [Symbol.dispose]: () => act(() => root.unmount()) };
+  const render = (hot: boolean) =>
+    act(async () =>
+      root.render(
+        <RegistryContext value={registry}>
+          <Probe hot={hot} />
+        </RegistryContext>,
+      ),
+    );
+  const listed = () =>
+    current!.items.flatMap((item) =>
+      item.type === "v2-thread"
+        ? [[String(item.item.thread.id), resolveThreadListV2Status(item.item.thread)] as const]
+        : [],
+    );
+  await render(false);
+  expect(reads.toSorted()).toEqual(["done", "marker"]);
+  expect(listed()).toEqual([
+    ["marker", "input"],
+    ["native", "input"],
+    ["done", "ready"],
+  ]);
+  await render(true);
+  expect(listed().map(([id]) => id)).toEqual(["marker", "native"]);
 });
