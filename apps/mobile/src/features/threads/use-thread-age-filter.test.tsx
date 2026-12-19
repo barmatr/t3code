@@ -1,6 +1,6 @@
 import { RegistryContext } from "@effect/atom-react";
 import { presentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, MessageId, RunId, ThreadId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
@@ -385,3 +385,44 @@ it("filters the four rolling windows, changes the reference, and expires replies
   expect(current!.failed).toBe(false);
   expect(ids()).toEqual(["recent-user", "no-reply", "shell-without-message"]);
 });
+
+it.each(["assistant_reply", "conversation_activity"] as const)(
+  "lists a running %s thread once its reply streams in, without touching the filter",
+  async (basis) => {
+    const now = Date.UTC(2026, 10, 10, 12);
+    vi.useFakeTimers({ now });
+    using _timers = { [Symbol.dispose]: () => vi.useRealTimers() };
+    await using view = await ageFilterHarness(basis);
+    // A reply streams without changing the shell row: its counts and update time stay put.
+    const thread = presentThreadShell(
+      EnvironmentId.make("test"),
+      makeRawThreadShell({
+        id: ThreadId.make("new-thread"),
+        createdAt: DateTime.makeUnsafe(now - 3 * 60 * 60_000),
+        updatedAt: DateTime.makeUnsafe(now),
+        visibleItemCount: 2,
+        itemCount: 2,
+        latestVisibleMessage: null,
+        latestRunId: RunId.make("run"),
+        activeRunId: RunId.make("run"),
+        status: "running",
+      }),
+    );
+    // Each query version answers once, as the cached lookup does.
+    const answers = new Map<string, Atom.Atom<AsyncResult.AsyncResult<number | null, Error>>>();
+    let reply: number | null = null;
+    vi.mocked(latestThreadMessageAtom).mockImplementation(({ input }) => {
+      let answer = answers.get(input.messageVersion);
+      if (!answer) {
+        answer = Atom.make(AsyncResult.success<number | null>(reply));
+        answers.set(input.messageVersion, answer);
+      }
+      return answer;
+    });
+    await view.render([thread]);
+    expect(view.current.threads).toEqual([]);
+    reply = now + 10_000;
+    await act(async () => vi.advanceTimersByTime(60_000));
+    expect(view.current.threads).toEqual([thread]);
+  },
+);
