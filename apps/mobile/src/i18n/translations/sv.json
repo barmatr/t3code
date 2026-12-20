@@ -11162,6 +11162,7 @@
   "4cf9f622f256004d": "Arbetsmappen saknas",
   "3931dd33281646aa": "Startar uppgiften…",
   "1e4799a24780496c": "Kopiera promptlänk",
+  "6e1d559a3856612e": "Indata",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " token"],
   "a2195e7a986c1341": "Väntar",
   "c2cd1abeed1da46d": "Kontextkomprimering",
@@ -11637,7 +11638,6 @@
   "ee1504893044fff8": "Maximera tråden",
   "97ef817cf428fd96": "Stäng tråden",
   "eaea9892f463184a": "Godkännande",
-  "6e1d559a3856612e": "Indata",
   "9c1bd163f5d267d7": "Förfrågan",
   "f2c2d92538d121a6": "Misslyckades",
   "9a8534c8e2ca9b28": "Begränsad",
@@ -11977,6 +11977,7 @@
     " % av fönstret kvar"
   ],
   "94cdb67e3a37baf6": "Visa kontodetaljer",
+  "0f31682a17c49180": [["used"], " % använt"],
   "4dc2eff55b627972": [
     "Segment ",
     ["index"],
@@ -12030,7 +12031,7 @@
   "9028c87074e02483": "Visa kontots e-postadress",
   "fb2fe827fc0ce688": "Inloggad",
   "689e6589f69aad05": "Källa",
-  "15e5138588b1ae1d": [
+  "5b846858b8f65524": [
     {
       "t": "Text",
       "i": 1,
@@ -12043,7 +12044,7 @@
       ]
     },
     " ",
-    "kvar"
+    "använt"
   ],
   "ef6f24ec951d5f6b": [
     {
@@ -12053,12 +12054,12 @@
     " kunde inte uppdatera gränserna. Visar de senast kända värdena."
   ],
   "726ece0c7139ce8a": "Kontot rapporterar inte längre gränser i de valda miljöerna.",
-  "3ef5c308620f2dd2": [
+  "e888395725d21116": [
     {
       "i": 1,
       "v": "v"
     },
-    " % kvar"
+    " % använt"
   ],
   "1d5449700a1a967e": [
     "Återställs",
@@ -12068,13 +12069,13 @@
       "v": "v"
     }
   ],
-  "d0c561575b60fb4c": [
+  "e38451cf750023a4": [
     "Jämn takt: ",
     {
       "i": 1,
       "v": "v"
     },
-    " % kvar vid det här laget"
+    " % använt vid det här laget"
   ],
   "f0dc6d49a7bbbd01": [
     "Återställer ",

@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId, type ServerProviderUsageWindow } from "@t3tools/contracts";
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
 import {
@@ -80,19 +80,42 @@ function AccountChip({ email }: { readonly email: string }) {
   );
 }
 
+type LabelBox = {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+};
+
+/** The vertical span of the labels the tick at `tickX` would cross, so it never strikes a figure through. */
+function tickCut(tickX: number, labels: readonly (LabelBox | null)[]) {
+  let top = Infinity;
+  let bottom = -Infinity;
+  for (const label of labels) {
+    if (!label || label.width === 0) continue;
+    if (tickX < label.x - 4 || tickX > label.x + label.width + 4) continue;
+    top = Math.min(top, label.y);
+    bottom = Math.max(bottom, label.y + label.height);
+  }
+  return top < bottom ? { top, bottom } : null;
+}
+
 // Same gap-and-tick as the Limits rows: two clipped copies of the segment leave a see-through gap.
 function PaceGap({
-  timeLeft,
+  elapsed,
+  labels,
   children,
 }: {
-  readonly timeLeft: number | null;
+  readonly elapsed: number | null;
+  readonly labels: readonly (LabelBox | null)[];
   readonly children: ReactNode;
 }) {
   const [width, setWidth] = useState(0);
   const tickX =
-    timeLeft === null || width < 6
+    elapsed === null || width < 6
       ? null
-      : Math.min(Math.max((width * timeLeft) / 100, 3), width - 3);
+      : Math.min(Math.max((width * elapsed) / 100, 3), width - 3);
+  const cut = tickX === null ? null : tickCut(tickX, labels);
   return (
     <View
       pointerEvents="none"
@@ -117,7 +140,18 @@ function PaceGap({
               </View>
             </View>
           ))}
-      {tickX !== null ? (
+      {tickX !== null && cut ? (
+        <>
+          <View
+            className="absolute top-0.5 w-0.5 rounded-full bg-foreground"
+            style={{ left: tickX - 1, height: Math.max(0, cut.top - 3) }}
+          />
+          <View
+            className="absolute bottom-0.5 w-0.5 rounded-full bg-foreground"
+            style={{ left: tickX - 1, top: cut.bottom + 1 }}
+          />
+        </>
+      ) : tickX !== null ? (
         <View
           className="absolute top-0.5 bottom-0.5 w-0.5 rounded-full bg-foreground"
           style={{ left: tickX - 1 }}
@@ -128,16 +162,17 @@ function PaceGap({
 }
 
 function AccountSegment({
-  remaining,
+  used,
   color,
   refillPercent,
 }: {
-  readonly remaining: number;
+  readonly used: number;
   readonly color: string;
   readonly refillPercent: number;
 }) {
   const patternId = useId().replace(/:/g, "");
   const [size, setSize] = useState({ width: 0, height: 0 });
+  const refunded = Math.min(used, refillPercent);
   return (
     <View
       pointerEvents="none"
@@ -154,21 +189,146 @@ function AccountSegment({
         <Svg width={size.width} height={size.height} accessible={false}>
           <Defs>
             <Pattern id={patternId} width={6} height={6} patternUnits="userSpaceOnUse">
-              <Path d="M-1 1L1 -1M0 6L6 0M5 7L7 5" stroke={color} strokeWidth={1} opacity={0.22} />
+              <Path d="M-1 1L1 -1M0 6L6 0M5 7L7 5" stroke={color} strokeWidth={1} opacity={0.6} />
             </Pattern>
           </Defs>
-          {refillPercent > 0 ? (
+          <Rect width={`${used}%`} height="100%" fill={color} opacity={0.35} />
+          {/* Hatches the end of the used share that the next refill gives back. */}
+          {refunded > 0 ? (
             <Rect
-              x={`${100 - Math.min(100 - remaining, refillPercent)}%`}
-              width={`${Math.min(100 - remaining, refillPercent)}%`}
+              x={`${used - refunded}%`}
+              width={`${refunded}%`}
               height="100%"
               fill={`url(#${patternId})`}
             />
           ) : null}
-          <Rect width={`${remaining}%`} height="100%" fill={color} opacity={0.35} />
         </Svg>
       ) : null}
     </View>
+  );
+}
+
+function PoolSegment({
+  account,
+  window,
+  refillPercent,
+  color,
+  index,
+  now,
+  wide,
+  inlineLabels,
+  inlineReset,
+  inlineName,
+  onPress,
+}: {
+  readonly account: LimitAccount;
+  readonly window: ServerProviderUsageWindow;
+  readonly refillPercent: number;
+  readonly color: string;
+  readonly index: number;
+  readonly now: number;
+  readonly wide: boolean;
+  readonly inlineLabels: boolean;
+  readonly inlineReset: boolean;
+  readonly inlineName: boolean;
+  readonly onPress: () => void;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const [labelBox, setLabelBox] = useState<LabelBox | null>(null);
+  const [resetBox, setResetBox] = useState<LabelBox | null>(null);
+  const timeLeft = paceRemainingPercent(window, now);
+  const elapsed = timeLeft === null ? null : 100 - timeLeft;
+  const used = 100 - remainingPercent(window);
+  const credits = account.limits.resetCredits?.availableCount ?? 0;
+  const resetsIn = resetLabels(window, now, m)?.compact;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={
+        timeLeft === null
+          ? gt`Segment ${{ index: index + 1 }}, ${{ account: accountName(account, m) }}, ${{ remaining: remainingPercent(window) }}% left`
+          : gt`Segment ${{ index: index + 1 }}, ${{ account: accountName(account, m) }}, ${{ remaining: remainingPercent(window) }}% left, ${{ timeLeft }}% of the window left`
+      }
+      accessibilityHint={gt`Show account details`}
+      onPress={onPress}
+      className={wide ? "h-9 min-w-0 flex-1 rounded-md" : "h-7 min-w-0 flex-1 rounded-md"}
+    >
+      <PaceGap
+        elapsed={elapsed}
+        labels={[labelBox, inlineLabels && inlineReset && (resetsIn || credits) ? resetBox : null]}
+      >
+        <View className="absolute inset-0 rounded-md bg-subtle" />
+        <View className="absolute inset-0 overflow-hidden rounded-md">
+          <AccountSegment used={used} color={color} refillPercent={refillPercent} />
+        </View>
+      </PaceGap>
+      {inlineLabels ? (
+        <View
+          pointerEvents="none"
+          className="absolute inset-0 flex-row items-center justify-between gap-2 overflow-hidden rounded-md px-2"
+        >
+          <View
+            onLayout={(event) => setLabelBox(event.nativeEvent.layout)}
+            className="min-w-0 shrink flex-row items-center gap-1.5"
+          >
+            {account.email ? <AccountChip email={account.email} /> : null}
+            {account.email && !(account.displayName && inlineName) ? null : (
+              <Text
+                numberOfLines={1}
+                className="min-w-0 shrink text-xs font-t3-medium text-foreground"
+              >
+                {accountName(account, m)}
+              </Text>
+            )}
+            <Text
+              numberOfLines={1}
+              className="shrink-0 text-sm font-t3-bold tabular-nums text-foreground"
+            >
+              {gt`${{ used }}% used`}
+            </Text>
+          </View>
+          {inlineReset && (resetsIn || credits) ? (
+            <View
+              onLayout={(event) => setResetBox(event.nativeEvent.layout)}
+              className="shrink-0 flex-row items-center gap-1 rounded bg-grouped-card/85 px-1.5 py-0.5"
+            >
+              {resetsIn ? (
+                <>
+                  <SymbolView
+                    name="arrow.clockwise"
+                    size={11}
+                    tintColorClassName="accent-foreground-muted"
+                  />
+                  <Text className="text-xs tabular-nums text-foreground-muted">{resetsIn}</Text>
+                </>
+              ) : null}
+              {credits ? (
+                <>
+                  <SymbolView name="ticket" size={12} tintColorClassName="accent-icon" />
+                  <Text className="text-xs font-t3-medium tabular-nums text-foreground">
+                    {credits}
+                  </Text>
+                </>
+              ) : null}
+            </View>
+          ) : null}
+        </View>
+      ) : (
+        <View
+          pointerEvents="none"
+          className="absolute inset-0 items-center justify-center overflow-hidden rounded-md"
+        >
+          <Text
+            onLayout={(event) => setLabelBox(event.nativeEvent.layout)}
+            numberOfLines={1}
+            className="max-w-full shrink text-xs font-t3-medium tabular-nums text-foreground"
+          >
+            {gt`${{ used }}% used`}
+          </Text>
+        </View>
+      )}
+    </Pressable>
   );
 }
 
@@ -193,10 +353,10 @@ function PoolWindowCard({
   const gt = useGT();
   const m = useMessages();
   const [barWidth, setBarWidth] = useState(0);
-  // Each segment needs room for its account, percent and reset to label itself.
+  // Each segment needs room for its account, "NN% used" and reset to label itself.
   const segmentWidth = barWidth / Math.max(pool.columns.length, 1);
-  const inlineLabels = wide && segmentWidth >= 96;
-  const inlineReset = wide && segmentWidth >= 150;
+  const inlineLabels = wide && segmentWidth >= 112;
+  const inlineReset = wide && segmentWidth >= 200;
   const inlineName = wide && segmentWidth >= 220;
   const nextRefill = pool.resets.find((reset) => reset.at > now && reset.restoresPercent > 0);
   const openAccount = (account: LimitAccount) =>
@@ -217,9 +377,9 @@ function PoolWindowCard({
             <Text className="text-sm leading-(--text-3xl--line-height) text-foreground-muted">
               <T>
                 <Text className="text-3xl font-t3-bold tabular-nums text-foreground">
-                  <Var>{pool.remainingPercent}</Var>%
+                  <Var>{100 - pool.remainingPercent}</Var>%
                 </Text>{" "}
-                left
+                used
               </T>
             </Text>
           </View>
@@ -249,91 +409,21 @@ function PoolWindowCard({
               className={wide ? "h-9 min-w-0 flex-1" : "h-7 min-w-0 flex-1"}
             />
           );
-        const { account, window } = member;
-        const timeLeft = paceRemainingPercent(window, now);
-        const credits = account.limits.resetCredits?.availableCount ?? 0;
-        const resetsIn = resetLabels(window, now, m)?.compact;
         return (
-          <Pressable
-            key={account.key}
-            accessibilityRole="button"
-            accessibilityLabel={
-              timeLeft === null
-                ? gt`Segment ${{ index: index + 1 }}, ${{ account: accountName(account, m) }}, ${{ remaining: remainingPercent(window) }}% left`
-                : gt`Segment ${{ index: index + 1 }}, ${{ account: accountName(account, m) }}, ${{ remaining: remainingPercent(window) }}% left, ${{ timeLeft }}% of the window left`
-            }
-            accessibilityHint={gt`Show account details`}
-            onPress={() => openAccount(account)}
-            className={wide ? "h-9 min-w-0 flex-1 rounded-md" : "h-7 min-w-0 flex-1 rounded-md"}
-          >
-            <PaceGap timeLeft={timeLeft}>
-              <View className="absolute inset-0 rounded-md bg-subtle" />
-              <View className="absolute inset-0 overflow-hidden rounded-md">
-                <AccountSegment
-                  remaining={remainingPercent(window)}
-                  color={normalizeProviderAccentColor(account.accentColor) ?? color}
-                  refillPercent={window.resetsAt ? member.refillPercent : 0}
-                />
-              </View>
-            </PaceGap>
-            {inlineLabels ? (
-              <View
-                pointerEvents="none"
-                className="absolute inset-0 flex-row items-center justify-between gap-2 overflow-hidden rounded-md px-2"
-              >
-                <View className="min-w-0 shrink flex-row items-center gap-1.5">
-                  {account.email ? <AccountChip email={account.email} /> : null}
-                  {account.email && !(account.displayName && inlineName) ? null : (
-                    <Text
-                      numberOfLines={1}
-                      className="min-w-0 shrink text-xs font-t3-medium text-foreground"
-                    >
-                      {accountName(account, m)}
-                    </Text>
-                  )}
-                  <Text className="text-sm font-t3-bold tabular-nums text-foreground">
-                    {remainingPercent(window)}%
-                  </Text>
-                </View>
-                {inlineReset && (resetsIn || credits) ? (
-                  <View className="shrink-0 flex-row items-center gap-1 rounded bg-grouped-card/85 px-1.5 py-0.5">
-                    {resetsIn ? (
-                      <>
-                        <SymbolView
-                          name="arrow.clockwise"
-                          size={11}
-                          tintColorClassName="accent-foreground-muted"
-                        />
-                        <Text className="text-xs tabular-nums text-foreground-muted">
-                          {resetsIn}
-                        </Text>
-                      </>
-                    ) : null}
-                    {credits ? (
-                      <>
-                        <SymbolView name="ticket" size={12} tintColorClassName="accent-icon" />
-                        <Text className="text-xs font-t3-medium tabular-nums text-foreground">
-                          {credits}
-                        </Text>
-                      </>
-                    ) : null}
-                  </View>
-                ) : null}
-              </View>
-            ) : (
-              <View
-                pointerEvents="none"
-                className="absolute inset-0 items-center justify-center overflow-hidden rounded-md"
-              >
-                <Text
-                  numberOfLines={1}
-                  className="max-w-full shrink text-xs font-t3-medium tabular-nums text-foreground"
-                >
-                  {index + 1}
-                </Text>
-              </View>
-            )}
-          </Pressable>
+          <PoolSegment
+            key={member.account.key}
+            account={member.account}
+            window={member.window}
+            refillPercent={member.window.resetsAt ? member.refillPercent : 0}
+            color={normalizeProviderAccentColor(member.account.accentColor) ?? color}
+            index={index}
+            now={now}
+            wide={wide}
+            inlineLabels={inlineLabels}
+            inlineReset={inlineReset}
+            inlineName={inlineName}
+            onPress={() => openAccount(member.account)}
+          />
         );
       })}
     </View>
@@ -392,7 +482,7 @@ function PoolWindowCard({
               {accountName(account, m)}
             </Text>
             <Text className="text-sm font-t3-medium tabular-nums text-foreground">
-              {remainingPercent(window)}%
+              {gt`${{ used: 100 - remainingPercent(window) }}% used`}
             </Text>
             <View className="flex-row items-center gap-1">
               {resetsIn ? (
@@ -493,7 +583,7 @@ export function UsageLimitsSection({
                   <View key={window.id} className="flex-row justify-between gap-3">
                     <Text className="shrink text-sm text-foreground-muted">{window.label}</Text>
                     <Text className="text-sm text-foreground-muted">
-                      {gt`${{ remaining: remainingPercent(window) }}% left`}
+                      {gt`${{ used: 100 - remainingPercent(window) }}% used`}
                       {reset ? ` · ${reset.compact}` : ""}
                     </Text>
                   </View>
@@ -661,7 +751,7 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
               <Text className="text-sm font-t3-medium text-foreground">{window.label}</Text>
               <Text className="text-3xl font-t3-bold tabular-nums text-foreground">
                 <T>
-                  <Var>{remainingPercent(window)}</Var>% left
+                  <Var>{100 - remainingPercent(window)}</Var>% used
                 </T>
               </Text>
               {window.resetsAt ? (
@@ -680,7 +770,7 @@ export function UsageLimitAccountScreen({ route }: AccountScreenProps) {
               {evenPace !== null ? (
                 <Text className="text-sm text-foreground-muted">
                   <T>
-                    Even pace: <Var>{evenPace}</Var>% left by now
+                    Even pace: <Var>{100 - evenPace}</Var>% used by now
                   </T>
                 </Text>
               ) : null}

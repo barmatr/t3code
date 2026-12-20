@@ -11258,6 +11258,7 @@
   "4cf9f622f256004d": "Pasta de trabalho ausente",
   "3931dd33281646aa": "Iniciando a tarefa…",
   "1e4799a24780496c": "Copiar link do prompt",
+  "6e1d559a3856612e": "Resposta",
   "c8b554791f39f200": [["title"], " ", ["before"], " → ", ["after"], " tokens"],
   "a2195e7a986c1341": "Pendente",
   "c2cd1abeed1da46d": "Compactação do contexto",
@@ -11736,7 +11737,6 @@
   "ee1504893044fff8": "Maximizar thread",
   "97ef817cf428fd96": "Fechar thread",
   "eaea9892f463184a": "Aprovação",
-  "6e1d559a3856612e": "Resposta",
   "9c1bd163f5d267d7": "Pedido",
   "f2c2d92538d121a6": "Falhou",
   "9a8534c8e2ca9b28": "Limitada",
@@ -12079,6 +12079,7 @@
     "% da janela restante"
   ],
   "94cdb67e3a37baf6": "Mostrar detalhes da conta",
+  "0f31682a17c49180": [["used"], "% usado"],
   "4dc2eff55b627972": [
     "Segmento ",
     ["index"],
@@ -12132,7 +12133,7 @@
   "9028c87074e02483": "Mostrar e-mail da conta",
   "fb2fe827fc0ce688": "Conectado",
   "689e6589f69aad05": "Origem",
-  "15e5138588b1ae1d": [
+  "5b846858b8f65524": [
     {
       "t": "Text",
       "i": 1,
@@ -12145,7 +12146,7 @@
       ]
     },
     " ",
-    "restante"
+    "usado"
   ],
   "ef6f24ec951d5f6b": [
     {
@@ -12155,12 +12156,12 @@
     " não conseguiu atualizar os limites. Mostrando os últimos valores conhecidos."
   ],
   "726ece0c7139ce8a": "Esta conta não está mais informando limites nos ambientes selecionados.",
-  "3ef5c308620f2dd2": [
+  "e888395725d21116": [
     {
       "i": 1,
       "v": "v"
     },
-    "% restante"
+    "% usado"
   ],
   "1d5449700a1a967e": [
     "Redefine",
@@ -12170,13 +12171,13 @@
       "v": "v"
     }
   ],
-  "d0c561575b60fb4c": [
+  "e38451cf750023a4": [
     "Ritmo uniforme: ",
     {
       "i": 1,
       "v": "v"
     },
-    "% restante até agora"
+    "% usado até agora"
   ],
   "f0dc6d49a7bbbd01": [
     "Restaura ",
