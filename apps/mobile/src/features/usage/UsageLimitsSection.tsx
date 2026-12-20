@@ -62,16 +62,18 @@ function WindowRow(props: {
   readonly now: number;
 }) {
   const { window, now } = props;
-  const remaining = remainingPercent(window);
+  const used = 100 - remainingPercent(window);
   const timeLeft = paceRemainingPercent(window, now);
+  // The bar fills with what is used, so even spending sits where the elapsed share of the window ends.
+  const elapsed = timeLeft === null ? null : 100 - timeLeft;
   const pace = paceOf(window, now);
   const m = useMessages();
   const resetsIn = resetLabels(window, now, m)?.full;
   const [barWidth, setBarWidth] = useState(0);
   const tickX =
-    timeLeft === null || barWidth < 6
+    elapsed === null || barWidth < 6
       ? null
-      : Math.min(Math.max((barWidth * timeLeft) / 100, 3), barWidth - 3);
+      : Math.min(Math.max((barWidth * elapsed) / 100, 3), barWidth - 3);
   const bar = (
     <View
       className="h-1.5 flex-row overflow-hidden rounded-full bg-subtle"
@@ -79,18 +81,15 @@ function WindowRow(props: {
     >
       <View
         className={
-          remaining <= 10
+          used >= 90
             ? "h-full rounded-full bg-red-500"
-            : remaining <= 30
+            : used >= 70
               ? "h-full rounded-full bg-amber-500"
               : "h-full rounded-full bg-foreground"
         }
-        style={[
-          { flex: remaining },
-          remaining > 30 && props.color ? { backgroundColor: props.color } : null,
-        ]}
+        style={[{ flex: used }, used < 70 && props.color ? { backgroundColor: props.color } : null]}
       />
-      <View style={{ flex: 100 - remaining }} />
+      <View style={{ flex: 100 - used }} />
     </View>
   );
   return (
@@ -99,7 +98,7 @@ function WindowRow(props: {
         <Text className="text-sm text-foreground">{window.label}</Text>
         <Text className="text-sm font-t3-medium tabular-nums text-foreground">
           <T>
-            <Var>{remaining}</Var>% left
+            <Var>{used}</Var>% used
           </T>
         </Text>
       </View>
