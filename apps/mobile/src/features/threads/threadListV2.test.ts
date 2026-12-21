@@ -1776,6 +1776,48 @@ describe("buildThreadListV2ListItems row-state stamps", () => {
     expect(label(isoAt(BASE_MS - 40 * MINUTE_MS), isoAt(BASE_MS - 2 * MINUTE_MS))).toBe("2m");
   });
 
+  it("ages a question from the moment it was asked", () => {
+    using _timers = { [Symbol.dispose]: () => vi.useRealTimers() };
+    vi.useFakeTimers({ now: BASE_MS });
+    const asked = (msAgo: number) => ({
+      hasPendingUserInput: true,
+      pendingUserInputAt: isoAt(BASE_MS - msAgo),
+    });
+    const row = (overrides: Partial<EnvironmentThreadShell>, nowMs = BASE_MS) => {
+      vi.setSystemTime(nowMs);
+      return buildTickList(
+        [makeThread({ id: ThreadId.make("asked"), title: "asked", ...overrides })],
+        nowMs,
+        [],
+      )[0]!;
+    };
+    const label = (...args: Parameters<typeof row>) => {
+      const item = row(...args);
+      return item.type === "v2-thread" ? item.timeLabel : null;
+    };
+    expect(label(asked(30_000))).toBe("<1m");
+    expect(label(asked(50 * MINUTE_MS))).toBe("50m");
+    expect(label(asked(2 * 60 * MINUTE_MS))).toBe("2h");
+    expect(label(asked(3 * 24 * 60 * MINUTE_MS))).toBe("3d");
+    // Reading the thread or writing its metadata does not restart the wait.
+    expect(
+      label({
+        ...asked(2 * 60 * MINUTE_MS),
+        lastVisitedAt: isoAt(BASE_MS),
+        updatedAt: isoAt(BASE_MS),
+      }),
+    ).toBe("2h");
+    // The same thread a minute later, with no new event, re-renders its row.
+    const waiting = asked(50 * MINUTE_MS);
+    const before = row(waiting);
+    const after = row(waiting, BASE_MS + MINUTE_MS);
+    expect(after.type === "v2-thread" && after.timeLabel).toBe("51m");
+    expect(threadListV2ListItemsAreEqual(before, after)).toBe(false);
+    // A child thread's question reaches its parent without a time; approvals keep their word.
+    expect(label({ pendingSubagentRequest: "user_input" })).toBe("");
+    expect(label({ ...asked(50 * MINUTE_MS), hasPendingApprovals: true })).toBe("");
+  });
+
   it("stamps queued outbox messages onto the matching row and notices removal", () => {
     const queued = buildTickList([readyThread, settledThread], BASE_MS, [], {
       queuedThreadKeys: new Set([`${environmentId}:stamp-ready`]),

@@ -1177,7 +1177,7 @@ it("lists a reply ending with the input marker as a question until the user writ
     }),
   ];
   let current: ReturnType<typeof useThreadListV2> | undefined;
-  function Probe(props: { readonly hot: boolean }) {
+  function Probe(props: { readonly hot: boolean; readonly now: number }) {
     const result = useThreadListV2({
       threads,
       prioritizeFollowUp: true,
@@ -1193,7 +1193,7 @@ it("lists a reply ending with the input marker as a question until the user writ
       activeReorderEnvironmentIds: environmentIds,
       queuedThreadKeys: new Set(),
       settledLimit: 10,
-      now: new Date(now).toISOString(),
+      now: new Date(props.now).toISOString(),
       pendingOrder: null,
       shelfPreferencesLoaded: true,
       workingShelfEnabled: false,
@@ -1209,11 +1209,11 @@ it("lists a reply ending with the input marker as a question until the user writ
   }
   const root = createRoot(document.createElement("div"));
   using _root = { [Symbol.dispose]: () => act(() => root.unmount()) };
-  const render = (hot: boolean) =>
+  const render = (hot: boolean, nowMs = now) =>
     act(async () =>
       root.render(
         <RegistryContext value={registry}>
-          <Probe hot={hot} />
+          <Probe hot={hot} now={nowMs} />
         </RegistryContext>,
       ),
     );
@@ -1230,6 +1230,14 @@ it("lists a reply ending with the input marker as a question until the user writ
     ["native", "input"],
     ["done", "ready"],
   ]);
+  const ages = () =>
+    current!.items.flatMap((item) => (item.type === "v2-thread" ? [item.timeLabel] : []));
+  expect(ages()).toEqual(["30m", "1h", "40m"]);
+  // The list's minute clock moves the wait with the other rows' ages, without a new event.
+  vi.setSystemTime(now + 60_000);
+  await render(false, now + 60_000);
+  expect(ages()).toEqual(["31m", "1h", "41m"]);
+  expect(reads.toSorted()).toEqual(["done", "marker"]);
   await render(true);
   expect(listed().map(([id]) => id)).toEqual(["marker", "native"]);
 });

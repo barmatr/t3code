@@ -303,6 +303,8 @@ export type ThreadRowStatusValue =
       readonly label: StatusLabel;
       /** When the timer after the label started, or null for no timer. */
       readonly timerStartedAt: string | null;
+      /** How long a question has waited; replaces the label. */
+      readonly waitLabel?: string | undefined;
     };
 
 /** A thread row's run status, shared by the thread list and the Thread rows preview. */
@@ -362,7 +364,7 @@ export function ThreadRowStatus(props: {
           selected ? selectedThreadRowColors.foregroundClassName : label.className,
         )}
       >
-        {label.label === null ? null : m(label.label)}
+        {value.waitLabel ?? (label.label === null ? null : m(label.label))}
         {value.timerStartedAt === null ? null : (
           <ThreadListV2Duration
             environmentId={props.environmentId}
@@ -1101,6 +1103,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
   );
   const isRegeneratingTitle = thread.titleRegeneration != null;
   const timeLabel = pendingSync ? gt`Waiting to sync` : props.timeLabel;
+  const waitLabel = status === "input" && props.timeLabel !== "" ? props.timeLabel : undefined;
   const { snoozeWakeLabelText } = props;
   const hostPressure = useThreadHostPressureNote(thread.environmentId, thread.id);
   const baseAccessibilityLabel = threadListV2RowAccessibilityLabel(
@@ -1112,10 +1115,12 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       // Working and waiting rows show only an icon and a duration, so name them for speech.
       statusLabel:
         statusLabel &&
-        (statusLabel.label ??
-          (status === "waiting"
-            ? gt({ context: "thread status" })`Waiting`
-            : gt({ context: "thread status" })`Working`)),
+        (waitLabel !== undefined
+          ? `${statusLabel.label} · ${waitLabel}`
+          : (statusLabel.label ??
+            (status === "waiting"
+              ? gt({ context: "thread status" })`Waiting`
+              : gt({ context: "thread status" })`Working`))),
       timeLabel,
       snoozeWakeLabel: snoozedRow && !pendingSync ? snoozeWakeLabelText : undefined,
       providerNameLabel,
@@ -1812,6 +1817,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
                   : status === "waiting"
                     ? (thread.latestRun?.completedAt ?? null)
                     : null,
+              waitLabel,
             }}
           />
         ) : undefined

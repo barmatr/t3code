@@ -52,7 +52,7 @@ export function endsWithThreadInputMarker(text: string): boolean {
 }
 
 export type ThreadInputMarkerResult = {
-  /** When the marked reply was last written; null when the latest reply carries no marker. */
+  /** When the marked reply ended; null when the latest reply carries no marker. */
   readonly askedAt: string | null;
 };
 
@@ -89,7 +89,7 @@ export const readThreadInputMarker = Effect.fn("ThreadInputMarker.read")(functio
       const item = latest.item;
       if (item.type !== "assistant_message" || !endsWithThreadInputMarker(item.text))
         return { askedAt: null };
-      return { askedAt: DateTime.formatIso(item.updatedAt) };
+      return { askedAt: DateTime.formatIso(item.completedAt ?? item.updatedAt) };
     }
     if (latestUser >= 0) userAfter = true;
     if (page.cursor === null || read >= MAX_PAGES) return { askedAt: null };
