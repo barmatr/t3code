@@ -174,10 +174,15 @@ export type SidebarProviderEntry = Pick<
   | "acpRegistryIconUrl"
   | "models"
 >;
-function compactSidebarTimeLabel(timestamp: string, nowMs: number, resolve: MessageResolver) {
+function compactSidebarTimeLabel(
+  timestamp: string,
+  nowMs: number,
+  resolve: MessageResolver,
+  underAMinute = msg({ context: "relative time" })`now`,
+) {
   const parts = formatRelativeTime(timestamp, nowMs, resolve);
   if (parts === null) return "";
-  return parts.suffix === null ? resolve(msg({ context: "relative time" })`now`) : parts.value;
+  return parts.suffix === null ? resolve(underAMinute) : parts.value;
 }
 
 function PendingSyncLabel() {
@@ -318,6 +323,7 @@ function SidebarThreadTooltip({
   branchMismatch,
   terminalStatus,
   terminalProcessCount,
+  waitingLabel,
 }: {
   thread: SidebarThreadSummary;
   project: ProjectFaviconProject | null;
@@ -335,6 +341,8 @@ function SidebarThreadTooltip({
   } | null;
   terminalStatus: TerminalStatusIndicator | null;
   terminalProcessCount: number;
+  /** How long the thread's question has waited; search rows show no status. */
+  waitingLabel?: string | null;
 }) {
   const driverKind = providerEntry?.driverKind ?? null;
   const worktreePath = thread.worktreePath?.trim();
@@ -360,6 +368,15 @@ function SidebarThreadTooltip({
           ) : null
         }
       >
+        {waitingLabel ? (
+          <div className="flex min-w-0 items-center gap-2">
+            <MessageCircleQuestionIcon
+              aria-hidden
+              className="size-3 shrink-0 stroke-muted-foreground"
+            />
+            <div className="min-w-0 truncate text-foreground/75 tabular-nums">{waitingLabel}</div>
+          </div>
+        ) : null}
         {projectDisplayName ? (
           <div className="flex min-w-0 items-center gap-2">
             {project ? <ProjectFavicon project={project} className="size-3 shrink-0" /> : null}
@@ -974,6 +991,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         }
       : runStatus;
   const isWokeStatus = topStatus?.icon === "woke";
+  // T4: a question shows how long it has waited. One raised by a child thread carries no time.
+  const askedAt = status === "input" ? (thread.pendingUserInputAt ?? null) : null;
+  const nowMinute = useNowMinute(askedAt !== null);
+  const waitLabel =
+    askedAt === null
+      ? ""
+      : compactSidebarTimeLabel(askedAt, Date.parse(`${nowMinute}:00.000Z`), messages, msg("<1m"));
+  const statusText = waitLabel || topStatus?.label;
+  const statusName =
+    topStatus && waitLabel ? `${topStatus.label} · ${waitLabel}` : (topStatus?.label ?? null);
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
     effectiveEnvMode: thread.worktreePath === null ? "local" : "worktree",
@@ -1010,6 +1037,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       branchMismatch={branchMismatch}
       terminalStatus={terminalStatus}
       terminalProcessCount={terminalProcessCount}
+      waitingLabel={waitLabel ? statusName : null}
     />
   );
 
@@ -1195,7 +1223,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
 
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
-    statusLabel: pendingSync ? gt`Pending` : (topStatus?.label ?? null),
+    statusLabel: pendingSync ? gt`Pending` : statusName,
     projectDisplayName: props.projectDisplayName,
     isActive: props.isActive,
   });
@@ -1521,7 +1549,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
         {/* Not a live region: a collapsed sidebar is inert, so
             BackgroundThreadAnnouncer and the open thread's
             timeline speak status changes instead. */}
-        {topStatus.label}
+        {statusText}
         {status === "preparing" || status === "working" ? (
           <span aria-hidden>
             <WorkingDuration
@@ -1856,7 +1884,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       )}
                     >
                       <TopStatusIcon icon={topStatus.icon} className="size-3" />
-                      {topStatus.label}
+                      {statusText}
                     </span>
                   ) : (
                     <span className="text-xs">
