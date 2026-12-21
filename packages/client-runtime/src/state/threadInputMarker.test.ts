@@ -28,8 +28,9 @@ function message(
     status: "completed",
     title: null,
     startedAt: v2Now,
-    completedAt: v2Now,
-    updatedAt: DateTime.makeUnsafe("2026-12-19T08:00:00.000Z"),
+    completedAt: DateTime.makeUnsafe("2026-12-19T08:00:00.000Z"),
+    // A later write to the finished reply must not restart the wait.
+    updatedAt: DateTime.makeUnsafe("2026-12-19T09:30:00.000Z"),
     messageId: MessageId.make(`message-${position}`),
     text,
     streaming: false,

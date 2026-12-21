@@ -868,11 +868,13 @@ function resolveThreadListV2ItemTimeLabel(
 ): string {
   const { thread, variant, snoozed } = item;
   if (showSnoozeWakeLabel) return "";
+  const status = resolveThreadListV2RowStatus(thread);
+  // A question shows how long it has waited. One raised by a child thread carries no time.
+  if (variant === "card" && status === "input" && thread.pendingUserInputAt)
+    return relativeTime(thread.pendingUserInputAt, undefined, resolve);
   if (
     variant === "card" &&
-    (resolveThreadListV2RowStatus(thread) !== "ready" ||
-      item.wokeAt !== null ||
-      threadHasUnseenCompletion(thread))
+    (status !== "ready" || item.wokeAt !== null || threadHasUnseenCompletion(thread))
   )
     return "";
   const settledTimestamp =
