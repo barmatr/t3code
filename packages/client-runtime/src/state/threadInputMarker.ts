@@ -1,4 +1,8 @@
-import type { OrchestrationV2ProjectedTurnItem, ThreadId } from "@t3tools/contracts";
+import type {
+  OrchestrationV2ProjectedTurnItem,
+  ThreadGuestShare,
+  ThreadId,
+} from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -102,6 +106,54 @@ export const readThreadInputMarker = Effect.fn("ThreadInputMarker.read")(functio
   }
 });
 
+/** When the oldest guest message still waiting for the owner arrived. */
+export function oldestPendingGuestMessageAt(
+  share: Pick<ThreadGuestShare, "messages"> | null | undefined,
+): string | null {
+  let oldest: string | null = null;
+  for (const { status, submittedAt } of share?.messages ?? []) {
+    if (status !== "pending") continue;
+    if (oldest === null || Date.parse(submittedAt) < Date.parse(oldest)) oldest = submittedAt;
+  }
+  return oldest;
+}
+
+const threadReadTarget = Effect.fn("ThreadInputMarker.target")(function* (threadId: ThreadId) {
+  const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
+  const prepared = yield* SubscriptionRef.get(supervisor.prepared);
+  if (Option.isNone(prepared))
+    return yield* new ThreadMessageReadError({ message: "Environment is not connected." });
+  const signer = yield* Effect.serviceOption(ManagedRelay.ManagedRelayDpopSigner);
+  const remoteAuthorization = yield* Effect.serviceOption(
+    RemoteAuthorization.RemoteEnvironmentAuthorization,
+  );
+  return { prepared: prepared.value, threadId, signer, remoteAuthorization };
+});
+
+/**
+ * When a thread's waiting guest message arrived, which its row does not say. Read once per count
+ * of waiting messages and dropped as soon as none waits, so a later guest never gets an old time.
+ */
+export function createThreadGuestRequestAtoms<R, ER>(
+  runtime: Atom.AtomRuntime<
+    EnvironmentRegistry.EnvironmentRegistry | HttpClient.HttpClient | R,
+    ER
+  >,
+) {
+  return createEnvironmentQueryAtomFamily(runtime, {
+    label: "environment-data:thread-guest-request",
+    idleTtlMs: 0,
+    execute: Effect.fn("ThreadGuestRequest.read")(function* (input: {
+      readonly threadId: ThreadId;
+      readonly pendingCount: number;
+    }) {
+      const target = yield* threadReadTarget(input.threadId);
+      const snapshot = yield* fetchEnvironmentBoundedThreadSnapshot(target);
+      return { askedAt: oldestPendingGuestMessageAt(snapshot.projection.thread.guestShare) };
+    }),
+  });
+}
+
 /**
  * One bounded read per thread version. Answers are also kept for the session, keyed by
  * version, so a list mounted again does not read the same threads once more.
@@ -123,20 +175,7 @@ export function createThreadInputMarkerAtoms<R, ER>(
       if (known !== undefined) return Effect.succeed(known);
       return reads.withPermits(1)(
         Effect.gen(function* () {
-          const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
-          const prepared = yield* SubscriptionRef.get(supervisor.prepared);
-          if (Option.isNone(prepared))
-            return yield* new ThreadMessageReadError({ message: "Environment is not connected." });
-          const signer = yield* Effect.serviceOption(ManagedRelay.ManagedRelayDpopSigner);
-          const remoteAuthorization = yield* Effect.serviceOption(
-            RemoteAuthorization.RemoteEnvironmentAuthorization,
-          );
-          const target = {
-            prepared: prepared.value,
-            threadId: input.threadId,
-            signer,
-            remoteAuthorization,
-          };
+          const target = yield* threadReadTarget(input.threadId);
           const result = yield* readThreadInputMarker({
             first: fetchEnvironmentBoundedThreadSnapshot(target).pipe(
               Effect.map((snapshot) => ({

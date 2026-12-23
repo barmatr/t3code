@@ -305,6 +305,7 @@ function previewThread(
     archivedAt: null,
     settledOverride: null,
     settledAt: null,
+    snoozedUntil: spec.status === "woke" ? at(2) : null,
     lastVisitedAt: unseen ? at(spec.minutesAgo + 5) : at(Math.max(0, spec.minutesAgo - 1)),
     deletedAt: null,
     pullRequests: spec.pullRequest

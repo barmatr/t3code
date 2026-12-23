@@ -15,11 +15,14 @@ import { useLayoutEffect } from "react";
 import { expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
-import { threadInputMarkerAtom } from "../../state/threads";
+import { threadGuestRequestAtom, threadInputMarkerAtom } from "../../state/threads";
 import { resolveSidebarThreadStatus } from "../Sidebar.logic";
 import { readThreadInputMarkers, useThreadInputMarkers } from "./threadInputMarkers";
 
-vi.mock("../../state/threads", () => ({ threadInputMarkerAtom: vi.fn() }));
+vi.mock("../../state/threads", () => ({
+  threadInputMarkerAtom: vi.fn(),
+  threadGuestRequestAtom: vi.fn(),
+}));
 
 const ASKED_AT = "2026-12-19T08:00:00.000Z";
 
@@ -73,7 +76,12 @@ it("lists a done thread whose reply ends with the marker as Input, and reads onl
     archivedAt: DateTime.makeUnsafe("2026-12-19T08:30:00.000Z"),
   });
   const running = thread("running", { status: "running", activeRunId: RunId.make("running-run") });
+  const guest = thread("guest", { pendingGuestMessageCount: 1 });
   const read: string[] = [];
+  vi.mocked(threadGuestRequestAtom).mockImplementation(({ input }) => {
+    expect(input).toEqual({ threadId: guest.id, pendingCount: 1 });
+    return Atom.make(AsyncResult.success({ askedAt: ASKED_AT })) as never;
+  });
   vi.mocked(threadInputMarkerAtom).mockImplementation(({ input }) => {
     read.push(input.threadId);
     return Atom.make(
@@ -82,7 +90,7 @@ it("lists a done thread whose reply ends with the marker as Input, and reads onl
   });
   let listed: ReadonlyArray<EnvironmentThreadShell> = [];
   function Probe() {
-    const result = useThreadInputMarkers([asked, done, settled, archived, running]);
+    const result = useThreadInputMarkers([asked, done, settled, archived, running, guest]);
     useLayoutEffect(() => {
       listed = result;
     });
@@ -102,9 +110,17 @@ it("lists a done thread whose reply ends with the marker as Input, and reads onl
     "ready",
     "ready",
     "working",
+    "request",
   ]);
   expect(listed[0]).toMatchObject({ hasPendingUserInput: true, pendingUserInputAt: ASKED_AT });
-  expect(listed.slice(1)).toEqual([done, settled, archived, running]);
+  // A guest's request keeps its status and only gains the time its row lacks.
+  expect(listed.slice(1)).toEqual([
+    done,
+    settled,
+    archived,
+    running,
+    { ...guest, pendingGuestMessageAt: ASKED_AT },
+  ]);
   // Lists read on demand get the same stable copy.
   expect(readThreadInputMarkers(registry, [asked])[0]).toBe(listed[0]);
 });

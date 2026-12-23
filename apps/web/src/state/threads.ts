@@ -12,6 +12,7 @@ import {
   createThreadEnvironmentAtoms,
   createThreadFamilyAtoms,
   createLatestThreadMessageAtoms,
+  createThreadGuestRequestAtoms,
   createThreadInputMarkerAtoms,
 } from "@t3tools/client-runtime/state/threads";
 import type { EnvironmentId, OrchestrationV2ThreadShell, ThreadId } from "@t3tools/contracts";
@@ -26,6 +27,7 @@ import { environmentPresentations } from "./presentation";
 
 export const latestThreadMessageAtom = createLatestThreadMessageAtoms(connectionAtomRuntime);
 export const threadInputMarkerAtom = createThreadInputMarkerAtoms(connectionAtomRuntime);
+export const threadGuestRequestAtom = createThreadGuestRequestAtoms(connectionAtomRuntime);
 export const threadFamilies = createThreadFamilyAtoms(
   connectionAtomRuntime,
   environmentShell.stateAtom,

@@ -1,4 +1,7 @@
-import { presentThreadShell } from "@t3tools/client-runtime/state/models";
+import {
+  presentThreadShell,
+  resolveThreadWorkingStartedAt,
+} from "@t3tools/client-runtime/state/models";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import { isThreadWorking as isSidebarThreadWorking } from "@t3tools/client-runtime/state/thread-inbox";
 import * as DateTime from "effect/DateTime";
@@ -26,7 +29,6 @@ import {
   resolveSidebarThreadStatus,
   resolveThreadStatusPill,
   resolveWindowTitleThreadStatus,
-  resolveWorkingStartedAt,
   searchSidebarThreads,
   shouldRecedeSidebarThread,
   sortInboxThreadsByReturn,
@@ -419,7 +421,7 @@ describe("searchSidebarThreads", () => {
   });
 });
 
-describe("resolveWorkingStartedAt", () => {
+describe("resolveThreadWorkingStartedAt", () => {
   const runtime = {
     status: "running" as const,
     providerName: "Codex",
@@ -431,7 +433,7 @@ describe("resolveWorkingStartedAt", () => {
 
   it("does not invent a start from activity updates when the newest run completed", () => {
     expect(
-      resolveWorkingStartedAt({
+      resolveThreadWorkingStartedAt({
         latestRun: makeLatestRun(),
         runtime,
       }),
@@ -451,7 +453,7 @@ describe("resolveWorkingStartedAt", () => {
       };
       for (const updatedAt of ["2026-03-09T10:30:00.000Z", "2026-03-09T10:50:00.000Z"]) {
         const activeRuntime = { ...runtime, updatedAt, activityStartedAt };
-        expect(resolveWorkingStartedAt({ latestRun, runtime: activeRuntime })).toBe(
+        expect(resolveThreadWorkingStartedAt({ latestRun, runtime: activeRuntime })).toBe(
           activityStartedAt,
         );
         expect(deriveActiveWorkStartedAt(latestRun, activeRuntime, updatedAt)).toBe(

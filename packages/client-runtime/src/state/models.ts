@@ -211,11 +211,16 @@ export interface EnvironmentThreadShell {
   readonly latestUserMessageAt: string | null;
   readonly latestUserAuthoredMessageAt?: string | null;
   readonly hasPendingApprovals: boolean;
+  readonly pendingApprovalAt?: string | null;
   readonly hasPendingUserInput: boolean;
   readonly pendingUserInputAt?: string | null;
   readonly pendingSubagentRequest?: PendingSubagentRequest | null;
+  /** When the child thread behind `pendingSubagentRequest` asked. */
+  readonly pendingSubagentRequestAt?: string | null;
   /** Guest messages waiting for the owner to send or dismiss. */
   readonly pendingGuestMessageCount?: number;
+  /** T4: when the oldest of them arrived. The server's row has no time; lists read it apart. */
+  readonly pendingGuestMessageAt?: string | null;
   readonly hasActionableProposedPlan: boolean;
   readonly pendingBackgroundTasks: ReadonlyArray<
     NonNullable<OrchestrationV2ThreadShell["pendingBackgroundTasks"]>[number]
@@ -320,7 +325,12 @@ export function presentThreadShell(
   environmentId: EnvironmentId,
   thread: OrchestrationV2ThreadShell,
   pendingSubagentRequest: PendingSubagentRequest | null = null,
+  pendingSubagentRequestAt: string | null = null,
 ): EnvironmentThreadShell {
+  const ownRequest =
+    thread.pendingRuntimeRequest === null || thread.pendingRuntimeRequest.kind === "auth_refresh"
+      ? null
+      : thread.pendingRuntimeRequest;
   const updatedAt = iso(thread.updatedAt);
   const latestRun =
     thread.latestRunId === null
@@ -376,17 +386,14 @@ export function presentThreadShell(
     ...(thread.latestUserAuthoredMessageAt === undefined
       ? {}
       : { latestUserAuthoredMessageAt: nullableIso(thread.latestUserAuthoredMessageAt) }),
-    hasPendingApprovals:
-      thread.pendingRuntimeRequest !== null &&
-      thread.pendingRuntimeRequest.kind !== "user_input" &&
-      thread.pendingRuntimeRequest.kind !== "auth_refresh",
+    hasPendingApprovals: ownRequest !== null && ownRequest.kind !== "user_input",
+    pendingApprovalAt:
+      ownRequest !== null && ownRequest.kind !== "user_input" ? iso(ownRequest.createdAt) : null,
     // Async questions count too, so a thread with any open question leaves Working.
-    hasPendingUserInput: thread.pendingRuntimeRequest?.kind === "user_input",
-    pendingUserInputAt:
-      thread.pendingRuntimeRequest?.kind === "user_input"
-        ? iso(thread.pendingRuntimeRequest.createdAt)
-        : null,
+    hasPendingUserInput: ownRequest?.kind === "user_input",
+    pendingUserInputAt: ownRequest?.kind === "user_input" ? iso(ownRequest.createdAt) : null,
     pendingSubagentRequest,
+    pendingSubagentRequestAt,
     pendingGuestMessageCount: thread.pendingGuestMessageCount ?? 0,
     hasActionableProposedPlan: thread.hasActionableProposedPlan,
     pendingBackgroundTasks: thread.pendingBackgroundTasks ?? [],
