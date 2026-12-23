@@ -97,6 +97,8 @@ const asked = (msAgo: number) => ({
   hasPendingUserInput: true,
   pendingUserInputAt: at(msAgo),
 });
+const runtime = (status: string, more: object = {}) =>
+  ({ status, ...more }) as EnvironmentThreadShell["runtime"];
 const finished = {
   runId: RunId.make("run"),
   status: "completed" as const,
@@ -106,7 +108,15 @@ const finished = {
   assistantMessageId: null,
 };
 
-it("shows how long a question has waited, and leaves the other statuses alone", async () => {
+const HOUR = 60 * MINUTE;
+const ended = (status: "completed" | "failed", msAgo: number) => ({
+  latestRun: { ...finished, status, completedAt: at(msAgo) },
+  lastVisitedAt: at(msAgo + MINUTE),
+  // A rename since: the row was written, but its status did not start again.
+  updatedAt: at(0),
+});
+
+it("shows how long every status has lasted, and keeps the word of an undated one", async () => {
   vi.useFakeTimers({ now: NOW });
   using _timers = { [Symbol.dispose]: () => vi.useRealTimers() };
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -175,24 +185,67 @@ it("shows how long a question has waited, and leaves the other statuses alone", 
 
   // Raoul answered: the label goes, and a read thread shows its age again.
   expect(await show({ lastVisitedAt: at(0) })).toMatchObject({ icon: null, text: "50m" });
-  // A child thread's question reaches this row without a time.
-  expect(await show({ pendingSubagentRequest: "user_input" })).toMatchObject({ text: "Input" });
-  expect(await show({ ...asked(50 * MINUTE), hasPendingApprovals: true })).toMatchObject({
-    icon: "exclamationmark.shield",
-    text: "Approval",
-    indigo: false,
-  });
-  expect(await show({ latestRun: finished, lastVisitedAt: at(2 * MINUTE) })).toMatchObject({
-    icon: "checkmark.circle",
-    text: "Done",
-  });
+  // A child thread's question shows on its parent with the child's time.
   expect(
-    await show({
-      latestRun: { ...finished, status: "running", completedAt: null, startedAt: at(192_000) },
-      runtime: {
-        status: "running",
-        activityStartedAt: at(192_000),
-      } as EnvironmentThreadShell["runtime"],
-    }),
-  ).toMatchObject({ icon: "circle.dashed", text: "3m" });
+    await show({ pendingSubagentRequest: "user_input", pendingSubagentRequestAt: at(12 * MINUTE) }),
+  ).toEqual(input("12m"));
+
+  const woke = { snoozedUntil: at(7 * MINUTE), lastVisitedAt: at(24 * HOUR) };
+  const failed = { ...ended("failed", 12 * MINUTE), runtime: runtime("failed") };
+  const usageLimit = { lastErrorClass: "usage_limit" };
+  const working = runtime("running", { activityStartedAt: at(192_000) });
+  const dated: ReadonlyArray<[string, string, string, Partial<EnvironmentThreadShell>]> = [
+    ["Done", "checkmark.circle", "2h", ended("completed", 2 * HOUR)],
+    ["Failed", "exclamationmark.circle", "12m", failed],
+    [
+      "Limited",
+      "exclamationmark.circle",
+      "3h",
+      { ...ended("failed", 3 * HOUR), runtime: runtime("failed", usageLimit) },
+    ],
+    [
+      "Approval",
+      "exclamationmark.shield",
+      "50m",
+      { ...asked(2 * HOUR), hasPendingApprovals: true, pendingApprovalAt: at(50 * MINUTE) },
+    ],
+    [
+      "Request",
+      "person.crop.circle",
+      "5m",
+      { pendingGuestMessageCount: 1, pendingGuestMessageAt: at(5 * MINUTE) },
+    ],
+    ["Woke", "bell.badge", "7m", woke],
+    ["Working", "circle.dashed", "3m", { runtime: working }],
+    [
+      "Waiting",
+      "circle.dashed.inset.filled",
+      "9m",
+      { runtime: runtime("idle"), latestRun: { ...finished, completedAt: at(9 * MINUTE) } },
+    ],
+  ];
+  for (const [name, icon, text, thread] of dated)
+    expect(await show(thread)).toMatchObject({
+      icon,
+      text,
+      spoken: expect.stringContaining(`Revue, ${name} · ${text}`),
+    });
+  // A minute later, with no new event.
+  expect(await show(failed, NOW + MINUTE)).toMatchObject({ text: "13m" });
+
+  const worded: ReadonlyArray<[string, Partial<EnvironmentThreadShell>]> = [
+    ["Failed", { runtime: runtime("failed") }],
+    ["Limited", { runtime: runtime("failed", usageLimit) }],
+    ["Approval", { hasPendingApprovals: true }],
+    ["Input", { pendingSubagentRequest: "user_input" }],
+    ["Request", { pendingGuestMessageCount: 1 }],
+    ["Offline", { connectionPhase: "offline", runtime: working }],
+    ["Connecting", { connectionPhase: "connecting", runtime: working }],
+    ["Reconnecting", { connectionPhase: "reconnecting", runtime: working }],
+  ];
+  for (const [word, thread] of worded)
+    expect(await show(thread)).toMatchObject({ text: word, spoken: `Revue, ${word}` });
+  expect(
+    await show({ goal: { status: "active" } as EnvironmentThreadShell["goal"], runtime: working }),
+  ).toMatchObject({ text: "Goal 3m", spoken: "Revue, Goal · 3m" });
 });

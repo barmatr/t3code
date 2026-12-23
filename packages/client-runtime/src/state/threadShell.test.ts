@@ -325,6 +325,7 @@ describe("v2 thread shell lists", () => {
     const disposeParent = registry.mount(parent);
     const disposeInputs = registry.mount(inputs);
     const disposeNavigation = registry.mount(threads.navigationThreadShellsAtom);
+    const askedAt = DateTime.formatIso(request.createdAt);
     const withRequest = (
       kind: "user_input" | "command",
       options: { readonly blocking?: boolean } = {},
@@ -351,12 +352,48 @@ describe("v2 thread shell lists", () => {
       root.id,
     ]);
 
+    expect(registry.get(parent)?.pendingSubagentRequestAt).toBe(askedAt);
+
     withRequest("user_input", { blocking: false });
     expect(registry.get(parent)?.pendingSubagentRequest).toBe("user_input");
 
     withRequest("command");
     expect(registry.get(parent)?.pendingSubagentRequest).toBe("approval");
     expect(childThreadInputsTitle(registry.get(inputs))).toBe("Side chat needs approval");
+
+    // Two approvals: the parent has waited since the oldest. An approval outranks an older question.
+    const earlier = DateTime.subtract(request.createdAt, { hours: 2 });
+    const asking = (id: string, kind: "user_input" | "command", createdAt: DateTime.Utc) => ({
+      ...sideChat,
+      id: ThreadId.make(id),
+      pendingRuntimeRequest: { ...request, kind, createdAt },
+    });
+    const kinds = registry.mount(threads.pendingSubagentRequestsAtom(environmentId));
+    const kindsBefore = registry.get(threads.pendingSubagentRequestsAtom(environmentId));
+    registry.set(snapshotAtom(environmentId), {
+      ...v2ShellSnapshot,
+      threads: [
+        root,
+        asking("late", "command", request.createdAt),
+        asking("early", "command", earlier),
+      ],
+    });
+    expect(registry.get(parent)?.pendingSubagentRequestAt).toBe(DateTime.formatIso(earlier));
+    // Notifications read the kinds, which a time alone does not change.
+    expect(registry.get(threads.pendingSubagentRequestsAtom(environmentId))).toBe(kindsBefore);
+    kinds();
+    registry.set(snapshotAtom(environmentId), {
+      ...v2ShellSnapshot,
+      threads: [
+        root,
+        asking("approval", "command", request.createdAt),
+        asking("question", "user_input", earlier),
+      ],
+    });
+    expect(registry.get(parent)).toMatchObject({
+      pendingSubagentRequest: "approval",
+      pendingSubagentRequestAt: askedAt,
+    });
 
     const helper = {
       ...sideChat,
@@ -383,6 +420,7 @@ describe("v2 thread shell lists", () => {
 
     registry.set(snapshotAtom(environmentId), { ...v2ShellSnapshot, threads: [root, sideChat] });
     expect(registry.get(parent)?.pendingSubagentRequest).toBeNull();
+    expect(registry.get(parent)?.pendingSubagentRequestAt).toBeNull();
     expect(registry.get(sideChats).map((thread) => thread.pendingSubagentRequest)).toEqual([null]);
     expect(registry.get(inputs)).toEqual([]);
     disposeSideChats();

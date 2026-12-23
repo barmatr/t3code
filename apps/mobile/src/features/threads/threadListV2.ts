@@ -13,6 +13,7 @@ import {
   hasUnseenRunFailure,
   type SnoozePreset,
 } from "@t3tools/client-runtime/state/thread-settled";
+import { resolveThreadStatusSince } from "@t3tools/client-runtime/state/thread-status-since";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
   resolveThreadConnectionStatus,
@@ -531,6 +532,8 @@ export function threadListV2RowAccessibilityLabel(
     readonly environmentLabel?: string | undefined;
     readonly woke: boolean;
     readonly statusLabel: string | undefined;
+    /** How long the shown status has lasted, or empty when nothing dates it. */
+    readonly statusTimeLabel?: string;
     readonly timeLabel: string;
     readonly snoozeWakeLabel: string | undefined;
     readonly providerNameLabel: string | null;
@@ -540,12 +543,17 @@ export function threadListV2RowAccessibilityLabel(
   resolve: MessageResolver = m,
 ): string {
   // Mirrors the row's meta line: a card shows Woke, else its status, else the time.
+  const status = input.woke
+    ? resolve(msg({ context: "thread came back from snooze" })`Woke`)
+    : input.statusLabel;
   const meta =
     input.variant === "slim"
       ? (input.snoozeWakeLabel ?? input.timeLabel)
-      : input.woke
-        ? resolve(msg({ context: "thread came back from snooze" })`Woke`)
-        : (input.statusLabel ?? input.timeLabel);
+      : status === undefined
+        ? input.timeLabel
+        : input.statusTimeLabel
+          ? `${status} · ${input.statusTimeLabel}`
+          : status;
   return [
     input.title,
     input.environmentLabel ?? null,
@@ -869,14 +877,16 @@ function resolveThreadListV2ItemTimeLabel(
   const { thread, variant, snoozed } = item;
   if (showSnoozeWakeLabel) return "";
   const status = resolveThreadListV2RowStatus(thread);
-  // A question shows how long it has waited. One raised by a child thread carries no time.
-  if (variant === "card" && status === "input" && thread.pendingUserInputAt)
-    return relativeTime(thread.pendingUserInputAt, undefined, resolve);
+  // The status icon stands beside the time its status has lasted. A status without a known
+  // start gets no time, so its row keeps the word.
   if (
     variant === "card" &&
     (status !== "ready" || item.wokeAt !== null || threadHasUnseenCompletion(thread))
-  )
-    return "";
+  ) {
+    const shown = status !== "ready" ? status : item.wokeAt !== null ? "woke" : "done";
+    const since = resolveThreadStatusSince(thread, shown, item.wokeAt);
+    return since === null ? "" : relativeTime(since, undefined, resolve);
+  }
   const settledTimestamp =
     variant === "slim" && !snoozed ? resolveSettledThreadTimestamp(thread) : null;
   return relativeTime(

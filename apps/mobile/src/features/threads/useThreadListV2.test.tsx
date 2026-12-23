@@ -19,7 +19,7 @@ import { expect, it, vi } from "vite-plus/test";
 
 import { olderSettledThreads } from "../../state/threads";
 import { latestThreadMessageAtom } from "../../state/thread-age-filter";
-import { threadInputMarkerAtom } from "../../state/thread-input-marker";
+import { threadGuestRequestAtom, threadInputMarkerAtom } from "../../state/thread-input-marker";
 import type { Preferences } from "../../persistence/mobile-preferences";
 import { makeRawThreadShell } from "../../test-fixtures";
 import { useThreadListV2 } from "./useThreadListV2";
@@ -34,7 +34,10 @@ vi.mock("../../state/thread-age-filter", () => ({ latestThreadMessageAtom: vi.fn
 vi.mock("../../state/thread-input-marker", async () => {
   const { Atom, AsyncResult } = await import("effect/reactivity");
   const unread = Atom.make(AsyncResult.initial());
-  return { threadInputMarkerAtom: vi.fn(() => unread) };
+  return {
+    threadInputMarkerAtom: vi.fn(() => unread),
+    threadGuestRequestAtom: vi.fn(() => unread),
+  };
 });
 const testPreferencesAtom = Atom.make(AsyncResult.success<Preferences>({}));
 vi.mock("../../state/preferences", () => ({
@@ -1162,7 +1165,15 @@ it("lists a reply ending with the input marker as a question until the user writ
     reads.push(input.threadId);
     return (input.threadId === "marker" ? asked : notAsked) as never;
   });
+  const guestWrote = Atom.make(
+    AsyncResult.success({ askedAt: new Date(now - 5 * 60_000).toISOString() }),
+  );
+  vi.mocked(threadGuestRequestAtom).mockImplementation(({ input }) => {
+    expect(input).toEqual({ threadId: "guest", pendingCount: 1 });
+    return guestWrote as never;
+  });
   const threads = [
+    presentThreadShell(environmentId, { ...completed("guest", 90), pendingGuestMessageCount: 1 }),
     presentThreadShell(environmentId, completed("done", 40)),
     presentThreadShell(environmentId, completed("marker", 30)),
     presentThreadShell(environmentId, {
@@ -1228,16 +1239,17 @@ it("lists a reply ending with the input marker as a question until the user writ
   expect(listed()).toEqual([
     ["marker", "input"],
     ["native", "input"],
+    ["guest", "request"],
     ["done", "ready"],
   ]);
   const ages = () =>
     current!.items.flatMap((item) => (item.type === "v2-thread" ? [item.timeLabel] : []));
-  expect(ages()).toEqual(["30m", "1h", "40m"]);
+  expect(ages()).toEqual(["30m", "1h", "5m", "40m"]);
   // The list's minute clock moves the wait with the other rows' ages, without a new event.
   vi.setSystemTime(now + 60_000);
   await render(false, now + 60_000);
-  expect(ages()).toEqual(["31m", "1h", "41m"]);
+  expect(ages()).toEqual(["31m", "1h", "6m", "41m"]);
   expect(reads.toSorted()).toEqual(["done", "marker"]);
   await render(true);
-  expect(listed().map(([id]) => id)).toEqual(["marker", "native"]);
+  expect(listed().map(([id]) => id)).toEqual(["marker", "native", "guest"]);
 });
