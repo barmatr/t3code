@@ -1714,6 +1714,8 @@ describe("thread list Woke marker", () => {
   });
 
   it("updates a recycled row at the wake boundary even without a new shell or minute tick", () => {
+    using _timers = { [Symbol.dispose]: () => vi.useRealTimers() };
+    vi.useFakeTimers({ now: BASE_MS + 37_500 });
     const waking = { ...thread, snoozedUntil: isoAt(BASE_MS + 30_000) };
     const layout = (now: string) =>
       buildThreadListV2Items({
@@ -1733,7 +1735,7 @@ describe("thread list Woke marker", () => {
     const after = list(isoAt(BASE_MS + 37_500))[0]!;
     expect(before.type === "v2-thread" && before.item.wokeAt).toBeNull();
     expect(after.type === "v2-thread" && after.item.wokeAt).toBe(waking.snoozedUntil);
-    expect(after.type === "v2-thread" && after.timeLabel).toBe("");
+    expect(after.type === "v2-thread" && after.timeLabel).toBe("<1m");
     expect(threadListV2ListItemsAreEqual(before, after)).toBe(false);
   });
 });
@@ -1813,7 +1815,7 @@ describe("buildThreadListV2ListItems row-state stamps", () => {
     const after = row(waiting, BASE_MS + MINUTE_MS);
     expect(after.type === "v2-thread" && after.timeLabel).toBe("51m");
     expect(threadListV2ListItemsAreEqual(before, after)).toBe(false);
-    // A child thread's question reaches its parent without a time; approvals keep their word.
+    // Without a known start the row gets no time, and keeps its word.
     expect(label({ pendingSubagentRequest: "user_input" })).toBe("");
     expect(label({ ...asked(50 * MINUTE_MS), hasPendingApprovals: true })).toBe("");
   });

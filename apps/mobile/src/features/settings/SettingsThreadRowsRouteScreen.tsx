@@ -130,13 +130,14 @@ function useSampleContent() {
   const statusOf = (
     status: "working" | "ready",
     timerStartedAt: string | null,
+    waitLabel?: string,
   ): ThreadRowStatusValue | null => {
     const label = threadRowStatusLabel(status, { goalActive: false, unread: true });
-    return label ? { kind: "run", label, timerStartedAt } : null;
+    return label ? { kind: "run", label, timerStartedAt, waitLabel } : null;
   };
   const rows = [
     { key: "full", content: full, status: statusOf("working", workingSince) },
-    { key: "done", content: done, status: statusOf("ready", null) },
+    { key: "done", content: done, status: statusOf("ready", null, done.timeLabel) },
     { key: "sparse", content: sparse, status: null },
   ];
   return { full, rows };

@@ -4,7 +4,7 @@ import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { useMemo } from "react";
 
-import { threadInputMarkerAtom } from "../../state/thread-input-marker";
+import { threadGuestRequestAtom, threadInputMarkerAtom } from "../../state/thread-input-marker";
 import { resolveThreadListV2Status } from "./threadListV2";
 
 /**
@@ -29,6 +29,29 @@ export function applyThreadInputMarker(
   return { ...thread, hasPendingUserInput: true, pendingUserInputAt: askedAt };
 }
 
+/** What a list reads apart from the row: a marked reply, or when a waiting guest wrote. */
+function readAtomFor(thread: EnvironmentThreadShell) {
+  if (threadInputMarkerCandidate(thread))
+    return threadInputMarkerAtom({
+      environmentId: thread.environmentId,
+      input: {
+        threadId: thread.id,
+        version: JSON.stringify([
+          thread.latestRun?.runId,
+          thread.latestRun?.completedAt,
+          thread.latestUserMessageAt,
+          thread.visibleItemCount,
+        ]),
+      },
+    });
+  if (thread.archivedAt === null && resolveThreadListV2Status(thread) === "request")
+    return threadGuestRequestAtom({
+      environmentId: thread.environmentId,
+      input: { threadId: thread.id, pendingCount: thread.pendingGuestMessageCount ?? 0 },
+    });
+  return null;
+}
+
 export function useThreadInputMarkers(
   threads: ReadonlyArray<EnvironmentThreadShell>,
 ): ReadonlyArray<EnvironmentThreadShell> {
@@ -37,22 +60,9 @@ export function useThreadInputMarkers(
       Atom.make((get) => {
         const asked = new Map<EnvironmentThreadShell, string>();
         for (const thread of threads) {
-          if (!threadInputMarkerCandidate(thread)) continue;
-          const result = get(
-            threadInputMarkerAtom({
-              environmentId: thread.environmentId,
-              input: {
-                threadId: thread.id,
-                version: JSON.stringify([
-                  thread.latestRun?.runId,
-                  thread.latestRun?.completedAt,
-                  thread.latestUserMessageAt,
-                  thread.visibleItemCount,
-                ]),
-              },
-            }),
-          );
-          const value = AsyncResult.value(result);
+          const atom = readAtomFor(thread);
+          if (atom === null) continue;
+          const value = AsyncResult.value(get(atom));
           if (Option.isSome(value) && value.value.askedAt !== null)
             asked.set(thread, value.value.askedAt);
         }
@@ -67,7 +77,10 @@ export function useThreadInputMarkers(
         ? threads
         : threads.map((thread) => {
             const askedAt = asked.get(thread);
-            return askedAt === undefined ? thread : applyThreadInputMarker(thread, askedAt);
+            if (askedAt === undefined) return thread;
+            return resolveThreadListV2Status(thread) === "request"
+              ? { ...thread, pendingGuestMessageAt: askedAt }
+              : applyThreadInputMarker(thread, askedAt);
           }),
     [threads, asked],
   );

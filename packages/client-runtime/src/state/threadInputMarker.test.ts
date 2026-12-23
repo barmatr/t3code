@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import {
+  GuestMessageId,
   MessageId,
   RunId,
   TurnItemId,
@@ -7,7 +8,11 @@ import {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import { readThreadInputMarker, splitThreadInputMarker } from "./threadInputMarker.ts";
+import {
+  oldestPendingGuestMessageAt,
+  readThreadInputMarker,
+  splitThreadInputMarker,
+} from "./threadInputMarker.ts";
 import { v2Now, v2ThreadId } from "./orchestrationV2TestFixtures.ts";
 
 function message(
@@ -126,3 +131,23 @@ it.effect("reads back a bounded number of pages when the first holds no reply", 
     expect(reads).toBe(2);
   }),
 );
+
+it("dates a guest request from the oldest message still waiting", () => {
+  const guest = (id: string, status: "pending" | "sent" | "dismissed", submittedAt: string) => ({
+    id: GuestMessageId.make(id),
+    text: "Hi",
+    status,
+    submittedAt,
+  });
+  expect(
+    oldestPendingGuestMessageAt({
+      messages: [
+        guest("answered", "dismissed", "2026-12-19T07:00:00.000Z"),
+        guest("second", "pending", "2026-12-19T09:00:00.000Z"),
+        guest("first", "pending", "2026-12-19T08:00:00.000Z"),
+      ],
+    }),
+  ).toBe("2026-12-19T08:00:00.000Z");
+  expect(oldestPendingGuestMessageAt({ messages: [] })).toBeNull();
+  expect(oldestPendingGuestMessageAt(null)).toBeNull();
+});
