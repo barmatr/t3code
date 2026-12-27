@@ -155,6 +155,8 @@ export function openInAppAlert(registry: AtomRegistry.AtomRegistry, banner: InAp
     installedNavigate?.("/");
     discussionsOpener?.();
   }
+  // The banner's timer left with it, so nothing else would bring up an alert still waiting.
+  if (registry.get(inAppAlertsAtom).banner === null) dismissInAppAlert(registry);
 }
 
 /** The workspace registers how to show the Discussions tab, for a grouped banner. */

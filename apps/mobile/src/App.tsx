@@ -144,7 +144,6 @@ import { pruneNewTaskBranchCheckouts } from "./features/threads/NewTaskDraftRout
 import { installAppUpdateChecks } from "./features/updates/app-updates";
 import { installT4DeviceTokenRegistration } from "./features/system-push/deviceToken";
 import { installEmitterRegistration } from "./features/system-push/emitterRegistration";
-import { installStoreUpdateChecks } from "./features/app-store/storeUpdate";
 import { markLaunchSettled } from "./lib/launchSettled";
 import { perfProbe } from "./features/development/perf-probe-hooks";
 
@@ -305,7 +304,6 @@ const appServiceDisposers = [
   installInAppAlerts({ registry: appAtomRegistry, navigate: linkToAppPath }),
   installAppShortcuts(linkToAppPath),
   installAppUpdateChecks(),
-  installStoreUpdateChecks(),
   installShowcaseCapture(rootPathnameFromState),
 ];
 disposeOnFoundationReplace(typeof module === "undefined" ? undefined : module.hot, () => {

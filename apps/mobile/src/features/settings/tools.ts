@@ -30,12 +30,16 @@ const toolsEnvironmentsAtom = createToolsEnvironmentsAtom({
   sessionStateAtom: environmentSession.sessionStateAtom,
 });
 
+/** T4: a connected server from before Settings → Tools, which can show and change nothing there. */
+const isOutdated = (environment: ToolsEnvironment) =>
+  environment.online && environment.settings !== null && !environment.agentMcpServerUpdates;
+
 /** Every environment, whatever the Settings filter shows. */
 export function useAllToolsEnvironments() {
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
   return useAtomValue(
     toolsEnvironmentsAtom(JSON.stringify(matrixEnvironmentIds(presentations, null))),
-  );
+  ).filter((environment) => !isOutdated(environment));
 }
 
 /** One environment, whatever the filter shows; none while there is nothing to wait for. */
@@ -70,9 +74,11 @@ export function useTools(everywhere = false) {
           label: selectedProjectKey,
           projects: [],
         });
-  const environments = toolsEnvironmentsInScope(all, project);
+  const inScope = toolsEnvironmentsInScope(all, project);
+  const environments = inScope.filter((environment) => !isOutdated(environment));
   return {
     environments,
+    outdated: environments.length < inScope.length,
     online: environments.filter((environment) => environment.online),
     rows: buildToolRows(environments, groups, project),
     projectSelected: project !== null,

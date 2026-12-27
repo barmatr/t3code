@@ -38,7 +38,7 @@ export function SettingsToolsRouteScreen() {
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const environmentMenu = useSettingsEnvironmentMenu();
-  const { environments, online, rows, projectSelected } = useTools();
+  const { environments, online, outdated, rows, projectSelected } = useTools();
   const [form, setForm] = useState<McpServerForm | null>(null);
   const addable = online.filter(
     (environment) => toolAddLock(environment, projectSelected) === null,
@@ -62,7 +62,10 @@ export function SettingsToolsRouteScreen() {
       >
         {online.length === 0 ? (
           <Text className="px-2 text-base text-foreground-muted">
-            {gt`Use the filter above to select a connected environment.`}
+            {outdated
+              ? // oxlint-disable-next-line t3code/no-untranslated-copy -- fixed T4 interface wording
+                "Update this environment's T3 Code server to manage MCP servers."
+              : gt`Use the filter above to select a connected environment.`}
           </Text>
         ) : (
           <>

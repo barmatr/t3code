@@ -155,6 +155,19 @@ describe("installInAppAlerts", () => {
     expect(registry.get(inAppAlertsAtom).banner).toBeNull();
   });
 
+  it("shows the alert that waited once the one before it is opened", () => {
+    const second = { ...rawThread("running"), id: ThreadId.make("thread-2") };
+    publish(registry, [rawThread("running"), second]);
+    publish(registry, [rawThread("completed", "2026-11-25T10:05:00.000Z"), second]);
+    publish(registry, [
+      rawThread("completed", "2026-11-25T10:05:00.000Z"),
+      { ...rawThread("completed", "2026-11-25T10:06:00.000Z"), id: ThreadId.make("thread-2") },
+    ]);
+    openInAppAlert(registry, registry.get(inAppAlertsAtom).banner!);
+    const next = registry.get(inAppAlertsAtom).banner;
+    expect(next?.type === "single" ? next.alert.threadId : null).toBe("thread-2");
+  });
+
   it("says nothing about the thread already on screen", () => {
     setInAppAlertPathname("/threads/env-1/thread-1");
     publish(registry, [rawThread("completed", "2026-11-25T10:05:00.000Z")]);

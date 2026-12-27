@@ -534,7 +534,8 @@ export function HomeScreen(props: HomeScreenProps) {
     toggleShowAll: toggleProjectFolderShowAll,
     resolveNewThreadProject,
   } = useThreadListProjectFolders({
-    enabled: boringSidebarEnabled,
+    // T4: the Direction tabs group by role, which project folders would replace.
+    enabled: boringSidebarEnabled && props.fixedScope === undefined,
     projectScopes,
     threads: props.threads,
     filterScope: scopedProjectGroup,

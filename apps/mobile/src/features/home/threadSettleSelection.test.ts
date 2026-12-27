@@ -36,6 +36,21 @@ it("groups each project's listed rows under its heading, above Settled only", ()
   expect(first.rowKeys.has(scopedThreadKey(local, ThreadId.make("c")))).toBe(false);
 });
 
+it("leaves snoozed threads out, so settling a project never erases a wake", () => {
+  const asleep = row(local, "asleep") as Extract<ThreadListRowItem, { type: "list-thread" }>;
+  const groups = settleGroupsByProjectHeader(
+    [
+      header("p"),
+      row(local, "a"),
+      { ...asleep, item: { ...asleep.item, snoozed: true } },
+      { type: "list-snoozed-shelf", key: "snoozed" } as unknown as ThreadListRowItem,
+      row(local, "other-project"),
+    ],
+    new Set([local]),
+  );
+  expect(groups.get("p")!.threads.map((thread) => thread.id)).toEqual(["a"]);
+});
+
 it("starts with every row checked and keeps the ones the user unchecks out", () => {
   const groups = settleGroupsByProjectHeader(
     [header("p"), row(local, "a"), row(local, "b")],

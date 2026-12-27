@@ -14,7 +14,7 @@ export interface ProjectSettleGroup {
 
 /**
  * T4 : groups the project view's rows by heading, keyed by the heading's list key.
- * Rows from the Settled section on are left out.
+ * Snoozed rows, whose wake settling would erase, and rows from the first shelf on are left out.
  */
 export function settleGroupsByProjectHeader(
   items: ReadonlyArray<ThreadListRowItem>,
@@ -23,13 +23,13 @@ export function settleGroupsByProjectHeader(
   const groups = new Map<string, { threads: EnvironmentThreadShell[]; rowKeys: Set<string> }>();
   let current: { threads: EnvironmentThreadShell[]; rowKeys: Set<string> } | null = null;
   for (const item of items) {
-    if (item.type === "list-settled-shelf") break;
+    if (item.type === "list-snoozed-shelf" || item.type === "list-settled-shelf") break;
     if (item.type === "list-project-header") {
       current = { threads: [], rowKeys: new Set() };
       groups.set(item.key, current);
       continue;
     }
-    if (current === null || item.type !== "list-thread") continue;
+    if (current === null || item.type !== "list-thread" || item.item.snoozed) continue;
     const thread = item.item.thread;
     const key = scopedThreadKey(thread.environmentId, thread.id);
     current.rowKeys.add(key);

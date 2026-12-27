@@ -377,8 +377,9 @@ export function useThreadList(input: {
   const olderSettledShelf = useOlderSettledShelf({
     scopes,
     expanded: ageFiltered || hot || input.settledShelfExpanded,
-    // A search lists only matches, so the shelf would page forever; loaded pages stay.
-    visibleCount: input.searchQuery.trim().length === 0 ? input.settledLimit : 0,
+    // A search lists only matches and HOT lists no settled thread, so either would page forever;
+    // loaded pages stay.
+    visibleCount: !hot && input.searchQuery.trim().length === 0 ? input.settledLimit : 0,
   });
   const { isListed, unloadedCount } = olderSettledShelf;
   const layoutInput = useMemo(

@@ -21,8 +21,11 @@ export function McpServerIconsProvider({
 }) {
   // Most environments have no servers, so they never ask.
   const hasServers = useAtomValue(
-    serverEnvironment.settingsValueAtom(environmentId),
-    (settings) => Object.keys(settings?.mcpServers ?? {}).length > 0,
+    serverEnvironment.configValueAtom(environmentId),
+    (config) =>
+      // T4: an older server has the setting but not this request.
+      config?.environment.capabilities.agentMcpServerUpdates === true &&
+      Object.keys(config.settings.mcpServers ?? {}).length > 0,
   );
   const icons = useEnvironmentQuery(
     hasServers ? serverEnvironment.mcpServerIcons({ environmentId, input: {} }) : null,

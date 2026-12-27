@@ -124,6 +124,8 @@ export function createToolsEnvironmentsAtom(input: {
       const online = presentation.connection.phase === "connected";
       const config = online ? presentation.serverConfig : null;
       const settings = config?.settings ?? null;
+      // T4: an older server answers none of these requests.
+      const serves = config?.environment.capabilities.agentMcpServerUpdates === true;
       const session = online ? get(input.sessionStateAtom(environmentId)) : null;
       const canManage =
         settings !== null &&
@@ -145,14 +147,15 @@ export function createToolsEnvironmentsAtom(input: {
           grant !== null &&
           sessionGrantsScope(grant, AuthSettingsWriteScope),
         gateway:
-          settings === null
+          settings === null || !serves
             ? UNREAD
             : readOf(get(serverEnvironment.mcpGatewayServers({ environmentId, input: {} }))),
-        agents: canManage
-          ? readOf(get(serverEnvironment.agentMcpServers({ environmentId, input: {} })))
-          : UNREAD,
+        agents:
+          canManage && serves
+            ? readOf(get(serverEnvironment.agentMcpServers({ environmentId, input: {} })))
+            : UNREAD,
         projects: new Map(
-          projectsWithServers(settings).map((projectId) => [
+          (serves ? projectsWithServers(settings) : []).map((projectId) => [
             projectId,
             readOf(
               get(serverEnvironment.mcpGatewayServers({ environmentId, input: { projectId } })),
