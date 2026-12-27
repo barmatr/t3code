@@ -156,6 +156,20 @@ describe("mobile connection storage", () => {
     }).pipe(Effect.provide(PreferencesLayer)),
   );
 
+  it.effect("keeps the local voice experiment off in existing preferences", () =>
+    Effect.gen(function* () {
+      mocks.setPreferencesJson(JSON.stringify({ baseFontSize: 17 }), 10);
+      expect((yield* loadPreferences).localVoiceTrialEnabled).toBeUndefined();
+      expect(
+        (yield* savePreferencesPatch({ localVoiceTrialEnabled: true })).localVoiceTrialEnabled,
+      ).toBe(true);
+      expect(
+        (yield* savePreferencesPatch({ localVoiceTrialEnabled: false })).localVoiceTrialEnabled,
+      ).toBe(false);
+      expect(yield* loadPreferences).toEqual({ baseFontSize: 17, localVoiceTrialEnabled: false });
+    }).pipe(Effect.provide(PreferencesLayer)),
+  );
+
   it.effect(
     "recovers a save that fell back to secure storage instead of serving it from memory",
     () =>

@@ -9,6 +9,7 @@ import { useEnvironmentsWithScope } from "../../state/session";
 import { AutoSettleDaysField } from "./components/AutoSettleDaysField";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useAtomValue } from "@effect/atom-react";
+import { useNavigation } from "@react-navigation/native";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { ComponentProps } from "react";
 import { Platform, View } from "react-native";
@@ -17,9 +18,12 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { supportsSharedSettingsSync } from "@t3tools/client-runtime/state/shared-settings";
 import { AppText as Text } from "../../components/ui/AppText";
 import { useEnvironments } from "../../state/environments";
+import { localVoiceTrial } from "../local-voice/localVoiceTrialNative";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { SettingsRow } from "./components/SettingsRow";
+import { pushSettingsPage } from "./settings-navigation";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { SettingsScreen } from "./components/SettingsScreen";
@@ -34,6 +38,7 @@ import {
 export function SettingsLabsRouteScreen() {
   const m = useMessages();
   const gt = useGT();
+  const navigation = useNavigation();
   const insets = useSafeAreaInsets();
   const savePreferences = useAtomCommand(saveMobilePreferences);
   const preferences = useAtomValue(mobilePreferencesAtom);
@@ -63,6 +68,26 @@ export function SettingsLabsRouteScreen() {
             onDismiss={() => void savePreferences({ labsWarningAccepted: true })}
           />
         )}
+        {Platform.OS === "ios" ? (
+          <SettingsSection>
+            <SettingsSwitchRow
+              icon="waveform"
+              label={gt`Local conversation (trial)`}
+              value={preferences.value.localVoiceTrialEnabled === true}
+              onValueChange={(value) => {
+                if (!value) localVoiceTrial.stop();
+                void savePreferences({ localVoiceTrialEnabled: value });
+              }}
+            />
+            {preferences.value.localVoiceTrialEnabled === true ? (
+              <SettingsRow
+                icon="waveform"
+                label={gt`Open the trial`}
+                onPress={() => pushSettingsPage(navigation, "SettingsLocalVoice")}
+              />
+            ) : null}
+          </SettingsSection>
+        ) : null}
         <View className="gap-3">
           <SettingsSection title={gt`Sidebar`}>
             <SettingsSwitchRow

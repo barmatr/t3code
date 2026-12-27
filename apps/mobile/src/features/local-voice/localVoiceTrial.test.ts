@@ -1,0 +1,129 @@
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { describe, expect, it } from "vite-plus/test";
+
+import { createLocalVoiceTrial, type VoiceEvent, type VoiceNative } from "./localVoiceTrial";
+
+const target = { environmentId: EnvironmentId.make("fixture"), port: 49_217 };
+const secureUrl = "wss://example.test/api/preview/tunnel";
+
+function prepare(
+  hasScope: boolean,
+  readTunnel: () => Promise<string | null> = async () => secureUrl,
+) {
+  let listener: ((event: VoiceEvent) => void) | undefined;
+  const calls: string[] = [];
+  let startedId: number | undefined;
+  const native: VoiceNative = {
+    addListener: (_label, callback) => {
+      listener = callback;
+      return {
+        remove: () => {
+          listener = undefined;
+        },
+      };
+    },
+    start: async (id) => {
+      calls.push("start");
+      startedId = id;
+    },
+    confirm: async () => {
+      calls.push("confirm");
+    },
+    leaveScreen: async () => {
+      calls.push("leave");
+    },
+    stop: async () => {
+      calls.push("stop");
+    },
+    setMuted: async () => {},
+  };
+  const trial = createLocalVoiceTrial({
+    getNative: () => native,
+    hasTerminalScope: () => hasScope,
+    readTunnel: async () => {
+      calls.push("tunnel");
+      return readTunnel();
+    },
+  });
+  return {
+    trial,
+    calls,
+    emit(event: Omit<VoiceEvent, "id">) {
+      if (startedId === undefined) throw new Error("The trial never started");
+      listener?.({ ...event, id: startedId });
+    },
+  };
+}
+
+describe("local voice trial", () => {
+  it("uses the existing scope without requesting another route or starting the native client", async () => {
+    const { trial, calls } = prepare(false);
+    await trial.start(target);
+    expect(trial.getSnapshot().state).toBe("unavailable");
+    expect(calls).toEqual([]);
+  });
+
+  it("refuses a tunnel without secure WebSocket", async () => {
+    const { trial, calls } = prepare(true, async () => "ws://example.test/api/preview/tunnel");
+    await trial.start(target);
+    expect(trial.getSnapshot().state).toBe("unavailable");
+    expect(calls).toEqual(["tunnel"]);
+  });
+
+  it("cannot connect after leaving Labs while the tunnel is being resolved", async () => {
+    let provideUrl: (url: string) => void = () => {};
+    const { trial, calls } = prepare(
+      true,
+      () =>
+        new Promise((resolve) => {
+          provideUrl = resolve;
+        }),
+    );
+    const connecting = trial.start(target);
+    trial.leaveScreen();
+    provideUrl(secureUrl);
+    await connecting;
+    expect(trial.getSnapshot().state).toBe("ended");
+    expect(calls).toEqual(["tunnel"]);
+  });
+
+  it("keeps a native association available on return and discards the code after pairing", async () => {
+    const { trial, calls, emit } = prepare(true);
+    await trial.start(target);
+    emit({ state: "association", code: "AAAA-BBBB-CCCC" });
+    trial.leaveScreen();
+    expect(trial.getSnapshot().state).toBe("association");
+    expect(trial.getSnapshot().code).toBe("AAAA-BBBB-CCCC");
+    trial.confirm();
+    emit({ state: "paired", volume: "Test SSD" });
+    expect(trial.getSnapshot().state).toBe("paired");
+    expect(trial.getSnapshot().code).toBeUndefined();
+    expect(calls).toEqual(["tunnel", "start", "leave", "confirm"]);
+  });
+
+  it("discards in-call durations and ignores late events when the call closes", async () => {
+    const { trial, calls, emit } = prepare(true);
+    await trial.start(target);
+    emit({ state: "speaking", firstSoundMs: 2000, cutMs: 100 });
+    trial.stop();
+    emit({ state: "thinking" });
+    expect(trial.getSnapshot()).toMatchObject({ state: "ended", muted: false });
+    expect(trial.getSnapshot().firstSoundMs).toBeUndefined();
+    expect(trial.getSnapshot().cutMs).toBeUndefined();
+    expect(calls).toEqual(["tunnel", "start", "stop"]);
+  });
+
+  it("uses the trusted volume name only for the target that supplied it", async () => {
+    const { trial, emit } = prepare(true);
+    await trial.start(target);
+    emit({ state: "unavailable", verifyHost: true, volume: "Test SSD" });
+    expect(trial.getSnapshot()).toMatchObject({
+      state: "unavailable",
+      verifyHost: true,
+      volume: "Test SSD",
+    });
+    await trial.start({ ...target, environmentId: EnvironmentId.make("another-fixture") });
+    emit({ state: "unavailable", verifyHost: true });
+    expect(trial.getSnapshot().volume).toBeUndefined();
+  });
+});
