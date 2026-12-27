@@ -1,15 +1,15 @@
 // T4 : alertes dans l'app. Ce module reste pur ; inAppAlerts.ts le branche sur l'état des fils.
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { monitorHoldsWakeCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 
 import {
-  resolveThreadListV2RowStatus,
-  resolveThreadListV2Status,
+  resolveThreadListRowStatus,
+  resolveThreadListStatus,
   threadHasUnseenCompletion,
-  type ThreadListV2Status,
-} from "../threads/threadListV2";
+  type ThreadListStatus,
+} from "@t3tools/client-runtime/state/thread-list";
 import type { ThreadNotificationObservation } from "./inAppAlertGate";
 
 export type InAppAlertAttentionKind = "approval" | "input" | "request" | "failed" | "limited";
@@ -61,9 +61,10 @@ export function resolveInAppAlertSettings(
   return { ...DEFAULT_IN_APP_ALERT_SETTINGS, ...stored };
 }
 
-const ATTENTION_STATUSES: ReadonlySet<ThreadListV2Status> = new Set([
+const ATTENTION_STATUSES: ReadonlySet<ThreadListStatus> = new Set([
   "approval",
   "input",
+  "action",
   "request",
   "failed",
   "limited",
@@ -100,7 +101,7 @@ function pendingRequestId(thread: EnvironmentThreadShell): string | null {
 
 /** Mirrors observeThreads in T3's ThreadNotificationCoordinator.tsx. */
 export function observeThreadForAlerts(thread: EnvironmentThreadShell): ThreadAlertObservation {
-  let status = resolveThreadListV2Status(thread);
+  let status = resolveThreadListStatus(thread);
   if (status === "ready" && thread.latestRun?.status === "failed") status = "failed";
   const needsAttention = ATTENTION_STATUSES.has(status);
   const requestId = needsAttention ? pendingRequestId(thread) : null;
@@ -116,7 +117,12 @@ export function observeThreadForAlerts(thread: EnvironmentThreadShell): ThreadAl
   const parsedCompletedAt = Date.parse(thread.latestRun?.completedAt ?? "");
   const completedAt = Number.isFinite(parsedCompletedAt) ? parsedCompletedAt : null;
   return {
-    kind: needsAttention ? (status as InAppAlertAttentionKind) : null,
+    // Work only the user can finish is announced like a question.
+    kind: !needsAttention
+      ? null
+      : status === "action"
+        ? "input"
+        : (status as InAppAlertAttentionKind),
     attention,
     requestId,
     settled,
@@ -187,7 +193,7 @@ export function discussionsBadgeValue(
   let unread = false;
   for (const thread of threads) {
     if (effectiveSnoozed(thread, { now })) continue;
-    const status = resolveThreadListV2RowStatus(thread);
+    const status = resolveThreadListRowStatus(thread);
     if (ATTENTION_STATUSES.has(status)) waiting += 1;
     else if (status === "ready" && threadHasUnseenCompletion(thread)) unread = true;
   }

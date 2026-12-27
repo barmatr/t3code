@@ -37,6 +37,12 @@ vi.mock("expo-notifications", () => ({
 vi.mock("react-native", () => ({ AppState: { addEventListener: native.onAppState } }));
 vi.mock("./capability", () => ({ supportsT4SystemPush: () => native.supported }));
 vi.mock("../threads/threadForkNavigation", () => ({ waitForThreadShell: native.waitForThread }));
+vi.mock("../../native/androidLaunchIntent", () => ({
+  consumeAndroidLaunchIntent: vi.fn(() => Promise.resolve()),
+}));
+vi.mock("../../lib/rootNavigation", () => ({
+  whenRootNavigationReady: (callback: () => void) => callback(),
+}));
 vi.mock("../agent-awareness/androidNotifications", () => ({
   setAndroidThreadOnScreen: vi.fn(),
 }));

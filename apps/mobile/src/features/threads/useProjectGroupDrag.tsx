@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { LegendListRef } from "@legendapp/list/react-native";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Haptics from "expo-haptics";
 import { useMessages } from "gt-react-native";
 import {
@@ -79,14 +79,14 @@ export function useProjectGroupDrag<ItemT extends Item>(
   const [drag, setDrag] = useState<Drag<ItemT> | null>(null);
   const overlayY = useSharedValue(0);
   const overlayStyle = useAnimatedStyle(() => ({ transform: [{ translateY: overlayY.value }] }));
-  const headers = items.filter((item) => item.type === "v2-project-header");
+  const headers = items.filter((item) => item.type === "list-project-header");
   const commit = (keys: readonly string[], key: string, to: number) =>
     save({
       transform: (current) => ({
         projectPickerOrder: moveVisibleProjectScope(
           scopes,
-          keys.map((key) => key.slice("v2-project:".length)),
-          key.slice("v2-project:".length),
+          keys.map((key) => key.slice("list-project:".length)),
+          key.slice("list-project:".length),
           to,
           current.projectPickerOrder ?? [],
         ),

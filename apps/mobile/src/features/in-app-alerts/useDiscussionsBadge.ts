@@ -1,6 +1,6 @@
 // T4 : pastille de l'onglet Discussions, tenue à jour par l'état des fils déjà chargé.
 import { useAtomValue } from "@effect/atom-react";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { Platform } from "react-native";
 
 import { useNowMinuteMs } from "../../lib/clock";

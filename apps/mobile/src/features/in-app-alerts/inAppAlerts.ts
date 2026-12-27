@@ -8,9 +8,12 @@ import {
   presentThreadShell,
 } from "@t3tools/client-runtime/state/models";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
-import type { EnvironmentId, OrchestrationV2ThreadShell, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { AppState, type AppStateStatus } from "react-native";
 
 import { environmentCatalog } from "../../connection/catalog";
@@ -214,7 +217,12 @@ function observeThreads(
     }
     const prior = previous.get(raw.id);
     const subagentRequest = subagentRequests.get(raw.id) ?? null;
-    if (!entry.reconnecting && prior?.raw === raw && prior.subagentRequest === subagentRequest) {
+    if (
+      prior !== undefined &&
+      !entry.reconnecting &&
+      prior.raw === raw &&
+      prior.subagentRequest === subagentRequest
+    ) {
       next.set(raw.id, prior);
       continue;
     }
@@ -236,7 +244,7 @@ function observeThreads(
   for (const [prior, state] of changed) {
     entry.gate.observe(state.thread.id, prior, state, {
       archived: state.thread.archivedAt !== null,
-      quiet: state.raw.latestRunStopRequested === true,
+      quiet: state.raw.latestRunStopRequested === true || state.raw.latestRunQuiet === true,
       snoozed: isSnoozedForNotification(state.thread, state.completedAt, now),
     });
   }

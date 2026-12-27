@@ -24,20 +24,23 @@ export function isSharedSlotTab(value: unknown): value is SharedSlotTab {
  * Agents and issues share one slot in the tab bar. The open one holds it, or else the one
  * opened last; this returns the other, which the bar leaves out.
  */
-export function sharedSlotAbsentee(selected: NavigationTab, last: unknown): SharedSlotTab {
-  const holder = isSharedSlotTab(selected) ? selected : last === "issues" ? last : "pullRequests";
+export function sharedSlotAbsentee(
+  selected: NavigationTab,
+  last: unknown,
+  hidden: readonly unknown[] = [],
+): SharedSlotTab {
+  let holder = isSharedSlotTab(selected) ? selected : last === "issues" ? last : "pullRequests";
+  if (hidden.includes(holder)) holder = holder === "issues" ? "pullRequests" : "issues";
   return holder === "issues" ? "pullRequests" : "issues";
 }
 
-/** The saved hidden sections plus the shared slot's absentee, unless its holder is hidden itself. */
-export function hiddenNavigationTabsWithSharedSlot(
-  explicit: readonly NavigationTab[],
+export function effectiveHiddenNavigationTabs(
+  saved: readonly unknown[] | undefined,
   selected: NavigationTab,
   last: unknown,
-): readonly NavigationTab[] {
-  const absentee = sharedSlotAbsentee(selected, last);
-  const holder = absentee === "issues" ? "pullRequests" : "issues";
-  return explicit.includes(holder) ? explicit : [...explicit, absentee];
+) {
+  const hidden = resolveHiddenNavigationTabs(saved);
+  return [...hidden, sharedSlotAbsentee(selected, last, hidden)];
 }
 
 export function navigationCustomizationAvailable(

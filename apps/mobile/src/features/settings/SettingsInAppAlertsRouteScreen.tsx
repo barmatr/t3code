@@ -1,7 +1,7 @@
 // T4 : réglages des alertes dans l'app (bandeau, vibration, pastille de l'onglet Discussions).
 import { useAtomValue } from "@effect/atom-react";
 import { useGT } from "gt-react-native";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/ui/AppText";

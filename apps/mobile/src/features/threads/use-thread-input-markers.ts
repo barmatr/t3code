@@ -1,11 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useMemo } from "react";
 
 import { threadGuestRequestAtom, threadInputMarkerAtom } from "../../state/thread-input-marker";
-import { resolveThreadListV2Status } from "./threadListV2";
+import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-list";
 
 /**
  * Threads whose latest reply could ask the user: a finished run the user has not answered.
@@ -17,7 +18,7 @@ export function threadInputMarkerCandidate(thread: EnvironmentThreadShell): bool
     thread.settledOverride !== "settled" &&
     thread.latestRun?.status === "completed" &&
     thread.latestRun.completedAt !== null &&
-    resolveThreadListV2Status(thread) === "ready"
+    resolveThreadListStatus(thread) === "ready"
   );
 }
 
@@ -44,7 +45,7 @@ function readAtomFor(thread: EnvironmentThreadShell) {
         ]),
       },
     });
-  if (thread.archivedAt === null && resolveThreadListV2Status(thread) === "request")
+  if (thread.archivedAt === null && resolveThreadListStatus(thread) === "request")
     return threadGuestRequestAtom({
       environmentId: thread.environmentId,
       input: { threadId: thread.id, pendingCount: thread.pendingGuestMessageCount ?? 0 },
@@ -78,7 +79,7 @@ export function useThreadInputMarkers(
         : threads.map((thread) => {
             const askedAt = asked.get(thread);
             if (askedAt === undefined) return thread;
-            return resolveThreadListV2Status(thread) === "request"
+            return resolveThreadListStatus(thread) === "request"
               ? { ...thread, pendingGuestMessageAt: askedAt }
               : applyThreadInputMarker(thread, askedAt);
           }),

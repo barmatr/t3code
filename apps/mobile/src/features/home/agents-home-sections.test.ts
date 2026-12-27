@@ -3,12 +3,12 @@ import {
   EnvironmentId,
   MessageId,
   ProjectId,
-  ProviderInstanceId,
   RunId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
-import { getCurrentMessages, initializeGT, msg } from "gt-react-native/testing";
+import { getMessages, initializeGT, msg } from "gt-react-native/testing";
 import { expect, it, vi } from "vite-plus/test";
 
 import fr from "../../i18n/translations/fr.json";
@@ -17,12 +17,12 @@ import ru from "../../i18n/translations/ru.json";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { makeThreadShellFixture } from "../../test-fixtures";
 import { NAVIGATION_TAB_LABELS } from "../layout/workspace/navigation-tab-order";
+import { buildThreadListRowItems } from "@t3tools/client-runtime/state/thread-list";
 import {
-  buildThreadListV2Items,
-  buildThreadListV2ListItems,
-  groupThreadListV2ItemsByProject,
+  buildThreadListLayout,
+  groupThreadListItemsByProject,
   sortFollowUpListItems,
-} from "../threads/threadListV2";
+} from "../threads/threadListFollowUp";
 import { AGENTS_PROJECT } from "./agents-project";
 import { groupAgentsHomeItems, type HomeListItem } from "./agents-home-sections";
 
@@ -44,11 +44,11 @@ function thread(
 }
 
 function homeList(
-  threads: Parameters<typeof buildThreadListV2Items>[0]["threads"],
-  options: Partial<Parameters<typeof buildThreadListV2Items>[0]> = {},
+  threads: Parameters<typeof buildThreadListLayout>[0]["threads"],
+  options: Partial<Parameters<typeof buildThreadListLayout>[0]> = {},
   pendingTasks: readonly PendingNewTask[] = [],
 ) {
-  const layout = buildThreadListV2Items({
+  const layout = buildThreadListLayout({
     threads,
     environmentId,
     projectRefs: [AGENTS_PROJECT],
@@ -58,7 +58,7 @@ function homeList(
     ...options,
   });
   const items = sortFollowUpListItems(
-    buildThreadListV2ListItems({
+    buildThreadListRowItems({
       ...layout,
       pendingTasks,
       snoozedShelfExpanded: options.snoozedShelfExpanded,
@@ -70,9 +70,9 @@ function homeList(
 
 function labels(items: readonly HomeListItem[]) {
   return items.map((item) =>
-    item.type === "v2-thread"
+    item.type === "list-thread"
       ? item.item.thread.id
-      : item.type === "v2-pending"
+      : item.type === "list-pending"
         ? item.pendingTask.key
         : item.key,
   );
@@ -152,7 +152,7 @@ it("leaves Fils, other project scopes and project heading groups intact", () => 
     "directeur",
   ]);
 
-  const grouped = groupThreadListV2ItemsByProject(items, [
+  const grouped = groupThreadListItemsByProject(items, [
     { key: "direction", title: AGENTS_PROJECT.title, projectRefs: [AGENTS_PROJECT] },
   ]);
   expect(groupAgentsHomeItems(grouped, true)).toBe(grouped);
@@ -215,7 +215,7 @@ it("keeps row states, priorities, drafts and separate snoozed and settled shelve
     pending,
   );
   const grouped = groupAgentsHomeItems(items, true);
-  const shelfStart = items.findIndex((item) => item.type === "v2-settled-shelf");
+  const shelfStart = items.findIndex((item) => item.type === "list-settled-shelf");
   expect(labels(grouped.slice(0, -2))).toEqual([
     "agents-section:directors",
     "input",
@@ -225,7 +225,7 @@ it("keeps row states, priorities, drafts and separate snoozed and settled shelve
     "agent",
     "agents-section:miscellaneous",
     "queued",
-    "v2-snoozed-shelf",
+    "list-snoozed-shelf",
     "paused",
   ]);
   expect(layout.hiddenSettledCount).toBe(1);
@@ -241,18 +241,18 @@ it("keeps row states, priorities, drafts and separate snoozed and settled shelve
     });
   }
   expect(
-    grouped.find((item) => item.type === "v2-thread" && item.item.thread.id === "pinned"),
+    grouped.find((item) => item.type === "list-thread" && item.item.thread.id === "pinned"),
   ).toMatchObject({ showTrailingDivider: false, item: { pinned: true } });
   const collapsed = groupAgentsHomeItems(
     homeList(threads, { settledLimit: 1, settledShelfExpanded: false }, pending).items,
     true,
   );
   expect(labels(collapsed)).not.toContain("paused");
-  expect(collapsed.at(-2)).toMatchObject({ type: "v2-snoozed-shelf", count: 1, expanded: false });
-  expect(collapsed.at(-1)).toMatchObject({ type: "v2-settled-shelf", count: 2, expanded: false });
+  expect(collapsed.at(-2)).toMatchObject({ type: "list-snoozed-shelf", count: 1, expanded: false });
+  expect(collapsed.at(-1)).toMatchObject({ type: "list-settled-shelf", count: 2, expanded: false });
   const more = homeList(threads, { settledLimit: 2, now: "2026-11-23T12:00:00.000Z" }, pending);
   const afterWake = labels(groupAgentsHomeItems(more.items, true));
-  expect(afterWake).not.toContain("v2-snoozed-shelf");
+  expect(afterWake).not.toContain("list-snoozed-shelf");
   expect(afterWake.indexOf("paused")).toBe(afterWake.indexOf("agents-section:agents") + 1);
   expect(afterWake.slice(-3)).toEqual(labels(more.items.slice(-3)));
   expect(more.layout.hiddenSettledCount).toBe(0);
@@ -278,7 +278,7 @@ it.each([false, true])(
     const { layout, items } = homeList([titleMatch, contentMatch, hiddenChild, coldMatch], {
       hot,
       searchQuery: "budget",
-      matchedThreadKeys: new Set([matchKey]),
+      messageMatches: new Map([[matchKey, {}]]),
     });
     expect(layout.contentOnlyThreadKeys).toEqual(new Set([matchKey]));
     expect(labels(groupAgentsHomeItems(items, true))).toEqual([
@@ -328,9 +328,9 @@ const FACTORY_ORDER_EXPECTED = [
 
 function titled(items: readonly HomeListItem[]) {
   return items.map((item) =>
-    item.type === "v2-thread"
+    item.type === "list-thread"
       ? item.item.thread.title
-      : item.type === "v2-pending"
+      : item.type === "list-pending"
         ? item.pendingTask.title
         : item.key,
   );
@@ -443,9 +443,9 @@ it("sends snoozed and settled factory threads to their shelves, and back on waki
   const asleep = [
     "agents-section:factory",
     "product",
-    "v2-snoozed-shelf",
+    "list-snoozed-shelf",
     "snoozed-qa",
-    "v2-settled-shelf",
+    "list-settled-shelf",
     "settled-recette",
   ];
   expect(at(NOW)).toEqual(asleep);
@@ -454,7 +454,7 @@ it("sends snoozed and settled factory threads to their shelves, and back on waki
     "agents-section:factory",
     "product",
     "snoozed-qa",
-    "v2-settled-shelf",
+    "list-settled-shelf",
     "settled-recette",
   ]);
 });
@@ -485,17 +485,17 @@ it.each([
   ["ru", ru, "Агенты"],
 ] as const)(
   "names Direction factory alike in %s, and the Agents tab like the Agents section",
-  (locale, translations, agents) => {
+  async (locale, translations, agents) => {
     initializeGT({ defaultLocale: "en", locale, translations: { [locale]: translations } });
     try {
-      const m = getCurrentMessages();
+      const m = await getMessages();
       expect(m(msg("Direction factory"))).toBe("Direction factory");
       expect(m(NAVIGATION_TAB_LABELS.pullRequests)).toBe(agents);
       expect(NAVIGATION_TAB_LABELS.directionEmax).toBe("EMAX");
       expect(NAVIGATION_TAB_LABELS.directionImagine).toBe("Imagine-App");
       expect(m(msg("Agents"))).toBe(agents);
     } finally {
-      initializeGT();
+      initializeGT({ defaultLocale: "en" });
     }
   },
 );

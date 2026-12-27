@@ -7,12 +7,12 @@ import {
 
 it("moves whole groups with unequal heights, including collapsed groups, before the settled shelf", () => {
   const items = [
-    { key: "a", type: "v2-project-header" },
-    { key: "a-thread", type: "v2-thread" },
-    { key: "b", type: "v2-project-header" },
-    { key: "c", type: "v2-project-header" },
-    { key: "c-pending", type: "v2-pending" },
-    { key: "settled", type: "v2-settled-shelf" },
+    { key: "a", type: "list-project-header" },
+    { key: "a-thread", type: "list-thread" },
+    { key: "b", type: "list-project-header" },
+    { key: "c", type: "list-project-header" },
+    { key: "c-pending", type: "list-pending" },
+    { key: "settled", type: "list-settled-shelf" },
   ];
   const positions = [0, 52, 140, 192, 244, 340];
   const sizes = [52, 88, 52, 52, 96, 52];

@@ -1,5 +1,5 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 
 const MAC_ENVIRONMENT_ID = EnvironmentId.make("0a16ae11-4b0b-47f1-851d-5c4272f6f64f");
 

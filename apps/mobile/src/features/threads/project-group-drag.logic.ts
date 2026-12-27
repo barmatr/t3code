@@ -14,9 +14,9 @@ export function projectDragGroups(
   const groups: ProjectDragGroup[] = [];
   for (let index = 0; index < items.length; index++) {
     const item = items[index]!;
-    if (item.type !== "v2-project-header") continue;
+    if (item.type !== "list-project-header") continue;
     let end = index + 1;
-    while (end < items.length && ["v2-thread", "v2-pending"].includes(items[end]!.type)) end++;
+    while (end < items.length && ["list-thread", "list-pending"].includes(items[end]!.type)) end++;
     const top = position(index);
     groups.push({
       key: item.key,

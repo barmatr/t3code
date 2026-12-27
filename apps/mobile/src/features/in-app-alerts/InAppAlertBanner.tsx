@@ -2,7 +2,7 @@ import { plural, part } from "gt-react-native";
 // T4 : bandeau d'alerte en haut de l'écran, au-dessus de tout (feuilles natives comprises).
 import { useAtomValue } from "@effect/atom-react";
 import * as Haptics from "expo-haptics";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useGT } from "gt-react-native";
 import { useCallback, useEffect, useState } from "react";
 import { AccessibilityInfo, Platform, Pressable, useWindowDimensions, View } from "react-native";

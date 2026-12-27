@@ -37,7 +37,8 @@ export function CompactBrandTitle(
   const [fullWidth, setFullWidth] = useState<number | null>(null);
   const [brandSize, setBrandSize] = useState({ width: 0, height: 0 });
   const showStage =
-    !props.fit || availableWidth === null || fullWidth === null || fullWidth <= availableWidth;
+    stageLabel !== null &&
+    (!props.fit || availableWidth === null || fullWidth === null || fullWidth <= availableWidth);
 
   const title = (
     <View
@@ -87,12 +88,12 @@ export function CompactBrandTitle(
             maxFontSizeMultiplier={BRAND_MAX_FONT_SCALE}
             className={
               props.continuousFire
-                ? "font-t3-bold text-primary-foreground uppercase"
-                : "font-t3-bold text-foreground-muted uppercase"
+                ? "font-t3-bold text-primary-foreground"
+                : "font-t3-bold text-foreground-muted"
             }
             style={{ fontSize: 9 * scale, letterSpacing: 0.9 * scale }}
           >
-            {props.continuousFire ? "hot" : stageLabel}
+            {props.continuousFire ? "HOT" : stageLabel.toUpperCase()}
           </Text>
         </View>
       ) : null}
@@ -114,7 +115,11 @@ export function CompactBrandTitle(
   return props.fit ? (
     <View
       className="min-w-0 flex-1 flex-row items-center"
-      onLayout={(event) => setAvailableWidth(event.nativeEvent.layout.width)}
+      onLayout={
+        stageLabel !== null
+          ? (event) => setAvailableWidth(event.nativeEvent.layout.width)
+          : undefined
+      }
     >
       {title}
     </View>

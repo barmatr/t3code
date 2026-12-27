@@ -52,6 +52,8 @@ async function mount(reduced = false, continuous = false) {
   native.focused = true;
   native.state = "active";
   native.reduced = reduced;
+  // The app keeps one native listener for the whole session, so a later mount reads its last value.
+  for (const callback of native.motion) callback(reduced);
   native.mounts = 0;
   let hot = continuous;
   const container = document.createElement("div");

@@ -1,14 +1,13 @@
 import * as DateTime from "effect/DateTime";
 import * as Schema from "effect/Schema";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   OrchestrationV2ShellStreamItem,
   type OrchestrationV2ThreadShell,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import {
   projectThreadAwarenessV2,
-  subagentAwaitsUser,
+  subagentUserWait,
   type SubagentRequestAwareness,
 } from "@t3tools/shared/agentAwareness";
 
@@ -74,23 +73,26 @@ export function projectAlerts(
 ): Map<ThreadId, Event> {
   const subagentWaits = new Map<ThreadId, SubagentRequestAwareness>();
   for (const thread of threads.values()) {
-    if (thread.archivedAt !== null || !subagentAwaitsUser(thread) || !thread.pendingRuntimeRequest)
-      continue;
+    // A side chat's waits stay on its own screen, as before; only a subagent's reach its parent.
+    if (thread.archivedAt !== null || thread.lineage.relationshipToParent !== "subagent") continue;
+    const wait = subagentUserWait(thread);
+    if (!wait) continue;
     const parentId = topLevelParent(thread, threads);
     if (!parentId) continue;
     const updatedAt = thread.updatedAt;
     const previous = subagentWaits.get(parentId);
     if (!previous || DateTime.isGreaterThan(updatedAt, previous.updatedAt)) {
       subagentWaits.set(parentId, {
-        requestId: thread.pendingRuntimeRequest.id,
+        requestId: wait.id,
         updatedAt,
-        waitsForInput: thread.pendingRuntimeRequest.kind === "user_input",
+        waitsForInput: wait.waitsForInput,
       });
     }
   }
   const alerts = new Map<ThreadId, Event>();
   for (const [threadId, thread] of threads) {
-    if (thread.archivedAt !== null || thread.deletedAt !== null) continue;
+    if (thread.archivedAt !== null || thread.deletedAt !== null || thread.lineage.sideChat)
+      continue;
     const ownRequest = thread.pendingRuntimeRequest;
     const pending = ownRequest && ownRequest.kind !== "auth_refresh" ? ownRequest : null;
     const child = subagentWaits.get(threadId);
@@ -107,7 +109,10 @@ export function projectAlerts(
       case "waiting_for_approval":
       case "waiting_for_input":
         kind = projected.phase === "waiting_for_approval" ? "approval" : "question";
-        eventId = pending?.id ?? child?.requestId;
+        eventId =
+          pending?.id ??
+          child?.requestId ??
+          thread.pendingBackgroundTasks?.find((task) => task.needsUserAction)?.taskId;
         break;
       case "completed":
       case "failed": {

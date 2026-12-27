@@ -3,21 +3,19 @@ import type {
   ServerProviderResetCredits,
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
-} from "@t3tools/contracts";
-import { mFallback, msg, plural, part, type Msg } from "gt-i18n";
+} from "@t3tools/contracts/providerUsageLimits";
+import { mSource, msg, plural, part, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import {
   collectExternalUsageLinks as collectExternalUsageLinksWith,
+  collectLimitNotices as collectLimitNoticesWith,
   cursorUsageWindowDetails as cursorUsageWindowDetailsBase,
-  collectLimitAccounts,
-  missingGeminiMeters,
   type LimitPool,
   type LimitPresentations,
-  providersWithLimits,
+  limitsNotice as limitsNoticeWith,
   type ResetCreditChoice,
   resetCountdown,
-  unshownFailedHubAccounts,
 } from "./usageLimits.ts";
 
 const MINUTE = 60_000;
@@ -42,7 +40,7 @@ const CURSOR_USAGE_WINDOW_COPY: Readonly<
 };
 
 /** @public */
-export function cursorUsageWindowDetails(id: string, pool: LimitPool, resolve: M = mFallback) {
+export function cursorUsageWindowDetails(id: string, pool: LimitPool, resolve: M = mSource) {
   const details = cursorUsageWindowDetailsBase(id, pool);
   const copy = CURSOR_USAGE_WINDOW_COPY[id];
   if (!details || !copy) return details;
@@ -54,129 +52,49 @@ export function cursorUsageWindowDetails(id: string, pool: LimitPool, resolve: M
 }
 
 /** @public */
-export function collectExternalUsageLinks(
-  presentations: LimitPresentations,
-  resolve: M = mFallback,
-) {
+export function collectExternalUsageLinks(presentations: LimitPresentations, resolve: M = mSource) {
   return collectExternalUsageLinksWith(presentations, (provider, environment) =>
     resolve(msg`${{ provider }} on ${{ environment }}`),
   );
 }
 
+const limitNoticeCopy = (resolve: M) => ({
+  needsUsageAccess: () => resolve(msg("Allow usage access to show this agent's limits.")),
+  unsupported: () => resolve(msg("This account has no subscription limits.")),
+  probeFailed: () => resolve(msg("Could not read limits.")),
+  noLimitsReported: () => resolve(msg("No limits reported.")),
+  unreadProviders: (source: string, providers: string) =>
+    resolve(msg`${{ source }}: No Codex, Claude, or Grok accounts. Skipped ${{ providers }}.`),
+  noAccountsReported: (source: string) => resolve(msg`${{ source }}: No accounts reported.`),
+});
+
 /** @public */
 export function limitsNotice(
   limits: ServerProviderUsageLimits,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
-  if (limits.needsUsageAccess) {
-    return resolve(msg("Allow usage access to show this agent's limits."));
-  }
-  if (limits.unavailable?.reason === "unsupported") {
-    return limits.unavailable.message ?? resolve(msg("This account has no subscription limits."));
-  }
-  if (limits.unavailable?.reason === "probeFailed") {
-    return limits.unavailable.message ?? resolve(msg("Could not read limits."));
-  }
-  return limits.windows.length === 0 ? resolve(msg("No limits reported.")) : null;
+  return limitsNoticeWith(limits, limitNoticeCopy(resolve));
 }
 
 /** @public */
 export function collectLimitNotices(
   presentations: LimitPresentations,
-  resolve: M = mFallback,
+  resolve: M = mSource,
+  hiddenWindowIds?: ReadonlySet<string>,
 ): readonly string[] {
-  const label = (environmentLabel: string, subject: string) =>
-    presentations.size > 1 ? `${environmentLabel} · ${subject}` : subject;
-  const notices = new Set<string>();
-  // A failed hub read needs no notice when another report already shows the account's row.
-  const failedAccounts = unshownFailedHubAccounts(presentations);
-  const noteMissingGemini = (name: string, windows: readonly ServerProviderUsageWindow[]) => {
-    for (const meter of missingGeminiMeters(windows)) {
-      notices.add(`${name} · ${meter.label}: ${resolve(msg("No limits reported."))}`);
-    }
-  };
-  for (const account of collectLimitAccounts(presentations)) {
-    if (account.driver === "antigravity") {
-      noteMissingGemini(account.displayName ?? "Antigravity", account.limits.windows);
-    }
-  }
-  for (const presentation of presentations.values()) {
-    const environmentLabel = presentation.entry.target.label;
-    for (const provider of providersWithLimits(presentation.serverConfig?.providers ?? [])) {
-      const limits = provider.usageLimits;
-      const name = provider.displayName?.trim() || String(provider.driver);
-      if (
-        provider.driver === "antigravity" &&
-        limits?.windows.length === 0 &&
-        !limits.needsUsageAccess
-      ) {
-        noteMissingGemini(label(environmentLabel, name), []);
-      }
-      // Claude can authenticate a subscription while its usage probe returns no windows.
-      if (
-        provider.driver === "claudeAgent" &&
-        provider.auth.status === "authenticated" &&
-        limits?.unavailable?.reason === "unsupported" &&
-        !limits.unavailable.message &&
-        !limits.externalUsage
-      ) {
-        const subject = name === "Claude" ? name : `Claude · ${name}`;
-        notices.add(`${label(environmentLabel, subject)}: ${resolve(msg("No limits reported."))}`);
-        continue;
-      }
-      if (
-        limits?.unavailable?.reason === "unsupported" &&
-        (!limits.unavailable.message || limits.externalUsage)
-      ) {
-        continue;
-      }
-      const notice = limits ? limitsNotice(limits, resolve) : null;
-      if (notice) notices.add(`${label(environmentLabel, name)}: ${notice}`);
-    }
-    for (const source of presentation.serverConfig?.usageLimitSources ?? []) {
-      for (const account of source.quotaAccounts ?? []) {
-        const provider = presentation.serverConfig?.providers.find(
-          (p) => p.instanceId === account.providerInstanceId,
-        );
-        if (provider?.driver === "antigravity")
-          noteMissingGemini(label(environmentLabel, account.label), account.windows);
-      }
-      if (source.error) {
-        notices.add(`${label(environmentLabel, source.label)}: ${source.error}`);
-      } else if (source.accounts.length === 0 && source.unreadProviders?.length) {
-        notices.add(
-          resolve(
-            msg`${{ source: label(environmentLabel, source.label) }}: No Codex, Claude, or Grok accounts. Skipped ${{ providers: source.unreadProviders.join(", ") }}.`,
-          ),
-        );
-      } else if (
-        (source.kind === "http" ? (source.quotaAccounts?.length ?? 0) : source.accounts.length) ===
-        0
-      ) {
-        notices.add(
-          resolve(msg`${{ source: label(environmentLabel, source.label) }}: No accounts reported.`),
-        );
-      }
-      for (const account of source.accounts) {
-        const name = failedAccounts.get(account);
-        if (name === undefined) continue;
-        const notice = limitsNotice(account.usageLimits, resolve);
-        notices.add(`${label(environmentLabel, source.label)} · ${name}: ${notice}`);
-      }
-    }
-  }
-  return [...notices];
+  return collectLimitNoticesWith(presentations, limitNoticeCopy(resolve), hiddenWindowIds);
 }
 
 /** @public */
-export function formatDuration(ms: number, resolve: M = mFallback): string {
+export function formatDuration(ms: number, resolve: M = mSource): string {
   const remaining = Math.max(0, ms);
   const days = Math.floor(remaining / DAY);
   const hours = Math.floor((remaining % DAY) / HOUR);
   const minutes = Math.floor((remaining % HOUR) / MINUTE);
   if (days > 0) return resolve(msg`${{ days }}d ${{ hours }}h`);
   if (hours > 0) return resolve(msg`${{ hours }}h ${{ minutes }}m`);
-  return resolve(msg`${{ minutes }}m`);
+  // Time still left under a minute counts as a minute, so a countdown never reads "0m" early.
+  return resolve(msg`${{ minutes: remaining > 0 ? Math.max(1, minutes) : 0 }}m`);
 }
 
 /** @public */
@@ -185,7 +103,7 @@ export function resetCreditChoices(
   input: ProviderConsumeResetCreditInput,
   now: number,
   compact = false,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ReadonlyArray<ResetCreditChoice> {
   const expiresIn = (at: string | undefined) =>
     at ? formatDuration(Date.parse(at) - now, resolve) : null;
@@ -259,7 +177,7 @@ export function resetCreditChoices(
 export function formatResetsIn(
   window: ServerProviderUsageWindow,
   now: number,
-  resolve: M = mFallback,
+  resolve: M = mSource,
   style: "full" | "in" | "refill" = "full",
 ): string | null {
   const countdown = resetCountdown(window, now);

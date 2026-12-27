@@ -1,20 +1,20 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { expect, it } from "vite-plus/test";
 
 import { scopedThreadKey } from "../../lib/scopedEntities";
-import type { ThreadListV2ListItem } from "../threads/threadListV2";
+import type { ThreadListRowItem } from "../threads/threadListFollowUp";
 import { checkedThreadsForSettle, settleGroupsByProjectHeader } from "./threadSettleSelection";
 
 const local = EnvironmentId.make("local");
 const legacy = EnvironmentId.make("legacy");
 const row = (environmentId: EnvironmentId, id: string) =>
   ({
-    type: "v2-thread",
+    type: "list-thread",
     key: id,
     item: { thread: { environmentId, id: ThreadId.make(id) } },
-  }) as unknown as ThreadListV2ListItem;
+  }) as unknown as ThreadListRowItem;
 const header = (key: string) =>
-  ({ type: "v2-project-header", key, title: key, expanded: true }) satisfies ThreadListV2ListItem;
+  ({ type: "list-project-header", key, title: key, expanded: true }) satisfies ThreadListRowItem;
 
 it("groups each project's listed rows under its heading, above Settled only", () => {
   const items = [
@@ -24,9 +24,9 @@ it("groups each project's listed rows under its heading, above Settled only", ()
     row(local, "b"),
     header("p2"),
     row(local, "c"),
-    { type: "v2-settled-shelf", key: "settled" } as unknown as ThreadListV2ListItem,
+    { type: "list-settled-shelf", key: "settled" } as unknown as ThreadListRowItem,
     row(local, "already-settled"),
-  ] satisfies ReadonlyArray<ThreadListV2ListItem>;
+  ] satisfies ReadonlyArray<ThreadListRowItem>;
   const groups = settleGroupsByProjectHeader(items, new Set([local]));
   expect([...groups.keys()]).toEqual(["p1", "p2"]);
   const first = groups.get("p1")!;

@@ -1,10 +1,6 @@
 import { expect, it } from "@effect/vitest";
-import {
-  MessageId,
-  RunId,
-  TurnItemId,
-  type OrchestrationV2ProjectedTurnItem,
-} from "@t3tools/contracts";
+import { MessageId, RunId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { readLatestThreadMessageAt } from "./threadMessageTime.ts";

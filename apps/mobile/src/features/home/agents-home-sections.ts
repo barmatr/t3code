@@ -1,16 +1,11 @@
-import {
-  threadListV2ListItemsAreEqual,
-  type ThreadListV2ListItem,
-  type ThreadListV2PendingListItem,
-  type ThreadListV2ThreadListItem,
-} from "../threads/threadListV2";
+import { threadListRowsAreEqual, type ThreadListRowItem } from "../threads/threadListFollowUp";
 import { isAgentsProject } from "./agents-project";
 
 type AgentsHomeSection = "directors" | "factory" | "agents" | "miscellaneous" | "snoozed";
-type AgentsHomeRow = ThreadListV2ThreadListItem | ThreadListV2PendingListItem;
+type AgentsHomeRow = Extract<ThreadListRowItem, { type: "list-thread" | "list-pending" }>;
 
 export type HomeListItem =
-  | ThreadListV2ListItem
+  | ThreadListRowItem
   | {
       readonly type: "agents-section-header";
       readonly key: `agents-section:${AgentsHomeSection}`;
@@ -53,7 +48,7 @@ function agentsHomeRole(start: string): "directors" | "agents" | "miscellaneous"
 }
 
 export function groupAgentsHomeItems(
-  items: readonly ThreadListV2ListItem[],
+  items: readonly ThreadListRowItem[],
   agentsTab: boolean,
 ): readonly HomeListItem[] {
   if (!agentsTab) return items;
@@ -69,15 +64,15 @@ export function groupAgentsHomeItems(
   const factoryRanks: AgentsHomeRow[][] = [...FACTORY_PROFILES, "others"].map(() => []);
   let shelfStart = items.length;
   for (const [index, item] of items.entries()) {
-    if (item.type === "v2-project-header") return items;
-    if (item.type !== "v2-thread" && item.type !== "v2-pending") {
+    if (item.type === "list-project-header") return items;
+    if (item.type !== "list-thread" && item.type !== "list-pending") {
       shelfStart = index;
       break;
     }
-    const row = item.type === "v2-thread" ? item.item.thread : item.pendingTask;
+    const row = item.type === "list-thread" ? item.item.thread : item.pendingTask;
     if (!isAgentsProject(row)) return items;
     // Keep an inline snoozed row separate from working roles.
-    if (item.type === "v2-thread" && item.item.snoozed) {
+    if (item.type === "list-thread" && item.item.snoozed) {
       sections.snoozed.push(item);
       continue;
     }
@@ -97,7 +92,7 @@ export function groupAgentsHomeItems(
     for (const [index, row] of rows.entries()) {
       const next = rows[index + 1];
       const showTrailingDivider =
-        next !== undefined && (next.type === "v2-thread" || !next.showPendingDivider);
+        next !== undefined && (next.type === "list-thread" || !next.showPendingDivider);
       result.push(
         row.showTrailingDivider === showTrailingDivider ? row : { ...row, showTrailingDivider },
       );
@@ -110,5 +105,5 @@ export function homeListItemsAreEqual(previous: HomeListItem, item: HomeListItem
   if (previous.type === "agents-section-header" || item.type === "agents-section-header") {
     return previous.type === item.type && previous.key === item.key;
   }
-  return threadListV2ListItemsAreEqual(previous, item);
+  return threadListRowsAreEqual(previous, item);
 }

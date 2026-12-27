@@ -1,6 +1,9 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 
-import { threadHasUnseenCompletion, type ThreadListV2Status } from "./threadListV2";
+import {
+  threadHasUnseenCompletion,
+  type ThreadListStatus,
+} from "@t3tools/client-runtime/state/thread-list";
 
 /** A read reply stays an ember this long after the agent answered. */
 export const THREAD_EMBER_MS = 60 * 60_000;
@@ -54,17 +57,19 @@ export function threadTouchedAtMs(thread: ThreadTemperatureThread): number {
 }
 
 /** An agent at work, or waiting on the user, is never shown as cold. */
-const LIVE_STATUSES: ReadonlySet<ThreadListV2Status> = new Set([
+const LIVE_STATUSES: ReadonlySet<ThreadListStatus> = new Set([
+  "preparing",
   "working",
   "waiting",
   "approval",
   "input",
+  "action",
   "request",
 ]);
 
 export function resolveThreadTemperature(
   thread: ThreadTemperatureThread,
-  status: ThreadListV2Status,
+  status: ThreadListStatus,
   nowMs: number,
 ): ThreadTemperature {
   if (threadHasUnseenCompletion(thread)) return "hot";

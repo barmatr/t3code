@@ -1,12 +1,13 @@
-import type { OrchestrationV2ProjectedTurnItem, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Semaphore from "effect/Semaphore";
 import * as Schema from "effect/Schema";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { Atom } from "effect/reactivity";
-import type { HttpClient } from "effect/http";
+import * as Atom from "effect/reactivity/Atom";
+import type * as HttpClient from "effect/http/HttpClient";
 
 import * as RemoteAuthorization from "../authorization/service.ts";
 import type * as EnvironmentRegistry from "../connection/registry.ts";

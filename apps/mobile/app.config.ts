@@ -36,11 +36,9 @@ if (
 const DEVELOPMENT_ASSETS = {
   appIcon: fromRepoRoot("assets/t4/mobile-icon.png"),
   iosIcon: fromRepoRoot("assets/t4/mobile-icon.png"),
-  splashIcon: fromRepoRoot("assets/t4/mobile-icon.png"),
   androidAdaptiveForeground,
   androidAdaptiveBackgroundColor: "#347FF8",
   androidAdaptiveBackgroundImage: fromRepoRoot("assets/t4/mobile-icon.png"),
-  androidSplashIcon: fromRepoRoot("assets/t4/mobile-icon.png"),
   androidMonochromeIcon: fromRepoRoot("assets/t4/mobile-icon.png"),
   androidNotificationIcon: fromRepoRoot("assets/t4/mobile-icon.png"),
   androidNotificationColor: "#00639B",
@@ -49,11 +47,9 @@ const DEVELOPMENT_ASSETS = {
 const PREVIEW_ASSETS = {
   appIcon: fromRepoRoot("assets/t4/mobile-icon.png"),
   iosIcon: fromRepoRoot("assets/t4/mobile-icon.png"),
-  splashIcon: fromRepoRoot("assets/t4/mobile-icon.png"),
   androidAdaptiveForeground,
   androidAdaptiveBackgroundColor: "#111533",
   androidAdaptiveBackgroundImage: fromRepoRoot("assets/t4/mobile-icon.png"),
-  androidSplashIcon: fromRepoRoot("assets/t4/mobile-icon.png"),
   androidMonochromeIcon: fromRepoRoot("assets/t4/mobile-icon.png"),
   androidNotificationIcon: fromRepoRoot("assets/t4/mobile-icon.png"),
   androidNotificationColor: "#7565C7",
@@ -62,11 +58,9 @@ const PREVIEW_ASSETS = {
 const RELEASE_ASSETS = {
   appIcon: fromRepoRoot("assets/t4/mobile-icon.png"),
   iosIcon: fromRepoRoot("assets/t4/mobile-icon.png"),
-  splashIcon: fromRepoRoot("assets/t4/mobile-icon.png"),
   androidAdaptiveForeground,
   androidAdaptiveBackgroundColor: "#000000",
   androidAdaptiveBackgroundImage: undefined,
-  androidSplashIcon: fromRepoRoot("assets/t4/mobile-icon.png"),
   androidMonochromeIcon: fromRepoRoot("assets/t4/mobile-icon.png"),
   androidNotificationIcon: fromRepoRoot("assets/t4/mobile-icon.png"),
   androidNotificationColor: "#FFFFFF",
@@ -234,6 +228,9 @@ const stripIosCloudEntitlements: NonNullable<ExpoConfig["plugins"]>[number] = [
 
 // Match iOS PostScript names on Android so RN and the native composer share fonts before runtime loading.
 
+const microphonePermission =
+  "Allow T4 Mobile to use your microphone for voice input and video recording.";
+
 const config: ExpoConfig = {
   name: variant.appName,
   slug: "t4-mobile",
@@ -393,19 +390,20 @@ const config: ExpoConfig = {
     [
       "expo-audio",
       {
-        microphonePermission: "Allow T4 Mobile to use your microphone for voice input.",
+        microphonePermission,
         recordAudioAndroid: true,
-        enableBackgroundPlayback: false,
+        enableBackgroundPlayback: true,
         enableBackgroundRecording: false,
       },
     ],
     [
       "expo-camera",
       {
-        cameraPermission: "Allow T4 Mobile to access your camera so you can scan pairing QR codes.",
-        microphonePermission: false,
+        cameraPermission:
+          "Allow T4 Mobile to use your camera to scan pairing QR codes and capture photos and videos to attach.",
+        microphonePermission,
         barcodeScannerEnabled: true,
-        recordAudioAndroid: false,
+        recordAudioAndroid: true,
       },
     ],
     [
@@ -413,25 +411,26 @@ const config: ExpoConfig = {
       {
         photosPermission: false,
         // `false` makes this plugin add RECORD_AUDIO to blockedPermissions, breaking Android dictation.
-        microphonePermission: "Allow T4 Mobile to use your microphone for voice input.",
+        microphonePermission,
       },
     ],
     [
       "expo-splash-screen",
       {
-        image: variant.assets.splashIcon,
-        resizeMode: "contain",
         backgroundColor: "#ffffff",
-        imageWidth: 220,
         dark: {
-          image: variant.assets.splashIcon,
           backgroundColor: "#0a0a0a",
         },
-        android: {
-          // Android 12+ masks the central two thirds of the 288dp canvas; adaptive layers avoid clipped corners.
-          image: variant.assets.androidSplashIcon,
-          imageWidth: 288,
-          dark: { image: variant.assets.androidSplashIcon },
+        // The welcome animation starts from this exact frame (WelcomeIntro). The legacy
+        // full-screen mode is the only way to fit it to the screen width.
+        ios: {
+          image: "./assets/splash/welcome-light.png",
+          resizeMode: "contain",
+          enableFullScreenImage_legacy: true,
+          dark: {
+            image: "./assets/splash/welcome-dark.png",
+            backgroundColor: "#000000",
+          },
         },
       },
     ],
@@ -463,6 +462,7 @@ const config: ExpoConfig = {
     // Mods run in reverse order; expo-widgets must create and wipe the target before assets are added.
     ...(!omitIosCloudCapabilities ? ["./plugins/withWidgetLogoAsset.cjs", widgetsPlugin] : []),
     "./plugins/withAndroidNetworkSecurityConfig.cjs",
+    "./plugins/withAndroidOptionalHardwareFeatures.cjs",
     "./plugins/withAndroidGradleHeap.cjs",
     "./plugins/withAndroidInputBackground.cjs",
     "./plugins/withAndroidModernPopupMenu.cjs",
@@ -471,6 +471,7 @@ const config: ExpoConfig = {
     // MainActivity mods run in reverse order; extend the tablet-orientation override.
     "./plugins/withAndroidWindowDisplayMetrics.cjs",
     "./plugins/withAndroidTabletOrientation.cjs",
+    "./plugins/withAndroidFreshLaunchIntent.cjs",
     ...(omitIosCloudCapabilities ? [stripIosCloudEntitlements] : []),
   ],
   extra: {

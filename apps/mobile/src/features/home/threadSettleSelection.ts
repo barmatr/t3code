@@ -1,8 +1,8 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 
 import { scopedThreadKey } from "../../lib/scopedEntities";
-import type { ThreadListV2ListItem } from "../threads/threadListV2";
+import type { ThreadListRowItem } from "../threads/threadListFollowUp";
 
 /** T4 : what one project heading of the project view can settle. */
 export interface ProjectSettleGroup {
@@ -17,19 +17,19 @@ export interface ProjectSettleGroup {
  * Rows from the Settled section on are left out.
  */
 export function settleGroupsByProjectHeader(
-  items: ReadonlyArray<ThreadListV2ListItem>,
+  items: ReadonlyArray<ThreadListRowItem>,
   settlementEnvironmentIds: ReadonlySet<EnvironmentId>,
 ): ReadonlyMap<string, ProjectSettleGroup> {
   const groups = new Map<string, { threads: EnvironmentThreadShell[]; rowKeys: Set<string> }>();
   let current: { threads: EnvironmentThreadShell[]; rowKeys: Set<string> } | null = null;
   for (const item of items) {
-    if (item.type === "v2-settled-shelf") break;
-    if (item.type === "v2-project-header") {
+    if (item.type === "list-settled-shelf") break;
+    if (item.type === "list-project-header") {
       current = { threads: [], rowKeys: new Set() };
       groups.set(item.key, current);
       continue;
     }
-    if (current === null || item.type !== "v2-thread") continue;
+    if (current === null || item.type !== "list-thread") continue;
     const thread = item.item.thread;
     const key = scopedThreadKey(thread.environmentId, thread.id);
     current.rowKeys.add(key);

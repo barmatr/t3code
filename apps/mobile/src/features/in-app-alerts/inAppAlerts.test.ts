@@ -1,13 +1,10 @@
-import {
-  EnvironmentId,
-  RunId,
-  RuntimeRequestId,
-  ThreadId,
-  type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts";
+import { EnvironmentId, RunId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { threadKey } from "@t3tools/client-runtime/state/entities";
@@ -36,8 +33,8 @@ vi.mock("../agent-awareness/notificationPayload", () => ({
     pathname.startsWith("/threads/") ? pathname : null,
 }));
 vi.mock("../../connection/catalog", async () => {
-  const { Atom } = await import("effect/reactivity");
-  const { EnvironmentId } = await import("@t3tools/contracts");
+  const Atom = await import("effect/reactivity/Atom");
+  const { EnvironmentId } = await import("@t3tools/contracts/baseSchemas");
   return {
     environmentCatalog: {
       catalogValueAtom: Atom.make({
@@ -52,7 +49,7 @@ vi.mock("../../state/preferences", async () => {
   return { mobilePreferencesAtom: Atom.make(AsyncResult.success({})) };
 });
 vi.mock("../../state/shell", async () => {
-  const { Atom } = await import("effect/reactivity");
+  const Atom = await import("effect/reactivity/Atom");
   const Option = await import("effect/Option");
   const state = Atom.make({
     snapshot: Option.none(),
@@ -63,7 +60,7 @@ vi.mock("../../state/shell", async () => {
   return { environmentShell: { stateValueAtom: () => state } };
 });
 vi.mock("../../state/threads", async () => {
-  const { Atom } = await import("effect/reactivity");
+  const Atom = await import("effect/reactivity/Atom");
   const requests = Atom.make(new Map());
   return {
     environmentThreadShells: {

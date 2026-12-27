@@ -8,7 +8,11 @@ import { COMPOSER_MENU_GAP } from "./composerMenuLayout";
 type Frame = { readonly x: number; readonly y: number; readonly width: number };
 
 /** Android only delivers drags inside parent bounds; bottom-full popover lists cannot scroll. */
-export function ComposerPopoverAnchor(props: { readonly children: ReactNode }) {
+export function ComposerPopoverAnchor(props: {
+  readonly children: ReactNode;
+  /** For content that is not interactive: touches around and on it reach what is underneath. */
+  readonly passthrough?: boolean;
+}) {
   const host = useComposerPopoverHost();
   const anchorRef = useRef<ViewInstance>(null);
   const [frame, setFrame] = useState<Frame | null>(null);
@@ -38,6 +42,7 @@ export function ComposerPopoverAnchor(props: { readonly children: ReactNode }) {
           style={{ left: frame.x, width: frame.width, height: frame.y - COMPOSER_MENU_GAP }}
         >
           <View
+            pointerEvents={props.passthrough ? "none" : undefined}
             onLayout={(event) => {
               popoverHeight?.set(event.nativeEvent.layout.height);
             }}
@@ -62,6 +67,7 @@ export function ComposerPopoverAnchor(props: { readonly children: ReactNode }) {
   if (host === null) {
     return (
       <View
+        pointerEvents={props.passthrough ? "none" : undefined}
         className="absolute inset-x-0 bottom-full z-10"
         style={{ marginBottom: COMPOSER_MENU_GAP }}
       >

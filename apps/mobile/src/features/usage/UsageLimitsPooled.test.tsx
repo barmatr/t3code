@@ -1,14 +1,14 @@
 import { act, createContext, useLayoutEffect, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vite-plus/test";
-import type { LimitAccount } from "@t3tools/shared/usageLimits";
 
 const NOW = Date.parse("2026-12-20T06:00:00.000Z");
 const WEEK_MINUTES = 7 * 24 * 60;
 // Halfway through the week, so the pace tick sits at 50% of each segment.
 const RESETS_AT = new Date(NOW + (WEEK_MINUTES / 2) * 60_000).toISOString();
 const SEGMENT = { width: 150, height: 36 };
-const LABEL = { x: 8, y: 8, width: 100, height: 20 };
+
+const state = vi.hoisted(() => ({ presentations: new Map<string, object>() }));
 
 type LayoutProps = {
   readonly className?: string;
@@ -21,7 +21,6 @@ type LayoutProps = {
 function layoutFor(className = "") {
   if (className === "flex-row gap-1") return { x: 0, y: 0, width: 2 * SEGMENT.width, height: 36 };
   if (className === "absolute inset-0") return { x: 0, y: 0, ...SEGMENT };
-  if (className.startsWith("min-w-0 shrink flex-row items-center")) return LABEL;
   return { x: 0, y: 0, width: 0, height: 0 };
 }
 
@@ -45,8 +44,8 @@ vi.mock("react-native-svg", () => ({
   Defs: () => null,
   Pattern: () => null,
   Path: () => null,
-  Rect: (props: { width?: string; x?: string; fill?: string }) => (
-    <rect data-width={props.width} data-x={props.x ?? "0"} data-fill={props.fill} />
+  Rect: (props: { width?: number; x?: number; fill?: string }) => (
+    <rect data-width={props.width} data-x={props.x ?? 0} data-fill={props.fill} />
   ),
 }));
 vi.mock("../../components/ui/AppText", () => ({
@@ -56,7 +55,8 @@ vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("../../components/ProviderIcon", () => ({ ProviderIcon: () => null }));
 vi.mock("../../components/ui/ScreenScrollView", () => ({ ScreenScrollView: () => null }));
 vi.mock("../settings/components/SettingsScreen", () => ({ SettingsScreen: () => null }));
-vi.mock("@effect/atom-react", () => ({ useAtomValue: vi.fn() }));
+vi.mock("@effect/atom-react", () => ({ useAtomValue: () => true }));
+vi.mock("../../state/preferences", () => ({ usageLimitsShowUsedAtom: {} }));
 vi.mock("@react-navigation/native", () => ({ useNavigation: () => ({ navigate: vi.fn() }) }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 vi.mock("../../lib/clock", () => ({ useNowMinuteMs: () => NOW }));
@@ -68,7 +68,7 @@ vi.mock("../../native/v5-workspace-context", () => ({
   NativeWorkspaceTabActivityContext: createContext(null),
 }));
 vi.mock("../home/home-route-visibility", () => ({
-  useAtomValueWhileVisible: () => new Map([["environment", {}]]),
+  useAtomValueWhileVisible: () => state.presentations,
 }));
 vi.mock("./UsageLimitsSection", () => ({
   refillLabel: () => null,
@@ -79,53 +79,44 @@ vi.mock("./usageProviders", () => ({
   usageProviderKind: () => "claude",
   useProviderColors: () => ({ claude: "#d97757" }),
 }));
-vi.mock("@t3tools/client-runtime/provider-clients", () => ({
-  providerClients: new Map([["claudeAgent", { label: "Claude" }]]),
-}));
 vi.mock("@t3tools/client-runtime/state/provider-instance-display", () => ({
   normalizeProviderAccentColor: () => null,
 }));
-vi.mock("@t3tools/shared/usageLimitsCopy", () => ({
-  collectLimitNotices: () => [],
-  collectExternalUsageLinks: () => [],
-  cursorUsageWindowDetails: () => undefined,
-}));
-vi.mock("@t3tools/shared/usageLimits", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@t3tools/shared/usageLimits")>()),
-  collectLimitAccounts: () => [account("low@example.com", 12), account("high@example.com", 88)],
-  collectHttpQuotaSources: () => [],
-}));
-
-function account(email: string, usedPercent: number): LimitAccount {
-  return {
-    key: email,
-    driver: "claudeAgent" as LimitAccount["driver"],
-    displayName: null,
-    email,
-    plan: undefined,
-    accentColor: undefined,
-    environments: [],
-    sourceLabel: null,
-    redeem: null,
-    limits: {
-      checkedAt: new Date(NOW).toISOString(),
-      windows: [
-        {
-          id: "weekly",
-          kind: "weekly",
-          label: "Weekly",
-          usedPercent,
-          resetsAt: RESETS_AT,
-          windowDurationMins: WEEK_MINUTES,
-        },
-      ],
-    },
-  } as LimitAccount;
-}
 
 import { UsageLimitsSection } from "./UsageLimitsPooled";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+type WindowKind = "session" | "weekly";
+const quota = (id: string, label: string, usedPercent: number, kind: WindowKind = "weekly") => ({
+  id,
+  kind,
+  label,
+  usedPercent,
+  resetsAt: RESETS_AT,
+  windowDurationMins: kind === "weekly" ? WEEK_MINUTES : 300,
+});
+
+type Quota = ReturnType<typeof quota>;
+const provider = (driver: string, email: string, windows: readonly Quota[]) => ({
+  instanceId: `${driver}-${email}`,
+  driver,
+  enabled: true,
+  installed: true,
+  status: "ready",
+  auth: { status: "authenticated", email },
+  models: [],
+  usageLimits: { checkedAt: new Date(NOW).toISOString(), windows },
+});
+
+function report(providers: readonly object[], usageLimitSources: readonly object[] = []) {
+  state.presentations = new Map([
+    [
+      "environment",
+      { entry: { target: { label: "Mac" } }, serverConfig: { providers, usageLimitSources } },
+    ],
+  ]);
+}
 
 let host: HTMLDivElement | null = null;
 afterEach(() => host?.remove());
@@ -143,45 +134,88 @@ async function renderUsage() {
 }
 
 it("says and fills the used share for a low and a high account, never what is left", async () => {
+  report([
+    provider("claudeAgent", "low@example.com", [quota("seven_day", "Weekly", 12)]),
+    provider("claudeAgent", "high@example.com", [quota("seven_day", "Weekly", 88)]),
+  ]);
   const screen = await renderUsage();
   const text = screen.textContent ?? "";
-  // Header: the pool's used share in large type, then "used".
-  expect(text).toMatch(/50%\s*used/);
-  // Each bar labels its own used share.
-  expect(text).toContain("12% used");
-  expect(text).toContain("88% used");
+  expect(text).toContain("50% used");
   expect(text).not.toMatch(/left/i);
 
   // Each segment fills with the share its own label says is used.
   const segments = [...screen.querySelectorAll<HTMLElement>("[data-class^='h-9 ']")];
-  expect(segments).toHaveLength(2);
-  const drawn = segments.map((segment) => {
-    const widths = [...segment.querySelectorAll("rect")]
+  const drawn = segments.map((segment) => ({
+    label: segment.textContent?.match(/\d+%/)?.[0],
+    fill: [...segment.querySelectorAll("rect")]
       .filter((rect) => !rect.getAttribute("data-fill")?.startsWith("url("))
-      .map((rect) => rect.getAttribute("data-width"));
-    // The tick's gap draws the segment twice, clipped on either side of it.
-    expect(new Set(widths).size).toBe(1);
-    return { label: segment.textContent?.match(/\d+% used/)?.[0], fill: widths[0] };
-  });
+      .map((rect) => Number(rect.getAttribute("data-width")) / SEGMENT.width),
+  }));
+  expect(drawn).toHaveLength(2);
   expect(drawn).toEqual(
     expect.arrayContaining([
-      { label: "12% used", fill: "12%" },
-      { label: "88% used", fill: "88%" },
+      { label: "12%", fill: [0.12] },
+      { label: "88%", fill: [0.88] },
     ]),
   );
 });
 
-it("breaks the pace tick around the label it crosses instead of striking the figure", async () => {
-  const screen = await renderUsage();
-  const ticks = [...screen.querySelectorAll<HTMLElement>("[data-class*='w-0.5']")];
-  // Two segments, each with a tick broken into a stub above and a stub below the label.
-  expect(ticks).toHaveLength(4);
-  const tickX = SEGMENT.width / 2;
-  for (const [above, below] of [ticks.slice(0, 2), ticks.slice(2)] as const) {
-    expect(Number.parseFloat(above!.style.left) + 1).toBe(tickX);
-    expect(Number.parseFloat(below!.style.left) + 1).toBe(tickX);
-    // The upper stub starts at top-0.5 (2px) and ends above the label.
-    expect(2 + Number.parseFloat(above!.style.height)).toBeLessThanOrEqual(LABEL.y);
-    expect(Number.parseFloat(below!.style.top)).toBeGreaterThanOrEqual(LABEL.y + LABEL.height);
-  }
+it("leaves Fable's week and Gemini's five hours out for every account, and nothing else", async () => {
+  report([
+    provider("codex", "codex@example.com", [
+      quota("primary", "Session", 21, "session"),
+      quota("secondary", "Weekly", 22),
+    ]),
+    ...["one", "two"].map((name) =>
+      provider("claudeAgent", `${name}@example.com`, [
+        quota("five_hour", "Session", 31, "session"),
+        quota("seven_day", "Weekly", 32),
+        quota("seven_day_opus", "Weekly · Opus", 34),
+        quota("seven_day_fable", "Weekly · Fable", 77),
+      ]),
+    ),
+    provider("antigravity", "agy@example.com", [
+      quota("gemini-5h", "Gemini · 5-hour", 78, "session"),
+      quota("gemini-weekly", "Gemini · Weekly", 42),
+    ]),
+  ]);
+  const text = (await renderUsage()).textContent ?? "";
+  expect(text).not.toMatch(/Fable|5 Hours|77%|78%/);
+  for (const shown of ["Codex", "21% used", "22% used", "Claude", "31% used", "32% used", "Opus"])
+    expect(text).toContain(shown);
+  expect(text).toContain("Gemini Model Weekly");
+  expect(text).toContain("42% used");
+});
+
+it("leaves no empty title, and no notice for the quota it hides", async () => {
+  report(
+    [
+      provider("claudeAgent", "fable@example.com", [
+        quota("seven_day_fable", "Weekly · Fable", 77),
+      ]),
+      provider("antigravity", "agy@example.com", []),
+    ],
+    [
+      {
+        id: "hub",
+        kind: "http",
+        label: "Quota hub",
+        origin: "http://hub.test",
+        checkedAt: new Date(NOW).toISOString(),
+        accounts: [],
+        quotaAccounts: [
+          {
+            id: "agy",
+            label: "Hidden account",
+            providerInstanceId: "antigravity-agy@example.com",
+            windows: [quota("gemini-5h", "Gemini · 5-hour", 78, "session")],
+          },
+        ],
+      },
+    ],
+  );
+  const text = (await renderUsage()).textContent ?? "";
+  expect(text).not.toMatch(/Fable|5 Hours|Claude/);
+  // The weekly quota of the same account is still announced as missing.
+  expect(text).toContain("Gemini Model Weekly: No limits reported.");
 });
