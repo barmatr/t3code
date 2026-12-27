@@ -1,5 +1,13 @@
 # Changelog — maintenir-t4
 
+## 2026-12-27 — En-tête de projet, Direction agentique dans ⌥Tab et quotas masqués
+
+- **Demandeur :** Raoul Barmat, besoin `t4-mac-entete-et-direction` de la Direction factory.
+- **Auteur de l'implémentation :** Claude Code (Claude Opus 5.6).
+- **Raison :** l'en-tête d'un projet passait pour un de ses fils, et Direction agentique manquait dans ⌥Tab.
+- **Effet pratique :** les personnalisations décrivent la bande de l'en-tête et la carte permanente « Direction agentique », limitée à l'onglet Agents. Un portage doit garder les deux autres projets Direction hors du sélecteur.
+- **Quotas masqués :** les personnalisations nomment les deux fenêtres retirées des listes de limites, « Weekly · Fable » et « Gemini Model 5 Hours », et l’exception que cela crée à la règle de l’anneau.
+
 ## 2026-12-27 — Portage du client macOS sur la Nightly 6720
 
 - **Demandeur :** Raoul Barmat, toutes les personnalisations de T4 avec les nouveautés et les gains de performance de la 6720.

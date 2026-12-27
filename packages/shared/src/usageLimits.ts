@@ -1009,6 +1009,8 @@ export function limitsNotice(
 export function collectLimitNotices(
   presentations: LimitPresentations,
   copy: LimitNoticeCopy = DEFAULT_LIMIT_NOTICE_COPY,
+  // T4: a screen that leaves a window out also leaves out the notice that it is missing.
+  hiddenWindowIds?: ReadonlySet<string>,
 ): readonly string[] {
   const label = (environmentLabel: string, subject: string) =>
     presentations.size > 1 ? `${environmentLabel} · ${subject}` : subject;
@@ -1017,6 +1019,7 @@ export function collectLimitNotices(
   const failedAccounts = unshownFailedHubAccounts(presentations);
   const noteMissingGemini = (name: string, windows: readonly ServerProviderUsageWindow[]) => {
     for (const meter of missingGeminiMeters(windows)) {
+      if (hiddenWindowIds?.has(meter.id)) continue;
       notices.add(`${name} · ${meter.label}: ${copy.noLimitsReported()}`);
     }
   };

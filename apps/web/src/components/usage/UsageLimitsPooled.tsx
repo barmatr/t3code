@@ -44,6 +44,7 @@ import { Button } from "../ui/button";
 import { OpenAI } from "../Icons";
 import { Alert, AlertTitle } from "../ui/alert";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { HIDDEN_LIMIT_WINDOW_IDS, shownLimitWindows } from "./hiddenLimitWindows";
 import { PaceIcon, ResetCreditDialog, usePaceMark, useResetCredit } from "./UsageLimits";
 import {
   collectExternalUsageLinks,
@@ -780,7 +781,7 @@ function PoolSection({
   readonly links: readonly ExternalUsageLink[];
 }) {
   const label = providerClients.get(pool.driver)?.label ?? String(pool.driver);
-  const windows = displayLimitWindows(pool);
+  const windows = shownLimitWindows(displayLimitWindows(pool));
   const m = useMessages();
   return (
     <section className="flex flex-col gap-3">
@@ -828,9 +829,17 @@ export function UsageLimitsPooled({
   const m = useMessages();
   const [segmentPopover] = useState(() => PopoverCreateHandle<SegmentPayload>());
   const segmentPopoverActions = useRef<PopoverPrimitive.Root.Actions | null>(null);
-  const pools = collectLimitPools(collectLimitAccounts(presentations), now);
-  const quotaSources = collectHttpQuotaSources(presentations);
-  const notices = collectLimitNotices(presentations, m);
+  const pools = collectLimitPools(collectLimitAccounts(presentations), now).filter(
+    (pool) => shownLimitWindows(displayLimitWindows(pool)).length > 0,
+  );
+  const quotaSources = collectHttpQuotaSources(presentations).flatMap((source) => {
+    const quotaAccounts = (source.quotaAccounts ?? []).flatMap((account) => {
+      const windows = shownLimitWindows(account.windows);
+      return windows.length > 0 ? [{ ...account, windows }] : [];
+    });
+    return quotaAccounts.length > 0 ? [{ ...source, quotaAccounts }] : [];
+  });
+  const notices = collectLimitNotices(presentations, m, HIDDEN_LIMIT_WINDOW_IDS);
   const externalLinks = collectExternalUsageLinks(presentations, m);
   const unplacedLinks = externalLinks.filter(
     (link) => !pools.some((pool) => pool.driver === link.driver),
@@ -873,7 +882,7 @@ export function UsageLimitsPooled({
       {quotaSources.map((source) => (
         <section key={source.key} className="space-y-3 rounded-xl border p-4">
           <h2 className="text-sm font-medium">{source.label}</h2>
-          {source.quotaAccounts?.map((account) => (
+          {source.quotaAccounts.map((account) => (
             <div key={account.id} className="space-y-1">
               <h3 className="text-sm font-medium">{account.label}</h3>
               {account.windows.map((window) => {

@@ -40,6 +40,7 @@ import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { UsageAccessDialog } from "../usage/UsageAccessDialog";
+import { shownLimitWindows } from "../usage/hiddenLimitWindows";
 import { AccountChip, accountInitials } from "../usage/UsageLimitsPooled";
 import { readUsagePagePreferences, saveUsagePagePreferences } from "../usage/usagePagePreferences";
 import { formatContextWindowCompactionMessage } from "./compaction.logic";
@@ -112,8 +113,9 @@ export function ThreadDetailsUsage({
   const provider = providers.find((entry) => entry.instanceId === providerInstanceId);
   const limits = resolved?.kind === "instance" ? resolved.limits : undefined;
   const notice = limits && limitsNotice(limits, m);
-  const windows =
-    resolved?.kind === "pool" ? resolved.windows : notice ? [] : (limits?.windows ?? []);
+  const windows = shownLimitWindows<ServerProviderUsageWindow | LimitPoolWindow>(
+    resolved?.kind === "pool" ? resolved.windows : notice ? [] : (limits?.windows ?? []),
+  );
   const rows = [
     ...windows.map((window) => ({
       key: `${window.kind}:${window.id}`,
@@ -121,7 +123,9 @@ export function ThreadDetailsUsage({
       accountLabel: undefined,
       driver: "members" in window ? window.members[0]?.account.driver : provider?.driver,
     })),
-    ...quotas.map((quota) => ({ ...quota, driver: provider?.driver })),
+    ...quotas
+      .filter((quota) => shownLimitWindows([quota.window]).length > 0)
+      .map((quota) => ({ ...quota, driver: provider?.driver })),
   ];
   const groups = Object.entries(
     Arr.groupBy(rows, ({ driver, accountLabel }) => JSON.stringify([driver, accountLabel])),
@@ -155,7 +159,8 @@ export function ThreadDetailsUsage({
     ]);
   }
   const collapsed = collapsedGroups(saved);
-  if (!resolved && quotas.length === 0) return null;
+  const showsNotice = Boolean(notice) && quotas.length === 0;
+  if (rows.length === 0 && !limits?.needsUsageAccess && !showsNotice) return null;
 
   return (
     <ThreadDetailsSection
@@ -176,7 +181,7 @@ export function ThreadDetailsUsage({
             instanceId={providerInstanceId}
             providers={providers}
           />
-        ) : notice && quotas.length === 0 ? (
+        ) : notice && showsNotice ? (
           <UsageRow
             label={gt({ context: "usage limits row label" })`Limits`}
             fill={null}
