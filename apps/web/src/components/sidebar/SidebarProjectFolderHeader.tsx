@@ -43,9 +43,9 @@ export function sidebarFolderRowId(projectKey: string, parent?: string) {
 }
 
 /**
- * A project folder in the boring sidebar. It reads like a shelf header: a trailing
- * count and chevron, with the count only while closed and a status dot whenever hidden
- * threads need you.
+ * A project folder's section title: an edge-to-edge band, a shape no thread row takes, so
+ * the project never reads as one of its threads. The count shows only while closed, with a
+ * status dot whenever hidden threads need you.
  */
 export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHeader(props: {
   group: SidebarProjectSnapshot;
@@ -94,7 +94,9 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
   return (
     <li
       data-testid="sidebar-project-folder"
-      className="group/project-folder relative mt-2 list-none first:mt-0"
+      data-collapsed={collapsed || undefined}
+      // Closed folders in a row sit close together, like the rows of one list.
+      className="group/project-folder relative -mx-(--sidebar-content-inset) mt-4 mb-1 list-none first:mt-0 data-collapsed:mb-0 [[data-collapsed]+&]:mt-1"
     >
       <button
         type="button"
@@ -139,7 +141,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
             contextMenuSourceOf(event),
           );
         }}
-        className="flex h-8 w-full cursor-pointer [&[draggable=true]]:cursor-grab items-center gap-2.5 rounded-(--control-radius) px-(--sidebar-row-content-inset) text-left outline-none hover:bg-sidebar-row-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-thread-move-over:bg-sidebar-row-hover data-thread-move-over:ring-1 data-thread-move-over:ring-inset data-thread-move-over:ring-primary/70"
+        className="flex h-9 w-full cursor-pointer [&[draggable=true]]:cursor-grab items-center gap-2.5 border-y border-sidebar-foreground/12 bg-sidebar-foreground/8 px-4.5 text-left outline-none hover:bg-sidebar-foreground/12 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-thread-move-over:bg-sidebar-foreground/12 data-thread-move-over:ring-1 data-thread-move-over:ring-inset data-thread-move-over:ring-primary/70"
       >
         <ProjectFavicon
           project={group}
@@ -155,7 +157,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
                   setCutOffName(name.scrollWidth > name.clientWidth ? group.displayName : null),
                 );
               }}
-              className="min-w-0 flex-1 truncate text-sm font-medium text-sidebar-foreground/90"
+              className="min-w-0 flex-1 truncate text-sm font-bold text-sidebar-foreground"
               dir={textDirection(group.displayName)}
             />
           }
@@ -200,7 +202,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
         />
       </button>
       {/* Sits over the count, which hides on hover or focus, and left of the chevron. */}
-      <span className="absolute inset-y-0 right-6 flex items-center opacity-0 focus-within:opacity-100 group-hover/project-folder:opacity-100 pointer-coarse:opacity-100">
+      <span className="absolute inset-y-0 right-8 flex items-center opacity-0 focus-within:opacity-100 group-hover/project-folder:opacity-100 pointer-coarse:opacity-100">
         <SharedTooltipTrigger
           render={
             <Button

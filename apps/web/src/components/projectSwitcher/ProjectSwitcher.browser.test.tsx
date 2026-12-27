@@ -20,7 +20,11 @@ vi.mock("../../hooks/useRecentProjectKeys", () => ({
   useRecentProjectKeys: () => mockRecentKeys.current,
 }));
 vi.mock("../../hooks/useThreadRouteTarget", () => ({ useThreadRouteTarget: () => null }));
+const mockProjects = vi.hoisted(() => ({
+  current: [] as { id: string; environmentId: string; title: string }[],
+}));
 vi.mock("../../state/entities", () => ({
+  useProjects: () => mockProjects.current,
   useQuietThreadShell: () => null,
   readListedThreadShells: () =>
     [
@@ -71,6 +75,22 @@ vi.mock("../../state/entities", () => ({
         runtime: { status: "running" },
         lineage: { relationshipToParent: "subagent" },
       },
+      ...mockProjects.current.flatMap(({ id, environmentId }) => [
+        {
+          id: `${id}-old`,
+          projectId: id,
+          environmentId,
+          updatedAt: "2026-10-26T05:00:00Z",
+          hasPendingUserInput: true,
+        },
+        {
+          id: `${id}-latest`,
+          projectId: id,
+          environmentId,
+          updatedAt: "2026-10-26T06:00:00Z",
+          runtime: { status: "running" },
+        },
+      ]),
     ].map((thread) => ({
       environmentId: "env",
       archivedAt: null,
@@ -91,6 +111,13 @@ vi.mock("../../hooks/useHandleNewThread", () => ({ useNewThreadHandler: () => as
 
 import { ProjectSwitcher } from "./ProjectSwitcher";
 import { useUiStateStore } from "../../uiStateStore";
+import {
+  directionEntities,
+  readAgentsView,
+  readDirectionEntity,
+  useAgentsView,
+  useDirectionEntity,
+} from "../sidebar/sidebarFilters";
 
 function setup(projectKeys = DEFAULT_PROJECT_KEYS) {
   mockProjectKeys.current = [...projectKeys];
@@ -108,7 +135,7 @@ function setup(projectKeys = DEFAULT_PROJECT_KEYS) {
     },
   });
   previousState.setSidebarProjectScopeKeys([...projectKeys]);
-  previousState.setSidebarFocusedProjectKey(projectKeys[0]!);
+  previousState.setSidebarFocusedProjectKey(projectKeys[0] ?? null);
   return {
     send: (...actions: string[]) =>
       act(() => {
@@ -117,6 +144,9 @@ function setup(projectKeys = DEFAULT_PROJECT_KEYS) {
     [Symbol.dispose]() {
       mockProjectKeys.current = DEFAULT_PROJECT_KEYS;
       mockRecentKeys.current = new Set();
+      mockProjects.current = [];
+      localStorage.removeItem("t4:sidebar-agents-view");
+      localStorage.removeItem("t4:sidebar-direction-entity");
       useUiStateStore.setState(previousState);
       if (bridge) Object.defineProperty(window, "desktopBridge", bridge);
       else Reflect.deleteProperty(window, "desktopBridge");
@@ -185,6 +215,89 @@ describe("project switcher navigation", () => {
     expect(screen.router?.state.location.pathname).toBe("/env/a-latest");
     // This choice keeps the conversation, and still folds the sidebar shelves.
     expect(useUiStateStore.getState().sidebarShelfResetCount).toBe(shelfResets + 1);
+  });
+});
+
+describe("Direction agentique in the project switcher", () => {
+  const direction = directionEntities.map(({ label, project }) => ({
+    id: project.projectId,
+    environmentId: project.environmentId,
+    title: label,
+  }));
+  const agents = direction[2]!;
+  const agentsPath = `/${agents.environmentId}/${encodeURIComponent(`${agents.id}-latest`)}`;
+  const card = () => page.getByRole("option", { name: "Direction agentique", exact: true });
+  const optionNames = () =>
+    page
+      .getByRole("option")
+      .elements()
+      .map((option) => option.getAttribute("aria-label"));
+  // Stands in for the sidebar, which can leave the view on another entity's tab.
+  function OpenImagineTab() {
+    const [, setAgentsView] = useAgentsView();
+    const [, setEntity] = useDirectionEntity();
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          setAgentsView(true);
+          setEntity("imagine");
+        }}
+      >
+        imagine tab
+      </button>
+    );
+  }
+
+  it("is offered outside the filter, opens its Agents tab and alternates with the previous project", async () => {
+    using harness = setup();
+    mockProjects.current = direction;
+    useUiStateStore.getState().setSidebarProjectScopeKeys(["a", "b"]);
+    useUiStateStore.getState().setSidebarFocusedProjectKey("a");
+    await using screen = await render(
+      <>
+        <ProjectSwitcher />
+        <OpenImagineTab />
+      </>,
+      { router: "/env/a-latest" },
+    );
+    await page.getByRole("button", { name: "imagine tab" }).click();
+    await harness.send("next", "next");
+    await expect.element(card()).toHaveAttribute("aria-selected", "true");
+    expect(optionNames()).toEqual(["A", "B", "Direction agentique", "All selected projects"]);
+    await expect.element(card()).toHaveAccessibleDescription("Input 1 Working 1 Done 0");
+    // The last card opens the ordinary list, so it leaves these threads out.
+    await expect
+      .element(page.getByRole("option", { name: "All selected projects" }))
+      .toHaveAccessibleDescription("Input 1 Working 2 Done 0");
+    await harness.send("commit");
+    await vi.waitFor(() => expect(screen.router?.state.location.pathname).toBe(agentsPath));
+    expect([readAgentsView(), readDirectionEntity()]).toEqual([true, "agents"]);
+    expect(useUiStateStore.getState().sidebarProjectScopeKeys).toEqual(["a", "b"]);
+
+    await harness.send("next");
+    expect(optionNames()).toEqual(["Direction agentique", "A", "B", "All selected projects"]);
+    await harness.send("commit");
+    await vi.waitFor(() => expect(screen.router?.state.location.pathname).toBe("/env/a-latest"));
+    expect(readAgentsView()).toBe(false);
+    await harness.send("next", "commit");
+    await vi.waitFor(() => expect(screen.router?.state.location.pathname).toBe(agentsPath));
+    expect(readAgentsView()).toBe(true);
+  });
+
+  it("keeps the shortcut working as the only project, and is absent without its own", async () => {
+    using harness = setup([]);
+    mockProjects.current = direction;
+    await using screen = await render(<ProjectSwitcher />, { router: "/env/a-latest" });
+    await harness.send("next");
+    expect(optionNames()).toEqual(["Direction agentique", "All projects"]);
+    await harness.send("cancel");
+
+    mockProjectKeys.current = ["a", "b"];
+    mockProjects.current = direction.slice(0, 2);
+    await screen.rerender(<ProjectSwitcher />);
+    await harness.send("next");
+    expect(optionNames()).toEqual(["A", "B", "All projects"]);
   });
 });
 

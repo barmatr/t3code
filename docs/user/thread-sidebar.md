@@ -23,10 +23,14 @@ hold `Option` and press `Tab` repeatedly to visit the other projects in recent-u
 order. The order stays fixed until you release `Option`. Choosing the whole selected
 pool clears focus without changing the conversation.
 
+**Direction agentique** is always in the switcher, whatever the filter. Choosing it opens
+the Direction agentique view on its **Agents** tab.
+
 Each project card counts its threads as the sidebar rows label them: **Input**
 (a question, an approval or a guest request waiting on you), **Working** (running,
 or waiting on another thread or a background task) and **Done** (finished since you
-last opened it). The last card totals the projects in the switcher.
+last opened it). The last card totals the projects in the switcher, without
+**Direction agentique**.
 
 While a project is focused, a **Project focus** card at the top of the sidebar names it; its
 border burns for 1.4 seconds each time focus lands on a project. Choose

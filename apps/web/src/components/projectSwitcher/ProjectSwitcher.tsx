@@ -1,4 +1,11 @@
-import { directionProjectKeys, useAgentsView } from "../sidebar/sidebarFilters";
+import {
+  agentsProject,
+  directionProjectKeys,
+  readAgentsView,
+  readDirectionEntity,
+  useAgentsView,
+  useDirectionEntity,
+} from "../sidebar/sidebarFilters";
 import { useNavigate } from "@tanstack/react-router";
 import {
   scopeProjectRef,
@@ -9,7 +16,7 @@ import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-gro
 import { threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { useThreadRouteTarget } from "../../hooks/useThreadRouteTarget";
-import { readListedThreadShells, useQuietThreadShell } from "../../state/entities";
+import { readListedThreadShells, useProjects, useQuietThreadShell } from "../../state/entities";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import {
@@ -19,13 +26,14 @@ import {
   LayoutGridIcon,
   MessageCircleQuestionIcon,
 } from "lucide-react";
+import { useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useSidebarProjectGroups } from "../../hooks/useSidebarProjectGroups";
 import { useRecentProjectKeys } from "../../hooks/useRecentProjectKeys";
 import { defaultScopeProjects, projectKeyOf } from "../sidebar/recentProjects";
 import { useUiStateStore } from "../../uiStateStore";
 import { useThreadSelectionStore } from "../../threadSelectionStore";
-import { ProjectFavicon } from "../ProjectFavicon";
+import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { resolveThreadLastVisitedAt, resolveThreadTopStatus } from "../Sidebar.logic";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import {
@@ -57,7 +65,11 @@ import { readThreadInputMarkers } from "../sidebar/threadInputMarkers";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 
 const ALL_PROJECTS_KEY = "t4:all-selected-projects";
-type SwitchOption = { key: string; label: string; project: SidebarProjectSnapshot | null };
+// Not the project's own key: grouped by repository, a copy on another machine can share that one.
+const AGENTS_PROJECT_KEY = "t4:direction-agentique";
+type SwitchProject = ProjectFaviconProject &
+  Pick<SidebarProjectSnapshot, "id" | "projectKey" | "displayName" | "memberProjectRefs">;
+type SwitchOption = { key: string; label: string; project: SwitchProject | null };
 type SwitchSession = {
   options: readonly SwitchOption[];
   selected: string;
@@ -75,7 +87,7 @@ const THREAD_COUNT_ROWS = [
 ] as const;
 
 // Read when the switcher opens or moves rather than subscribed, so a closed switcher costs nothing.
-function readThreadCounts(projects: readonly SidebarProjectSnapshot[]) {
+function readThreadCounts(projects: readonly SwitchProject[]) {
   const localLastVisitedAtById = useUiStateStore.getState().threadLastVisitedAtById;
   const now = new Date().toISOString();
   const threads = readThreadInputMarkers(appAtomRegistry, readListedThreadShells());
@@ -110,7 +122,9 @@ function ThreadCountRows({ counts, id }: { counts: ThreadCounts; id?: string }) 
 }
 
 export function ProjectSwitcher() {
+  const gt = useGT();
   const [agentsView, setAgentsView] = useAgentsView();
+  const [directionEntityId, setDirectionEntityId] = useDirectionEntity();
   const projectGroups = useSidebarProjectGroups(undefined, directionProjectKeys);
   const projects = pickableProjectGroups(projectGroups);
   const storedFilterKeys = useUiStateStore((state) => state.sidebarProjectScopeKeys);
@@ -140,10 +154,27 @@ export function ProjectSwitcher() {
     routeTarget?.kind === "draft" ? state.getDraftSession(routeTarget.draftId) : null,
   );
   const routeProject = routeThread ?? routeDraft;
-  const candidates =
+  const scopedProjects =
     filterKeys.length === 0
       ? defaultScopeProjects(projects, recentProjectKeys, projectKeyOf(projects, routeProject))
       : projectSwitcherCandidates(projects, filterKeys);
+  const agents = useProjects().find(
+    (project) =>
+      project.environmentId === agentsProject.environmentId &&
+      project.id === agentsProject.projectId,
+  );
+  // Always offered, whatever the filter, the project's age or its activity.
+  const candidates: readonly SwitchProject[] = agents
+    ? [
+        ...scopedProjects,
+        {
+          ...agents,
+          projectKey: AGENTS_PROJECT_KEY,
+          displayName: gt`Direction agentique`,
+          memberProjectRefs: [agentsProject],
+        },
+      ]
+    : scopedProjects;
   const routeProjectKey =
     projects.find((project) =>
       project.memberProjectRefs.some(
@@ -152,8 +183,17 @@ export function ProjectSwitcher() {
           ref.environmentId === routeProject?.environmentId,
       ),
     )?.projectKey ?? null;
-  const activeProject =
-    resolveFocusedProject(projects, filterKeys, focusedKey)?.projectKey ?? routeProjectKey;
+  const activeKeyOf = (agentsOpen: boolean, focused: string | null) =>
+    agentsOpen && agents
+      ? AGENTS_PROJECT_KEY
+      : (resolveFocusedProject(projects, filterKeys, focused)?.projectKey ?? routeProjectKey);
+  const activeProject = activeKeyOf(agentsView && directionEntityId === "agents", focusedKey);
+  // A shortcut can land before React renders the last choice, so handlers read the stores.
+  const readActiveKey = () =>
+    activeKeyOf(
+      readAgentsView() && readDirectionEntity() === "agents",
+      useUiStateStore.getState().sidebarFocusedProjectKey,
+    );
   const recentProjects = useRef<string[]>([]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the active project also changes through sidebar clicks, the palette and links, which no handler here sees.
   useEffect(() => {
@@ -173,21 +213,21 @@ export function ProjectSwitcher() {
     close();
     const project = candidates.find((candidate) => candidate.projectKey === key);
     if (key !== ALL_PROJECTS_KEY && !project) return;
-    const previousKey =
-      resolveFocusedProject(
-        projects,
-        filterKeys,
-        useUiStateStore.getState().sidebarFocusedProjectKey,
-      )?.projectKey ?? routeProjectKey;
     if (project) {
       recentProjects.current = rememberRecentProject(
-        rememberRecentProject(recentProjects.current, previousKey),
+        rememberRecentProject(recentProjects.current, readActiveKey()),
         key,
       );
     }
-    if (agentsView) setAgentsView(false);
     clearThreadSelection();
-    setFocusedKey(key === ALL_PROJECTS_KEY ? null : key);
+    if (key === AGENTS_PROJECT_KEY) {
+      // The ordinary list keeps its checkboxes and focus, as when the sidebar's own button opens this view.
+      setDirectionEntityId("agents");
+      setAgentsView(true);
+    } else {
+      if (readAgentsView()) setAgentsView(false);
+      setFocusedKey(key === ALL_PROJECTS_KEY ? null : key);
+    }
     resetSidebarShelves();
     setOpen(true);
     if (!project) return;
@@ -228,12 +268,7 @@ export function ProjectSwitcher() {
     }
     if (action.endsWith("next") || action.endsWith("previous")) {
       const current = sessionRef.current;
-      const activeKey =
-        resolveFocusedProject(
-          projects,
-          filterKeys,
-          useUiStateStore.getState().sidebarFocusedProjectKey,
-        )?.projectKey ?? routeProjectKey;
+      const activeKey = readActiveKey();
       // Freeze the MRU order while Option is held; only a committed choice changes it.
       const list: readonly SwitchOption[] = current?.options ?? [
         ...orderRecentProjects(candidates, recentProjects.current, activeKey).map((project) => ({
@@ -273,7 +308,14 @@ export function ProjectSwitcher() {
     };
   }, [available]);
 
-  const totalCounts = session ? sumThreadCounts(session.counts.values()) : NO_THREADS;
+  // The last card opens the ordinary list, which leaves Direction agentique out.
+  const totalCounts = session
+    ? sumThreadCounts(
+        [...session.counts].flatMap(([key, counts]) =>
+          key === AGENTS_PROJECT_KEY ? [] : [counts],
+        ),
+      )
+    : NO_THREADS;
   const countsOf = (option: SwitchOption) =>
     option.project ? (session?.counts.get(option.key) ?? NO_THREADS) : totalCounts;
   const selectedOption = session?.options.find((option) => option.key === session.selected);
