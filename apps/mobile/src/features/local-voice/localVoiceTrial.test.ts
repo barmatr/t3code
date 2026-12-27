@@ -7,7 +7,7 @@ const target = { environmentId: EnvironmentId.make("fixture"), port: 49_217 };
 const secureUrl = "wss://example.test/api/preview/tunnel";
 
 function prepare(
-  hasScope: boolean,
+  hasScope: boolean | null,
   readTunnel: () => Promise<string | null> = async () => secureUrl,
   overrides: Partial<VoiceNative> = {},
 ) {
@@ -45,7 +45,7 @@ function prepare(
   };
   const trial = createLocalVoiceTrial({
     getNative: () => native,
-    hasTerminalScope: () => hasScope,
+    readTerminalScope: () => (hasScope === null ? "unknown" : hasScope ? "granted" : "denied"),
     readTunnel: async () => {
       calls.push("tunnel");
       return readTunnel();
@@ -90,6 +90,17 @@ describe("local voice trial", () => {
       verifyHost: true,
       volume: "Test SSD",
     });
+  });
+
+  it("offers the same SSD guidance when the Mac is unreachable before reporting its permissions", async () => {
+    const { trial, calls } = prepare(null, undefined, { knownVolume: async () => "Test SSD" });
+    await trial.start(target);
+    expect(trial.getSnapshot()).toMatchObject({
+      state: "unavailable",
+      verifyHost: true,
+      volume: "Test SSD",
+    });
+    expect(calls).toEqual([]);
   });
 
   it("cannot connect after leaving Labs while the tunnel is being resolved", async () => {
@@ -160,6 +171,27 @@ describe("local voice trial", () => {
     expect(calls).toEqual(["tunnel", "start"]);
     emit({ state: "ended" });
     expect(trial.getSnapshot().state).toBe("unavailable");
+  });
+
+  it("recovers after the bridge rejects start and stop before accepting any screen renewal", async () => {
+    let startRequests = 0;
+    let stopRequests = 0;
+    const { trial, calls } = prepare(true, undefined, {
+      start: async () => {
+        startRequests += 1;
+        throw new Error("Bridge error");
+      },
+      stop: async () => {
+        stopRequests += 1;
+        throw new Error("Bridge error");
+      },
+    });
+    await trial.start(target);
+    expect(trial.getSnapshot().state).toBe("unavailable");
+    trial.renewScreen();
+    await trial.start(target);
+    expect([startRequests, stopRequests]).toEqual([2, 2]);
+    expect(calls).toEqual(["tunnel", "tunnel"]);
   });
 
   it("uses the trusted volume name only for the target that supplied it", async () => {

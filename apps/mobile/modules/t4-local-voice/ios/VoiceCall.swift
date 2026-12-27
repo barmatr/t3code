@@ -29,6 +29,7 @@ final class VoiceCall: @unchecked Sendable {
   private var ping: DispatchSourceTimer?
   private var screenWatchdog: DispatchSourceTimer?
   private var screenLease = VoiceScreenLease()
+  private var screenRenewed = false
   private var active = false
   private var askingPermission = false
   private var permissionGranted = false
@@ -84,6 +85,7 @@ final class VoiceCall: @unchecked Sendable {
   func renewScreen(id: Int) {
     queue.async {
       guard self.id == id else { return }
+      self.screenRenewed = true
       self.screenLease.renew()
       self.startAudioIfReady()
     }
@@ -185,7 +187,7 @@ final class VoiceCall: @unchecked Sendable {
         return
       }
       let queuedDelay = audio.queuedOutputDelay
-      guard audio.play(pcm) else { return finish("unavailable") }
+      guard audio.play(pcm, audible: audible) else { return finish("unavailable") }
       if takingFirstSound, audible, let voiced = activity.voicedAt {
         takingFirstSound = false
         report("speaking", extras: ["firstSoundMs": milliseconds(since: voiced, extra: queuedDelay)])
@@ -235,7 +237,8 @@ final class VoiceCall: @unchecked Sendable {
   }
 
   private func startAudioIfReady() {
-    guard let id, active, ready, permissionGranted, audio == nil, screenLease.isCurrent() else { return }
+    guard let id, active, ready, permissionGranted, audio == nil,
+          screenRenewed, screenLease.isCurrent() else { return }
     askingPermission = false
     let audio = VoiceAudio(queue: queue)
     do {
@@ -258,10 +261,15 @@ final class VoiceCall: @unchecked Sendable {
   }
 
   private func cut(_ audio: VoiceAudio, since speech: UInt64) {
+    let audible = audio.playingAudible
     audio.cut()
     cutting = true
     takingFirstSound = false
-    report("listening", extras: ["cutMs": milliseconds(since: speech, extra: audio.outputDelay)])
+    if audible {
+      report("listening", extras: ["cutMs": milliseconds(since: speech, extra: audio.outputDelay)])
+    } else {
+      report("listening")
+    }
   }
 
   private func sendSilence() {
@@ -309,6 +317,7 @@ final class VoiceCall: @unchecked Sendable {
     stopPing()
     screenWatchdog?.cancel()
     screenWatchdog = nil
+    screenRenewed = false
     active = false
     ready = false
     askingPermission = false

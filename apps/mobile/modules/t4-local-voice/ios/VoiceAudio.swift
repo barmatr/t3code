@@ -9,20 +9,27 @@ final class VoiceAudio: @unchecked Sendable {
   private let player = AVAudioPlayerNode()
   private let pcmFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 24_000,
                                        channels: 1, interleaved: false)!
-  private var previousSession: (AVAudioSession.Category, AVAudioSession.Mode, AVAudioSession.CategoryOptions)?
+  private var previousSession: (category: AVAudioSession.Category, mode: AVAudioSession.Mode,
+                                options: AVAudioSession.CategoryOptions, duration: TimeInterval)?
   private var tapped = false
   private var scheduledFrames = 0
+  private var scheduledAudibleFrames = 0
+  private var audiblePlaybackAt: DispatchTime?
   private var generation = 0
   private var capture: VoiceCapture?
 
   init(queue: DispatchQueue) { self.queue = queue }
 
   var playing: Bool { scheduledFrames > 0 }
+  var playingAudible: Bool {
+    guard let audiblePlaybackAt else { return false }
+    return DispatchTime.now() >= audiblePlaybackAt
+  }
   var outputDelay: Double { session.outputLatency + session.ioBufferDuration }
   var queuedOutputDelay: Double { outputDelay + Double(scheduledFrames) / pcmFormat.sampleRate }
 
   func start(onFrame: @escaping @Sendable (Data, UInt64) -> Void) throws {
-    previousSession = (session.category, session.mode, session.categoryOptions)
+    previousSession = (session.category, session.mode, session.categoryOptions, session.preferredIOBufferDuration)
     do {
       try session.setCategory(.playAndRecord, mode: .voiceChat, options: [.defaultToSpeaker])
       try session.setPreferredIOBufferDuration(0.02)
@@ -54,7 +61,7 @@ final class VoiceAudio: @unchecked Sendable {
     engine.inputNode.isVoiceProcessingInputMuted = muted
   }
 
-  func play(_ data: Data) -> Bool {
+  func play(_ data: Data, audible: Bool) -> Bool {
     let count = data.count / 2
     guard count > 0, scheduledFrames + count <= 96_000,
           let buffer = AVAudioPCMBuffer(pcmFormat: pcmFormat, frameCapacity: AVAudioFrameCount(count)),
@@ -66,12 +73,20 @@ final class VoiceAudio: @unchecked Sendable {
         samples[index] = Float(sample) / 32768
       }
     }
+    if audible {
+      if scheduledAudibleFrames == 0 { audiblePlaybackAt = .now() + queuedOutputDelay }
+      scheduledAudibleFrames += count
+    }
     scheduledFrames += count
     let generation = self.generation
     player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { [weak self] _ in
       self?.queue.async { [weak self] in
         guard let self, self.generation == generation else { return }
         self.scheduledFrames = max(0, self.scheduledFrames - count)
+        if audible {
+          self.scheduledAudibleFrames = max(0, self.scheduledAudibleFrames - count)
+          if self.scheduledAudibleFrames == 0 { self.audiblePlaybackAt = nil }
+        }
       }
     }
     if !player.isPlaying { player.play() }
@@ -81,6 +96,8 @@ final class VoiceAudio: @unchecked Sendable {
   func cut() {
     generation += 1
     scheduledFrames = 0
+    scheduledAudibleFrames = 0
+    audiblePlaybackAt = nil
     player.stop()
   }
 
@@ -97,7 +114,8 @@ final class VoiceAudio: @unchecked Sendable {
     cut()
     capture = nil
     try? session.setActive(false, options: .notifyOthersOnDeactivation)
-    try? session.setCategory(previousSession.0, mode: previousSession.1, options: previousSession.2)
+    try? session.setCategory(previousSession.category, mode: previousSession.mode, options: previousSession.options)
+    try? session.setPreferredIOBufferDuration(previousSession.duration)
   }
 }
 

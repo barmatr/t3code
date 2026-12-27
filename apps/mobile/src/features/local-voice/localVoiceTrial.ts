@@ -33,6 +33,7 @@ export type VoiceEvent = {
 };
 
 type VoiceTarget = { readonly environmentId: EnvironmentId; readonly port: number };
+type TerminalScope = "granted" | "denied" | "unknown";
 
 type VoiceSnapshot = Omit<VoiceEvent, "id"> & {
   readonly muted: boolean;
@@ -67,7 +68,7 @@ export function voiceTrialBusy(state: VoiceTrialState): boolean {
 
 export function createLocalVoiceTrial(input: {
   readonly getNative: () => VoiceNative | null;
-  readonly hasTerminalScope: (environmentId: EnvironmentId) => boolean;
+  readonly readTerminalScope: (environmentId: EnvironmentId) => TerminalScope;
   readonly readTunnel: (environmentId: EnvironmentId) => Promise<string | null>;
 }) {
   const listeners = new Set<() => void>();
@@ -77,6 +78,7 @@ export function createLocalVoiceTrial(input: {
     | {
         id: number;
         native: VoiceNative;
+        startAccepted: boolean;
         closingAs?: "ended" | "unavailable";
         removeListener(): void;
       }
@@ -125,7 +127,9 @@ export function createLocalVoiceTrial(input: {
       await call.native.stop(id);
       if (current?.id === id) finish(as);
     } catch {
-      // The native screen lease expires even if the bridge cannot acknowledge stop.
+      // Capture cannot begin before the first renewal, which requires an accepted start.
+      if (current?.id === id && !call.startAccepted) finish("unavailable", snapshot.volume, true);
+      // During a call the native screen lease expires even if the bridge cannot acknowledge stop.
     }
   }
 
@@ -146,19 +150,24 @@ export function createLocalVoiceTrial(input: {
     async start(target: VoiceTarget) {
       if (current) return;
       const native = input.getNative();
-      if (!native || !input.hasTerminalScope(target.environmentId)) {
+      if (!native || input.readTerminalScope(target.environmentId) === "denied") {
         publish({ state: "unavailable", muted: false, target });
         return;
       }
       const id = ++sequence;
       const listener = native.addListener("onVoiceCall", onEvent);
-      current = { id, native, removeListener: () => listener.remove() };
+      current = { id, native, startAccepted: false, removeListener: () => listener.remove() };
       publish({ state: "checking", muted: false, target });
       try {
         const volume =
           (await native.knownVolume(target.environmentId).catch(() => null)) ?? undefined;
         if (current?.id !== id) return;
         publish({ ...snapshot, volume });
+        const scope = input.readTerminalScope(target.environmentId);
+        if (scope !== "granted") {
+          finish("unavailable", volume, scope === "unknown");
+          return;
+        }
         const tunnel = await input.readTunnel(target.environmentId);
         if (current?.id !== id) return;
         if (!tunnel?.startsWith("wss://")) {
@@ -167,6 +176,7 @@ export function createLocalVoiceTrial(input: {
         }
         publish({ ...snapshot, state: "connecting" });
         await native.start(id, target.environmentId, tunnel, target.port);
+        if (current?.id === id && !current.closingAs) current.startAccepted = true;
       } catch {
         if (current?.id !== id) return;
         if (snapshot.state === "checking") finish("unavailable", snapshot.volume, true);
@@ -180,7 +190,7 @@ export function createLocalVoiceTrial(input: {
       }
     },
     renewScreen() {
-      if (!current || current.closingAs || snapshot.state === "checking") return;
+      if (!current?.startAccepted || current.closingAs) return;
       const { id, native } = current;
       void command(id, () => native.renewScreen(id));
     },
