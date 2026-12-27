@@ -77,6 +77,8 @@ export interface SettingsSearchItem {
   readonly peerLinksOnly?: boolean;
   readonly fastWorktreeCheckoutOnly?: boolean;
   readonly deleteOldToolCallsOnly?: boolean;
+  /** T4: hidden while an older server is connected, as its row is. */
+  readonly threadGroupsServerOnly?: boolean;
   readonly agentFeedbackOnly?: boolean;
   readonly textGeneratorsOnly?: boolean;
   readonly secondary?: boolean;
@@ -95,6 +97,7 @@ export interface SettingsSearchAvailability {
   readonly hasPeerLinkHost?: boolean;
   readonly hasFastWorktreeCheckoutEnvironment?: boolean;
   readonly hasDeleteOldToolCallsEnvironment?: boolean;
+  readonly everyServerHasThreadGroups?: boolean;
   readonly hasAgentFeedbackEnvironment?: boolean;
   /** An environment without a provider allow-list, which hides text generators. */
   readonly hasTextGeneratorsEnvironment?: boolean;
@@ -554,6 +557,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "thread-groups",
     title: msg("Thread groups"),
     to: "/settings/labs",
+    threadGroupsServerOnly: true,
     scope: "environment-defaults",
     searchTerms: [
       msg(
@@ -565,6 +569,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "thread-group-tint",
     title: msg("Group color background"),
     to: "/settings/labs",
+    threadGroupsServerOnly: true,
     searchTerms: [msg("beta thread group tint colour background highlight sidebar")],
   },
   {
@@ -655,6 +660,7 @@ const SETTINGS_SEARCH_ITEMS = [
     id: "background-compaction-beta",
     title: msg("Background compaction"),
     to: "/settings/labs",
+    threadGroupsServerOnly: true,
     scope: "environment-defaults",
     searchTerms: [
       msg("beta compact compaction context window summarize pause codex claude pi opencode"),
@@ -1926,6 +1932,7 @@ export function filterAvailableSettingsSearchItems(
       (!item.fastWorktreeCheckoutOnly ||
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
       (!item.deleteOldToolCallsOnly || availability.hasDeleteOldToolCallsEnvironment === true) &&
+      (!item.threadGroupsServerOnly || availability.everyServerHasThreadGroups === true) &&
       (!item.agentFeedbackOnly || availability.hasAgentFeedbackEnvironment === true) &&
       (!item.textGeneratorsOnly || availability.hasTextGeneratorsEnvironment === true) &&
       (!item.secretProvidersOnly || availability.hasSecretProvidersEnvironment === true),

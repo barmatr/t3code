@@ -150,6 +150,23 @@ describe("searchSettings", () => {
     });
   });
 
+  it("leaves out the Labs settings an older server cannot keep", () => {
+    const labsIds = (everyServerHasThreadGroups: boolean) =>
+      filterAvailableSettingsSearchItems({
+        hasCloudPublicConfig: true,
+        hasEnvironment: true,
+        hasProviderSettingsEnvironment: true,
+        canManageLocalBackend: true,
+        isWslSettingsRowVisible: true,
+        hasThreadAutoSettlement: true,
+        everyServerHasThreadGroups,
+      }).map((item) => item.id);
+    const gated = ["thread-groups", "thread-group-tint", "background-compaction-beta"];
+
+    expect(labsIds(true)).toEqual(expect.arrayContaining(gated));
+    expect(labsIds(false).filter((id) => gated.includes(id))).toEqual([]);
+  });
+
   it("opens Labs search results under All environments", () => {
     const labsItems = filterAvailableSettingsSearchItems({
       hasCloudPublicConfig: true,
@@ -165,6 +182,7 @@ describe("searchSettings", () => {
       hasAgentFeedbackEnvironment: true,
       hasTextGeneratorsEnvironment: true,
       hasSecretProvidersEnvironment: true,
+      everyServerHasThreadGroups: true,
     }).filter((item) => item.to === "/settings/labs");
 
     const blockedInAllScope = labsItems

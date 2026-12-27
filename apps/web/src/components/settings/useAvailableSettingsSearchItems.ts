@@ -51,6 +51,13 @@ export function useAvailableSettingsSearchItems() {
         environment.connection.phase === "connected" &&
         environment.serverConfig?.environment.capabilities.deleteOldToolCalls === true,
     ) === true;
+  // T4: same rule as the Labs rows, which hide while one connected server is older.
+  const everyServerHasThreadGroups = environments.every(
+    (environment) =>
+      environment.connection.phase !== "connected" ||
+      environment.serverConfig === null ||
+      environment.serverConfig.environment.capabilities.threadGroups === true,
+  );
   const hasAgentFeedbackEnvironment =
     environments.some(
       (environment) =>
@@ -96,6 +103,7 @@ export function useAvailableSettingsSearchItems() {
     hasPeerLinkHost,
     hasFastWorktreeCheckoutEnvironment,
     hasDeleteOldToolCallsEnvironment,
+    everyServerHasThreadGroups,
     hasAgentFeedbackEnvironment,
     hasTextGeneratorsEnvironment,
     hasPrimaryEnvironment: primaryEnvironmentId !== null,
