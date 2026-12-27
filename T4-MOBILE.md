@@ -11,11 +11,15 @@ partagés. Les noms internes `@t3tools/*` restent compatibles.
 - iOS et Android : `fr.emaxconseils.t4`. Dev : suffixe `.dev`, preview : `.preview`.
 - Signature iOS : équipe `emax conseils`, `GY9P9U75F3`.
 - Première version locale : `0.1.0`, build `1` (modifiable avec `T4_IOS_BUILD_NUMBER`).
-- Dernière source livrée : branche `t4-mobile-selecteur-modele` (`297217b4e0`),
-  partie de `t4-mobile-direction-factory`, elle-même issue de `t4-mobile-snoozed-shelf`, base
-  `v0.1.14-nightly.20261204.5706` (`5c9b36d97d`). Les personnalisations T4
-  sont reprises sur cette base ; la branche précédente `t4-mobile-4682`
-  reste disponible comme référence de la base 4994 et du build 32.
+- Base actuelle : T3 `v0.1.18-nightly.20261224.6720` (`283517ffbe`), branche
+  `t4-mobile-6720`, commit de fusion avec la version livrée au build 58 (`2d0a9fde11`,
+  base `v0.1.14-nightly.20261204.5706`). Le serveur du Mac reste en 5706 : ce que
+  T3 a ajouté côté serveur depuis (statut « Needs you », groupes de fils) ne
+  s’affiche que sur une machine qui l’annonce.
+- L’écran Usage n’affiche pas les quotas « Weekly · Fable » et « Gemini Model
+  5 Hours » (`HIDDEN_WINDOW_IDS` dans `UsageLimitsPooled.tsx`). L’anneau du choix de
+  modèle, les alertes et le widget les lisent toujours. Le sens « consommé » est
+  la préférence T3 `usageLimitsShowUsed`, active par défaut dans T4.
 - Le build **43**, livré le 11 décembre par la Direction factory (besoin
   `t4-mobile-selecteur-modele`), met le choix du modèle en deux colonnes dès que la
   feuille atteint 560 pt (modèles à gauche, options du modèle en cours à droite),
@@ -162,6 +166,10 @@ puis reprendre une base compatible avec les serveurs T3 réellement utilisés.
 Exécuter les vérifications ciblées après intégration ; éviter le script de mise à jour
 PC hérité (`scripts/t4/update-t4.sh`), qui installe l’application desktop.
 La licence MIT T3 est conservée dans `LICENSE`.
+
+Méthode suivie depuis la 5706 : fusionner le tag nightly dans la branche mobile
+(`git merge`), prendre la structure de T3, puis y reposer chaque personnalisation
+T4 avec ses tests.
 
 Méthode de mise à niveau suivie pour le build 7 : récupérer le tag nightly avec
 `git -c fetch.negotiationAlgorithm=noop fetch upstream tag <tag> --no-tags` (le
