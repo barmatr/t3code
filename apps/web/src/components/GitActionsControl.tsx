@@ -442,7 +442,7 @@ interface PublishRepositoryDialogProps {
   readonly threadRef: ScopedThreadRef | null;
   readonly gitCwd: string;
   readonly offeredProviders: OfferedSourceControlProviders | undefined;
-  /** T4: an older server cannot name the checkout's host, and publishes to the public one. */
+  /** T4: an older server cannot name the checkout's host, so the dialog shows none. */
   readonly servesPublishHost: boolean;
 }
 
@@ -530,13 +530,12 @@ function PublishRepositoryDialog(props: PublishRepositoryDialogProps) {
   const publishRepositoryPrefill = publishAccount ? `${publishAccount}/` : "";
   const publishRepository = publishRepositoryOverride ?? publishRepositoryPrefill;
   const currentPublishProvider = publishProviderOption(publishProvider);
-  const definitionPublishHost =
-    currentPublishProvider.definition.publishHost(
-      Option.getOrNull(
-        publishSourceControlProviders.find((provider) => provider.kind === publishProvider)?.auth
-          .host ?? Option.none(),
-      ),
-    ) ?? (props.servesPublishHost ? null : currentPublishProvider.definition.publicHost);
+  const definitionPublishHost = currentPublishProvider.definition.publishHost(
+    Option.getOrNull(
+      publishSourceControlProviders.find((provider) => provider.kind === publishProvider)?.auth
+        .host ?? Option.none(),
+    ),
+  );
   // A definition without a fixed host leaves it to the checkout, as creation does.
   const checkoutPublishHost = useEnvironmentQuery(
     props.open &&

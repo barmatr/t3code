@@ -15,7 +15,10 @@ vi.mock("../../hooks/useSidebarProjectGroups", () => ({
       memberProjectRefs: [{ environmentId: "env", projectId: key }],
     })),
 }));
-vi.mock("../../hooks/useRecentProjectKeys", () => ({ useRecentProjectKeys: () => new Set() }));
+const mockRecentKeys = vi.hoisted(() => ({ current: new Set<string>() }));
+vi.mock("../../hooks/useRecentProjectKeys", () => ({
+  useRecentProjectKeys: () => mockRecentKeys.current,
+}));
 vi.mock("../../hooks/useThreadRouteTarget", () => ({ useThreadRouteTarget: () => null }));
 vi.mock("../../state/entities", () => ({
   useQuietThreadShell: () => null,
@@ -113,6 +116,7 @@ function setup(projectKeys = DEFAULT_PROJECT_KEYS) {
       }),
     [Symbol.dispose]() {
       mockProjectKeys.current = DEFAULT_PROJECT_KEYS;
+      mockRecentKeys.current = new Set();
       useUiStateStore.setState(previousState);
       if (bridge) Object.defineProperty(window, "desktopBridge", bridge);
       else Reflect.deleteProperty(window, "desktopBridge");
@@ -144,6 +148,16 @@ describe("project switcher navigation", () => {
     await using _screen = await render(<ProjectSwitcher />, { router: "/env/a-latest" });
     await harness.send("next");
     await expect.element(page.getByRole("option", { name: "B", exact: true })).toBeVisible();
+  });
+
+  it("offers only the recent projects while the filter is empty", async () => {
+    using harness = setup();
+    mockRecentKeys.current = new Set(["b"]);
+    useUiStateStore.getState().setSidebarProjectScopeKeys([]);
+    await using _screen = await render(<ProjectSwitcher />, { router: "/env/a-latest" });
+    await harness.send("next");
+    await expect.element(page.getByRole("option", { name: "All recent projects" })).toBeVisible();
+    expect(page.getByRole("option", { name: "C", exact: true }).elements()).toHaveLength(0);
   });
 
   it("keeps the order stable while cycling and leaves navigation/history intact on cancel", async () => {

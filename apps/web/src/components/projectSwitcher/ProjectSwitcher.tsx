@@ -116,9 +116,9 @@ export function ProjectSwitcher() {
   const storedFilterKeys = useUiStateStore((state) => state.sidebarProjectScopeKeys);
   // Like the filter menu, a stored key counts only while its project can be picked: a new thread
   // in Direction agentique stores that project's key too.
-  const filterKeys = projectSwitcherCandidates(projects, storedFilterKeys).map(
-    (project) => project.projectKey,
-  );
+  const filterKeys = projects
+    .map((project) => project.projectKey)
+    .filter((key) => storedFilterKeys.includes(key));
   const recentProjectKeys = useRecentProjectKeys(projects);
   const focusedKey = useUiStateStore((state) => state.sidebarFocusedProjectKey);
   const setFocusedKey = useUiStateStore((state) => state.setSidebarFocusedProjectKey);

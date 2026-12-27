@@ -151,10 +151,12 @@ function ThreadGroupsRow() {
 }
 
 function ThreadGroupTintRow() {
+  const olderServer = useOlderServerConnected();
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const gt = useGT();
+  if (olderServer) return null;
   return (
     <SettingsRow
       {...searchableSetting("thread-group-tint")}
