@@ -4,7 +4,7 @@ import { use, useEffect } from "react";
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
 import { useNavigation } from "@react-navigation/native";
 import { useMemo, useState } from "react";
-import { Platform, View } from "react-native";
+import { Keyboard, Platform, View } from "react-native";
 import { useGT, useMessages } from "gt-react-native";
 
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
@@ -134,6 +134,8 @@ export function HomeRouteScreen(props: {
     rememberQuery(searchQuery);
     if (searchQuery !== "" && clearsSearchOnOpen && workspace)
       runWhenHomeCovered(() => workspace.cancelSearch(workspaceTab));
+    // Beside the list, the search keyboard would keep covering the end of the opened thread.
+    if (searchQuery !== "" && layout.usesSplitView) Keyboard.dismiss();
     selectDetail({ name: "Thread", params });
   };
   const handleSelectThread = (thread: EnvironmentThreadShell) =>
