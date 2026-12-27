@@ -37,6 +37,7 @@ function statusSince(
         ? thread.pendingApprovalAt
         : thread.pendingSubagentRequestAt;
     case "input":
+    case "action":
       return thread.hasPendingUserInput
         ? thread.pendingUserInputAt
         : thread.pendingSubagentRequestAt;

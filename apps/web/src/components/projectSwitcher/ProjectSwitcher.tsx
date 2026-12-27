@@ -5,6 +5,7 @@ import {
   scopeThreadRef,
   scopedThreadKey,
 } from "@t3tools/client-runtime/environment";
+import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import { threadWokeAt } from "@t3tools/client-runtime/state/thread-settled";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { useThreadRouteTarget } from "../../hooks/useThreadRouteTarget";
@@ -110,8 +111,14 @@ function ThreadCountRows({ counts, id }: { counts: ThreadCounts; id?: string }) 
 
 export function ProjectSwitcher() {
   const [agentsView, setAgentsView] = useAgentsView();
-  const projects = useSidebarProjectGroups(undefined, directionProjectKeys);
-  const filterKeys = useUiStateStore((state) => state.sidebarProjectScopeKeys);
+  const projectGroups = useSidebarProjectGroups(undefined, directionProjectKeys);
+  const projects = pickableProjectGroups(projectGroups);
+  const storedFilterKeys = useUiStateStore((state) => state.sidebarProjectScopeKeys);
+  // Like the filter menu, a stored key counts only while its project can be picked: a new thread
+  // in Direction agentique stores that project's key too.
+  const filterKeys = projectSwitcherCandidates(projects, storedFilterKeys).map(
+    (project) => project.projectKey,
+  );
   const recentProjectKeys = useRecentProjectKeys(projects);
   const focusedKey = useUiStateStore((state) => state.sidebarFocusedProjectKey);
   const setFocusedKey = useUiStateStore((state) => state.setSidebarFocusedProjectKey);

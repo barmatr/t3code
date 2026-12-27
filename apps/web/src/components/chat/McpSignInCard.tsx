@@ -37,8 +37,13 @@ export function McpSignInCard({
     threadEnvironment.mcpSignedInAtom(environmentId, { threadId, server, noticeAt }),
   );
   // The icon and address Settings → Tools shows; absent for a server only the agent configures.
+  // T4: an older server does not answer this request.
+  const hasGateway = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config?.environment.capabilities.agentMcpServerUpdates === true,
+  );
   const gateway = useEnvironmentQuery(
-    serverEnvironment.mcpGatewayServers({ environmentId, input: {} }),
+    hasGateway ? serverEnvironment.mcpGatewayServers({ environmentId, input: {} }) : null,
     m,
   ).data;
   const listed = gateway?.servers.find((candidate) => candidate.name === server);

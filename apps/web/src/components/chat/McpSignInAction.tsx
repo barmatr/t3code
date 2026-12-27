@@ -41,7 +41,13 @@ export function McpSignInAction({
   const signedIn = useAtomValue(
     threadEnvironment.mcpSignedInAtom(environmentId, { threadId, server, noticeAt }),
   );
-  const canDismiss = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  const mayWriteSettings = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
+  // T4: an older server drops both settings, so neither button would hold.
+  const keepsDismissals = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config?.environment.capabilities.agentMcpServerUpdates === true,
+  );
+  const canDismiss = mayWriteSettings && keepsDismissals;
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
   const dismissedServers = settings?.dismissedMcpSignIns;
   // A server T3 gives agents is switched in Settings → Tools; the agent's own one is turned off.

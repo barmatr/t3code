@@ -138,6 +138,14 @@ describe("project switcher navigation", () => {
     await vi.waitFor(() => expect(screen.router?.state.location.pathname).toBe("/env/b-latest"));
   });
 
+  it("stays available when only a project outside the filter menu is stored", async () => {
+    using harness = setup();
+    useUiStateStore.getState().setSidebarProjectScopeKeys(["direction"]);
+    await using _screen = await render(<ProjectSwitcher />, { router: "/env/a-latest" });
+    await harness.send("next");
+    await expect.element(page.getByRole("option", { name: "B", exact: true })).toBeVisible();
+  });
+
   it("keeps the order stable while cycling and leaves navigation/history intact on cancel", async () => {
     using harness = setup();
     await using screen = await render(<ProjectSwitcher />, { router: "/env/a-latest" });

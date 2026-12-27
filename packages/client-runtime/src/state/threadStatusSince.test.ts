@@ -40,6 +40,7 @@ it("dates each status from its own event, never from the row's last write", () =
     pendingRuntimeRequest: request("user_input"),
   });
   expect(resolveThreadStatusSince(question, "input")).toBe(ASKED);
+  expect(resolveThreadStatusSince(question, "action")).toBe(ASKED);
   expect(resolveThreadStatusSince({ ...done, pendingGuestMessageAt: ASKED }, "request")).toBe(
     ASKED,
   );
