@@ -80,12 +80,14 @@ export function McpSignInSheet(props: {
     ...(gateway && target.projectId !== undefined ? { projectId: target.projectId } : {}),
   };
   const mayWriteSettings = useEnvironmentScope(props.environmentId, AuthSettingsWriteScope);
-  // T4: an older server drops both settings, so neither button would hold.
-  const keepsDismissals = useAtomValue(
+  // T4: an older server drops both dismissal settings and has no gateway sign-in. An open sheet
+  // can meet one when its environment reconnects.
+  const olderServer = useAtomValue(
     serverEnvironment.configValueAtom(props.environmentId),
-    (config) => config?.environment.capabilities.agentMcpServerUpdates === true,
+    (config) => config?.environment.capabilities.agentMcpServerUpdates !== true,
   );
-  const canDismiss = mayWriteSettings && keepsDismissals;
+  const canDismiss = mayWriteSettings && !olderServer;
+  const outdated = gateway && olderServer;
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(props.environmentId));
   const dismissedServers = settings?.dismissedMcpSignIns;
   // A server T3 gives agents is switched in Settings; the agent's own one is turned off.
@@ -150,7 +152,7 @@ export function McpSignInSheet(props: {
   };
   const finish = async () => {
     const pasted = callbackUrl.trim();
-    if (pasted.length === 0) return;
+    if (pasted.length === 0 || outdated) return;
     setBusy(true);
     setError(null);
     const result = gateway
@@ -191,11 +193,16 @@ export function McpSignInSheet(props: {
             address and paste it here.
           </T>
         </Text>
+        {outdated ? (
+          <Text className="font-sans text-sm text-foreground-muted">
+            <T>Update this environment's T3 Code server to manage MCP servers.</T>
+          </Text>
+        ) : null}
         <Button
           label={gt`Open sign-in page`}
           icon="globe"
           tone="secondary"
-          disabled={busy}
+          disabled={busy || outdated}
           onPress={() => void openSignInPage()}
           fullWidth
         />
@@ -228,7 +235,7 @@ export function McpSignInSheet(props: {
             label={gt`Finish sign-in`}
             tone="primary"
             loading={busy}
-            disabled={busy || callbackUrl.trim().length === 0}
+            disabled={busy || outdated || callbackUrl.trim().length === 0}
             onPress={() => void finish()}
             fullWidth
           />

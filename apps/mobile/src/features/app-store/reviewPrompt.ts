@@ -1,7 +1,6 @@
 import { createReviewPrompt } from "@t3tools/client-runtime/app-store";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
-import * as StoreReview from "expo-store-review";
 
 import { appAtomRegistry } from "../../state/atom-registry";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
@@ -16,7 +15,6 @@ export const reviewPrompt = createReviewPrompt({
   save: (history) => {
     void runAtomCommand(appAtomRegistry, saveMobilePreferences, { reviewPrompt: history });
   },
-  requestReview: async () => {
-    if (await StoreReview.isAvailableAsync()) await StoreReview.requestReview();
-  },
+  // T4 ships through TestFlight only, where Apple's rating sheet collects nothing.
+  requestReview: async () => {},
 });

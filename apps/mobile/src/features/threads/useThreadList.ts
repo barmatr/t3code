@@ -609,8 +609,10 @@ export function useThreadList(input: {
     olderSettledShelf,
     olderSettledFailed,
     ageFilter,
+    // HOT lists no settled thread, so older ones could add nothing to it.
     hasUncheckedOlderThreads:
-      (ageFiltered || hot) &&
+      ageFiltered &&
+      !hot &&
       [...olderSettledShelf.environments.values()].some(
         ({ older, pages }) => older !== null && pages.frontier !== null,
       ),
