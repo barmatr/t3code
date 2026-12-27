@@ -20,6 +20,11 @@ partagés. Les noms internes `@t3tools/*` restent compatibles.
   5 Hours » (`HIDDEN_WINDOW_IDS` dans `UsageLimitsPooled.tsx`). L’anneau du choix de
   modèle, les alertes et le widget les lisent toujours. Le sens « consommé » est
   la préférence T3 `usageLimitsShowUsed`, active par défaut dans T4.
+- Le build **62**, livré le 27 décembre par la Direction factory (besoin
+  `t4-nightly-6720`), porte cette base 6720 (commit `ea639d8abb`). Les builds 60 et 61
+  sont des étapes du même travail ; le run 59 a échoué, voir
+  [Livrer avec Xcode Cloud](docs/t4/xcode-cloud/README.md). Le build 58 reste
+  disponible comme point de retour. Preuves : `build/xcode-cloud/build-62/`.
 - Le build **43**, livré le 11 décembre par la Direction factory (besoin
   `t4-mobile-selecteur-modele`), met le choix du modèle en deux colonnes dès que la
   feuille atteint 560 pt (modèles à gauche, options du modèle en cours à droite),
@@ -74,7 +79,8 @@ permet d’envoyer accidentellement ce client vers la fiche d’app officielle.
 ## Livrer avec Xcode Cloud
 
 Le build 34 a validé le 5 décembre 2026 l’archive, la signature et la distribution
-au groupe **T4 Interne**. La Nightly 5706 est livrée depuis le build **36** ;
+au groupe **T4 Interne**. La Nightly 6720 est livrée depuis le build **60**, la
+Nightly 5706 l’était depuis le build **36** ;
 le build **43**, disponible le 11 décembre, met le choix du modèle en deux colonnes ;
 le build **42**, disponible le 10 décembre, ajoute la section Direction factory et
 renomme l’onglet Direction agentique ; le build **41** sépare aussi les veilles

@@ -151,3 +151,6 @@ automatique : sans ce fichier, ou s’il ne correspond plus aux pods, le build
 s’arrête à la résolution. Après une montée de version des dépendances natives,
 recopier celui qu’un build local a produit dans
 `apps/mobile/ios/T4Mobile.xcworkspace/xcshareddata/swiftpm/`.
+
+Le run 59 (passage à la Nightly 6720, 27 décembre) s’est arrêté ainsi : le fichier
+datait de la 5706. Le run 60 a réussi avec le fichier recopié.
