@@ -23,6 +23,7 @@ import { ModelPickerContent, resolveModelPickerSelectedModel } from "./ModelPick
 import { retainedModelWhileProviderLocked } from "./ProviderModelPicker.logic";
 import { ChatGptSharingControl } from "./ChatGptSharingControl";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
+import { ComposerModelUsageRing } from "./ModelUsageRing";
 import { ModelEsque, getDisplayModelName, getTriggerDisplayModelName } from "./providerIconUtils";
 import {
   resolveProviderInstanceInitials,
@@ -460,6 +461,15 @@ export const ProviderModelPicker = memo(function ProviderModelPicker(props: {
                 iconClassName={cn("size-4 mx-0!", props.activeProviderIconClassName)}
                 indicatorBackground={props.instanceIndicatorBackground ?? "var(--contrast-input)"}
               />
+              {props.isComposerOwned ? (
+                // T4: the resolved slug, not an alias such as Antigravity's default, names the family.
+                <ComposerModelUsageRing
+                  environmentId={props.environmentId}
+                  instanceId={activeInstanceId}
+                  model={selectedModel?.slug ?? props.model}
+                  size={size === "xs" ? 12 : 14}
+                />
+              ) : null}
             </span>
           ) : null}
           {props.isComposerOwned ? (

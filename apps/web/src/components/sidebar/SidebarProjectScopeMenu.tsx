@@ -4,7 +4,14 @@ import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
 import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import { part, plural, T, useGT } from "gt-react";
-import { CheckIcon, FolderIcon, FolderPlusIcon, ListFilterIcon, SettingsIcon } from "lucide-react";
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  FolderIcon,
+  FolderPlusIcon,
+  ListFilterIcon,
+  SettingsIcon,
+} from "lucide-react";
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -15,6 +22,7 @@ import {
   useState,
 } from "react";
 
+import { cn } from "~/lib/utils";
 import { useOrderWhileOpen } from "~/hooks/useOrderWhileOpen";
 import { useProjectPin } from "~/hooks/useProjectGroupUpdate";
 import { shortcutLabelForCommand } from "~/keybindings";
@@ -37,9 +45,16 @@ import {
   ComboboxTrigger,
 } from "../ui/combobox";
 import { TooltipScrollDismissArea } from "../ui/tooltip";
+import {
+  ALL_PROJECTS_SCOPE_VALUE,
+  OLDER_PROJECTS_SCOPE_VALUE,
+  orderProjectScopeKeys,
+  sortScopeProjects,
+} from "./recentProjects";
 import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
 
-const ALL_PROJECTS_SCOPE_VALUE = "all";
+// "All projects" and 19 projects before the list scrolls.
+const MENU_LIST_HEIGHT = 600;
 
 const EMPTY_PROJECT_GROUP_MAP: ReadonlyMap<string, SidebarProjectSnapshot> = new Map();
 const EMPTY_STRING_SET: ReadonlySet<string> = new Set();
@@ -65,6 +80,9 @@ function ProjectScopeRowIcon(props: {
 }
 
 export interface SidebarProjectScopeMenuProps {
+  /** Direction agentique hides the menu but keeps its session state. */
+  readonly hidden: boolean;
+  readonly recentProjectKeys: ReadonlySet<string>;
   readonly triggerRef: RefObject<HTMLButtonElement | null>;
   readonly environments: readonly { environmentId: EnvironmentId; label: string }[];
   readonly excludedEnvironmentIds: ReadonlySet<EnvironmentId>;
@@ -87,6 +105,8 @@ export interface SidebarProjectScopeMenuProps {
  * list work out of `Sidebar` so opening or filtering never re-renders thread rows.
  */
 export function SidebarProjectScopeMenu({
+  hidden,
+  recentProjectKeys,
   triggerRef,
   environments,
   excludedEnvironmentIds,
@@ -108,7 +128,8 @@ export function SidebarProjectScopeMenu({
     (environment) => !excludedEnvironmentIds.has(environment.environmentId),
   );
   const filtered = selected.length < environments.length;
-  const showEnvironmentFilter = environments.length > 1 || filtered;
+  // T4 filters by machine beside the age filter; T3's own only shows to undo a stored exclusion.
+  const showEnvironmentFilter = filtered;
   const environmentLabel = !filtered
     ? gt`All environments`
     : selected.length === 0
@@ -131,6 +152,7 @@ export function SidebarProjectScopeMenu({
     open: false,
     query: "",
   });
+  const [olderExpanded, setOlderExpanded] = useState(false);
   const [popupMounted, setPopupMounted] = useState(false);
   const hasPopupContent = menuState.open || popupMounted;
   const baseFilter = ComboboxPrimitive.useFilter();
@@ -141,11 +163,10 @@ export function SidebarProjectScopeMenu({
 
   // Keeping string keys available while closed lets Base UI track selectedIndex before open
   // without allocating row maps or search sets.
-  const baseKeys: readonly string[] = [
-    ADD_PROJECT_SCOPE_ITEM_VALUE,
-    ALL_PROJECTS_SCOPE_VALUE,
-    ...scopeGroups.map((project) => project.projectKey),
-  ];
+  const sortedKeys = sortScopeProjects(scopeGroups).map((project) => project.projectKey);
+  const olderKeys =
+    recentProjectKeys.size === 0 ? [] : sortedKeys.filter((key) => !recentProjectKeys.has(key));
+  const baseKeys = orderProjectScopeKeys(sortedKeys, recentProjectKeys);
   const projectGroupByScopeKey: ReadonlyMap<string, SidebarProjectSnapshot> = hasPopupContent
     ? new Map(scopeGroups.map((project) => [project.projectKey, project] as const))
     : EMPTY_PROJECT_GROUP_MAP;
@@ -163,17 +184,20 @@ export function SidebarProjectScopeMenu({
       : (orderedKeys.find((key) => key === (projectScopeKeys[0] ?? ALL_PROJECTS_SCOPE_VALUE)) ??
         ALL_PROJECTS_SCOPE_VALUE);
 
+  // Folded older projects stay searchable.
+  const olderKeySet = new Set(olderKeys);
+  const listedKeys =
+    olderExpanded || olderKeys.length === 0
+      ? orderedKeys
+      : orderedKeys.filter((key) => !olderKeySet.has(key));
   const initialSelectedIndex =
-    hasPopupContent && projectScopeKeys.length > 0 ? orderedKeys.indexOf(projectScopeKeys[0]!) : -1;
+    hasPopupContent && projectScopeKeys.length > 0 ? listedKeys.indexOf(projectScopeKeys[0]!) : -1;
 
   const normalizedQuery = hasPopupContent ? menuState.query.trim().normalize("NFC") : "";
   const filteredKeys: readonly string[] =
     !hasPopupContent || normalizedQuery.length === 0
-      ? orderedKeys
+      ? listedKeys
       : orderedKeys.filter((key) => {
-          if (key === ALL_PROJECTS_SCOPE_VALUE || key === ADD_PROJECT_SCOPE_ITEM_VALUE) {
-            return false;
-          }
           const project = projectGroupByScopeKey.get(key);
           return (
             project !== undefined &&
@@ -183,7 +207,13 @@ export function SidebarProjectScopeMenu({
 
   const labelForKey = (key: string) => {
     if (key === ADD_PROJECT_SCOPE_ITEM_VALUE) return gt`Add project`;
-    if (key === ALL_PROJECTS_SCOPE_VALUE) return gt`All projects`;
+    if (key === ALL_PROJECTS_SCOPE_VALUE)
+      return recentProjectKeys.size > 0
+        ? // oxlint-disable-next-line t3code/no-untranslated-copy -- fixed T4 interface wording
+          "All recent projects"
+        : gt`All projects`;
+    // oxlint-disable-next-line t3code/no-untranslated-copy -- fixed T4 interface wording
+    if (key === OLDER_PROJECTS_SCOPE_VALUE) return "Older projects";
     return projectGroupByScopeKey.get(key)?.displayName ?? key;
   };
 
@@ -211,6 +241,8 @@ export function SidebarProjectScopeMenu({
     }
     if (key === ALL_PROJECTS_SCOPE_VALUE) {
       onSetProjectScopeKeys([]);
+    } else if (key === OLDER_PROJECTS_SCOPE_VALUE) {
+      onSetProjectScopeKeys(olderKeys);
     } else {
       onSetProjectScopeKeys([key]);
     }
@@ -223,6 +255,7 @@ export function SidebarProjectScopeMenu({
     environmentMachineById,
     pinShortcutLabel,
     scopeGroups,
+    olderExpanded,
   };
 
   return (
@@ -232,7 +265,7 @@ export function SidebarProjectScopeMenu({
       autoHighlight
       virtualized
       itemToStringLabel={labelForKey}
-      open={menuState.open}
+      open={!hidden && menuState.open}
       onOpenChange={(open, eventDetails) => {
         if (eventDetails.isCanceled) return;
         if (open) {
@@ -258,6 +291,7 @@ export function SidebarProjectScopeMenu({
         if (
           key !== ADD_PROJECT_SCOPE_ITEM_VALUE &&
           key !== ALL_PROJECTS_SCOPE_VALUE &&
+          key !== OLDER_PROJECTS_SCOPE_VALUE &&
           eventDetails.event instanceof MouseEvent &&
           eventDetails.event.shiftKey
         ) {
@@ -273,6 +307,7 @@ export function SidebarProjectScopeMenu({
         ref={triggerRef}
         render={
           <SidebarHeaderIconButton
+            className={hidden ? "hidden" : undefined}
             label={
               filtered
                 ? gt`${{ projects: projectLabel }} · ${{ environments: environmentLabel }}`
@@ -322,6 +357,7 @@ export function SidebarProjectScopeMenu({
       {/* Refocusing the trigger after a pointer close shows its focus ring and opens its tooltip. */}
       <ComboboxPopup
         maxHeight={showEnvironmentFilter ? "available" : "default"}
+        size="tall"
         aria-label={gt`Projects`}
         align="start"
         collisionAvoidance={{ side: "flip", align: "shift" }}
@@ -338,6 +374,18 @@ export function SidebarProjectScopeMenu({
               return;
             }
             const scopeKey = combobox.getHighlightedKey();
+            if (
+              scopeKey === OLDER_PROJECTS_SCOPE_VALUE &&
+              (event.key === "ArrowRight" || event.key === "ArrowLeft") &&
+              !event.ctrlKey &&
+              !event.altKey &&
+              !event.metaKey &&
+              !event.shiftKey
+            ) {
+              event.preventDefault();
+              setOlderExpanded(event.key === "ArrowRight");
+              return;
+            }
             const project = scopeKey ? projectGroupByScopeKey.get(scopeKey) : null;
             // The thread pin shortcut pins the highlighted project here.
             if (
@@ -372,7 +420,12 @@ export function SidebarProjectScopeMenu({
         <ComboboxEmpty>
           <T>No matching projects.</T>
         </ComboboxEmpty>
+        <p className="px-3 pt-2 text-xs text-muted-foreground">
+          {/* oxlint-disable-next-line t3code/no-untranslated-copy -- fixed T4 interface wording */}
+          Click to select one project. Shift-click to add or remove it.
+        </p>
         <VirtualizedComboboxList
+          maxListHeight={MENU_LIST_HEIGHT}
           items={filteredKeys}
           controller={combobox}
           extraData={listExtraData}
@@ -404,7 +457,10 @@ export function SidebarProjectScopeMenu({
             const project = projectGroupByScopeKey.get(key) ?? null;
             const isSelected = project
               ? projectScopeKeySet.has(key)
-              : projectScopeKeys.length === 0;
+              : key === OLDER_PROJECTS_SCOPE_VALUE
+                ? olderKeys.length === projectScopeKeys.length &&
+                  olderKeys.every((olderKey) => projectScopeKeySet.has(olderKey))
+                : projectScopeKeys.length === 0;
             return (
               <ComboboxItem
                 key={key}
@@ -438,6 +494,34 @@ export function SidebarProjectScopeMenu({
                 >
                   {label}
                 </span>
+                {key === OLDER_PROJECTS_SCOPE_VALUE ? (
+                  <Button
+                    size="icon-xs"
+                    variant="ghost-muted"
+                    aria-label={
+                      olderExpanded
+                        ? // oxlint-disable-next-line t3code/no-untranslated-copy -- fixed T4 interface wording
+                          "Collapse older projects"
+                        : // oxlint-disable-next-line t3code/no-untranslated-copy -- fixed T4 interface wording
+                          "Expand older projects"
+                    }
+                    aria-expanded={olderExpanded}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+                    }}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setOlderExpanded((expanded) => !expanded);
+                    }}
+                  >
+                    <ChevronDownIcon className={cn("size-3.5", !olderExpanded && "-rotate-90")} />
+                  </Button>
+                ) : null}
                 {project && showProjectEnvironments ? (
                   <ProjectEnvironmentBadge
                     group={project}

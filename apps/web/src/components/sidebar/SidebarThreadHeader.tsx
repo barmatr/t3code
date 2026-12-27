@@ -23,6 +23,7 @@ import {
 export interface SidebarThreadHeaderProps {
   hasProjects: boolean;
   projectScope: ReactNode;
+  viewToggle: ReactNode;
   onNewThread: (event: ReactMouseEvent) => void;
   newThreadDisabled: boolean;
   newThreadShortcutLabel: string | null | undefined;
@@ -34,6 +35,7 @@ export interface SidebarThreadHeaderProps {
   onSearchFocus: () => void;
   onSearchKeyDown: (event: ReactKeyboardEvent<HTMLInputElement>) => void;
   isSearching: boolean;
+  hasSearchResults: boolean;
   searchResultKeys: ReadonlyArray<string>;
   searchHighlight: SearchHighlight;
   onClearSearch: () => void;
@@ -42,6 +44,7 @@ export interface SidebarThreadHeaderProps {
 export function SidebarThreadHeader({
   hasProjects,
   projectScope,
+  viewToggle,
   onNewThread,
   newThreadDisabled,
   newThreadShortcutLabel,
@@ -53,6 +56,7 @@ export function SidebarThreadHeader({
   onSearchFocus,
   onSearchKeyDown,
   isSearching,
+  hasSearchResults,
   searchResultKeys,
   searchHighlight,
   onClearSearch,
@@ -73,6 +77,7 @@ export function SidebarThreadHeader({
           onFocus={onSearchFocus}
           onKeyDown={onSearchKeyDown}
           isSearching={isSearching}
+          hasResults={hasSearchResults}
           resultKeys={searchResultKeys}
           highlight={searchHighlight}
         />
@@ -93,6 +98,7 @@ export function SidebarThreadHeader({
         ) : null}
       </div>
       <div className="flex shrink-0 items-center">
+        {viewToggle}
         {hasProjects ? projectScope : null}
         <SidebarHeaderIconButton
           label={gt`New thread`}
@@ -131,6 +137,8 @@ function SidebarSearchInput({
   onFocus: () => void;
   onKeyDown: (event: ReactKeyboardEvent<HTMLInputElement>) => void;
   isSearching: boolean;
+  /** Folded project folders hide results without ending the list. */
+  hasResults: boolean;
   resultKeys: ReadonlyArray<string>;
   highlight: SearchHighlight;
 }) {
@@ -138,7 +146,7 @@ function SidebarSearchInput({
   const activeIndex = useStore(props.highlight, ({ key }) =>
     activeSearchResultIndex(props.resultKeys, key, !props.isSearching),
   );
-  const resultsVisible = props.resultKeys.length > 0;
+  const resultsVisible = props.isSearching && props.hasResults;
   return (
     <SidebarInput
       ref={inputRef}
@@ -176,7 +184,7 @@ export function SidebarHeaderIconButton({
   children?: ReactNode;
 } & Omit<
   ComponentProps<typeof SidebarMenuButton>,
-  "children" | "className" | "tooltip" | "isActive" | "aria-label"
+  "children" | "className" | "tooltip" | "aria-label"
 >) {
   return (
     <SharedTooltipTrigger

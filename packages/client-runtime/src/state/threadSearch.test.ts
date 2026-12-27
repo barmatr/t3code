@@ -28,6 +28,27 @@ import {
 const envA = EnvironmentId.make("env-a");
 const envB = EnvironmentId.make("env-b");
 
+it("asks each machine only for its own visible projects, including when ids coincide", () => {
+  const calls: Array<readonly [EnvironmentId, OrchestrationV2SearchThreadsInput]> = [];
+  const search = createThreadSearchResultsAtomFamily<Error>({
+    getSearchAtom: (id, input) => {
+      calls.push([id, input]);
+      return Atom.make(AsyncResult.success({ matches: [] }));
+    },
+    labelPrefix: "test:scoped-search",
+  });
+  const shared = ProjectId.make("direction");
+  const ordinary = ProjectId.make("ordinary");
+  const key = makeThreadSearchKey([envA, envB, EnvironmentId.make("other")], "needle", {
+    projectIdsByEnvironment: { [envA]: [ordinary], [envB]: [shared] },
+  });
+  AtomRegistry.make().get(search.results(key));
+  expect(calls).toEqual([
+    [envA, { query: "needle", projectIds: [ordinary] }],
+    [envB, { query: "needle", projectIds: [shared] }],
+  ]);
+});
+
 it("matches thread titles regardless of accents and case, like the server search", () => {
   expect(threadTitleMatchesQuery("Résumé draft", "resume")).toBe(true);
   expect(threadTitleMatchesQuery("Resume draft", " RÉSUMÉ ")).toBe(true);

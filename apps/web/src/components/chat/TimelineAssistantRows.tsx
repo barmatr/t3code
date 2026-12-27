@@ -16,7 +16,8 @@ import { T, useGT, useMessages } from "gt-react";
 import { use, useState } from "react";
 import { type ChatMessage } from "../../types";
 import ChatMarkdown from "../ChatMarkdown";
-import { GitForkIcon, LayoutGridIcon, ReplyIcon } from "lucide-react";
+import { GitForkIcon, LayoutGridIcon, MessageCircleQuestionIcon, ReplyIcon } from "lucide-react";
+import { splitThreadInputMarker } from "@t3tools/client-runtime/state/threads";
 import { captureAssistantMessageOpening } from "~/lib/assistantTextSelection";
 import { responseContextRecord } from "~/lib/composerContextRecords";
 import { Button } from "../ui/button";
@@ -44,7 +45,8 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
     row.message.streaming ? ctx.threadRef : null,
     row.projectedItem?.item.id,
   );
-  const text = liveText ?? row.message.text;
+  const reply = splitThreadInputMarker(liveText ?? row.message.text);
+  const text = reply.text;
   const readAloudId = `${ctx.routeThreadKey}:${row.message.id}`;
   const emptyResponse = !row.message.streaming && text.trim().length === 0;
   const messageText = emptyResponse && !row.suppressEmptyResponse ? gt`(empty response)` : text;
@@ -111,6 +113,14 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
             />
           </AssistantCitationSource>
         </div>
+        {reply.marker ? (
+          <div className="mt-1.5 flex">
+            <span className="inline-flex items-center gap-1 rounded-full border border-border px-1.5 py-0.5 text-3xs font-medium text-muted-foreground">
+              <MessageCircleQuestionIcon aria-hidden className="size-3" />
+              {gt({ context: "thread status: needs user input" })`Input`}
+            </span>
+          </div>
+        ) : null}
         {!row.showAssistantMeta &&
         !row.assistantMetaBelow &&
         row.projectedItem?.item.status === "interrupted" ? (
@@ -302,7 +312,7 @@ function AssistantMessageMeta({
       {!copyStreaming && message.text?.trim() && (
         <ReadAloudButton
           id={`${ctx.routeThreadKey}:${message.id}`}
-          text={message.text}
+          text={splitThreadInputMarker(message.text).text}
           environmentId={ctx.activeThreadEnvironmentId}
           windowsDrivePaths={ctx.windowsDrivePaths}
         />
@@ -386,7 +396,7 @@ function AssistantCopyButton({
   streaming: boolean;
 }) {
   const assistantCopyState = resolveAssistantMessageCopyState({
-    text: message.text ?? null,
+    text: message.text == null ? null : splitThreadInputMarker(message.text).text,
     showCopyButton,
     streaming,
   });

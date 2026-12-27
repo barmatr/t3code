@@ -8,6 +8,7 @@ import { type ThreadListSection } from "@t3tools/client-runtime/state/thread-lis
 import {
   hasUnseenCompletion,
   resolveThreadListStatus,
+  type ThreadListStatus,
   type ThreadListStatusInput,
   waitsOnlyOnUserAction,
 } from "@t3tools/client-runtime/state/thread-status";
@@ -37,6 +38,7 @@ import {
   getThreadSortTimestamp,
   pinOrderKeyBetween,
   planPinnedReorder,
+  resolveThreadActivityTimestamp,
   toSortableTimestamp,
   type ThreadSortInput,
 } from "@t3tools/client-runtime/state/thread-sort";
@@ -485,7 +487,9 @@ export function resolveSidebarSweepKeys(
 }
 
 export function sidebarThreadKeyAtY(list: HTMLElement, y: number): string | null {
-  const viewport = list.closest('[data-slot="scroll-area-viewport"]')?.getBoundingClientRect();
+  const viewport = list
+    .closest('[data-working-shelf], [data-slot="scroll-area-viewport"]')
+    ?.getBoundingClientRect();
   const visibleY = viewport ? Math.min(Math.max(y, viewport.top), viewport.bottom - 1) : y;
   let key: string | null = null;
   for (const row of list.querySelectorAll<HTMLElement>("li[data-thread-item]")) {
@@ -1210,12 +1214,89 @@ export type SidebarTopStatusKind =
   | "failed"
   | "limited"
   | "input"
+  | "action"
   | "request"
   | "waiting"
   | "woke"
   | "working";
 
 export { pinOrderKeyBetween };
+
+function resolveSidebarTopStatus(input: {
+  readonly status: ThreadListStatus;
+  readonly isUnread: boolean;
+  readonly isWoke: boolean;
+}): SidebarTopStatusKind | null {
+  if (input.status === "working") {
+    return "working";
+  }
+  if (input.status === "waiting") {
+    return "waiting";
+  }
+  if (input.status === "approval") {
+    return "approval";
+  }
+  if (input.status === "input" || input.status === "action" || input.status === "request") {
+    return input.status;
+  }
+  if (input.status === "failed" || input.status === "limited") {
+    return input.status;
+  }
+  if (input.isWoke) {
+    return "woke";
+  }
+  return input.isUnread ? "done" : null;
+}
+
+/** The status a thread's sidebar row shows, given its resolved visit and wake times. */
+export function resolveThreadTopStatus(
+  thread: SidebarThreadSummary,
+  input: { readonly lastVisitedAt: string | undefined; readonly wokeAt: string | null },
+): SidebarTopStatusKind | null {
+  const isWoke =
+    input.wokeAt !== null &&
+    thread.settledOverride !== "settled" &&
+    (input.lastVisitedAt === undefined ||
+      Date.parse(input.lastVisitedAt) < Date.parse(input.wokeAt));
+  const status = resolveThreadListStatus(thread);
+  if (status === "connecting" || status === "reconnecting" || status === "offline")
+    return "working";
+  return resolveSidebarTopStatus({
+    status,
+    isUnread: hasUnseenCompletion({ ...thread, lastVisitedAt: input.lastVisitedAt }),
+    isWoke,
+  });
+}
+
+/** Unread mode also keeps Working and Waiting threads so ongoing work stays visible. */
+export function matchesUnreadThreadFilter(
+  thread: SidebarThreadSummary,
+  input: { readonly lastVisitedAt: string | undefined; readonly wokeAt: string | null },
+): boolean {
+  if (thread.archivedAt !== null) return false;
+  // A thread still setting up counts as Working here, though its row says Setting up.
+  if (resolveThreadListStatus(thread) === "preparing") return true;
+  return resolveThreadTopStatus(thread, input) !== null;
+}
+
+/** Hot keeps a thread opened in the last twenty minutes, so reading it does not drop it at once. */
+export const HOT_RECENT_OPEN_MS = 20 * 60_000;
+
+export function hotDeadline(
+  thread: Pick<SidebarThreadSummary, "opens" | "updatedAt" | "latestRun" | "latestUserMessageAt">,
+): number {
+  const activity = resolveThreadActivityTimestamp(thread);
+  const last = Math.max(thread.opens?.openedAt ?? 0, activity ? Date.parse(activity) : 0);
+  return last + HOT_RECENT_OPEN_MS;
+}
+
+export function threadOpenedRecently(
+  thread: Parameters<typeof hotDeadline>[0],
+  nowMs: number,
+): boolean {
+  return hotDeadline(thread) > nowMs;
+}
+
 export { sortPinnedThreadsByOrderKey as sortPinnedThreadsForSidebar } from "@t3tools/client-runtime/state/thread-sort";
 
 export function pullRequestMatchesSearchQuery(

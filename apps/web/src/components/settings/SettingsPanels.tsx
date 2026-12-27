@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-
+import { useSidebarAgeBasis } from "../sidebar/sidebarFilters";
 import { useAtomValue } from "@effect/atom-react";
 import { NotificationSettings } from "./NotificationSettings";
 import { TelemetrySettings } from "./TelemetrySettings";
@@ -518,7 +518,9 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt`Environment identification`]
       : []),
     ...(settings.language !== DEFAULT_UNIFIED_SETTINGS.language ? [gt`Language`] : []),
-    ...(settings.usageLimitsShowUsed ? [gt`Show usage consumed`] : []),
+    ...(settings.usageLimitsShowUsed !== DEFAULT_UNIFIED_SETTINGS.usageLimitsShowUsed
+      ? [gt`Show usage consumed`]
+      : []),
     ...(settings.timestampFormat !== DEFAULT_UNIFIED_SETTINGS.timestampFormat
       ? [gt`Time format`]
       : []),
@@ -875,6 +877,7 @@ function AutoSettleDaysInput({
 }
 
 export function GeneralSettingsPanel() {
+  const [ageBasis, setAgeBasis] = useSidebarAgeBasis();
   const gt = useGT();
   const m = useMessages();
   const setting = useSearchableSetting();
@@ -1022,6 +1025,31 @@ export function GeneralSettingsPanel() {
                 ))}
               </SelectPopup>
             </Select>
+          }
+        />
+        <SettingsRow
+          {...setting("thread-age-basis")}
+          // oxlint-disable-next-line t3code/no-untranslated-copy -- fixed T4 interface wording
+          description="Choose which message date the sidebar uses to filter threads on this Mac."
+          control={
+            <select
+              // oxlint-disable-next-line t3code/no-untranslated-copy -- fixed T4 interface wording
+              aria-label="Thread age filter date"
+              className="max-w-56 rounded-md border bg-background p-1 text-sm"
+              value={ageBasis}
+              onChange={(event) =>
+                setAgeBasis(
+                  event.target.value === "conversation_activity"
+                    ? "conversation_activity"
+                    : "assistant_reply",
+                )
+              }
+            >
+              {/* oxlint-disable-next-line t3code/no-untranslated-copy -- fixed T4 interface wording */}
+              <option value="assistant_reply">Latest agent reply</option>
+              {/* oxlint-disable-next-line t3code/no-untranslated-copy -- fixed T4 interface wording */}
+              <option value="conversation_activity">Latest activity, including my messages</option>
+            </select>
           }
         />
         <SettingsRow

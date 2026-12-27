@@ -23,7 +23,8 @@ export const fetchEnvironmentThreadHistoryPage = Effect.fn(
   readonly cursor: string;
   readonly throughEntryId?: string | undefined;
   readonly throughStart?: boolean | undefined;
-  readonly view?: "work" | undefined;
+  /** T4 reads "conversation", whose turns always carry their text. */
+  readonly view?: "conversation" | "work" | undefined;
   readonly detach?: boolean | undefined;
   readonly deferTurns?: boolean | undefined;
   readonly signer: Option.Option<ManagedRelay.ManagedRelayDpopSigner["Service"]>;

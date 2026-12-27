@@ -117,11 +117,21 @@ function BoringSidebarRow() {
   );
 }
 
+/** T4: an older server drops the settings this capability came with, so their switch would not hold. */
+function useOlderServerConnected() {
+  const { connectedEnvironments } = useSettingsScope();
+  return connectedEnvironments.some(
+    (environment) => environment.serverConfig?.environment.capabilities.threadGroups !== true,
+  );
+}
+
 function ThreadGroupsRow() {
+  const olderServer = useOlderServerConnected();
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const gt = useGT();
+  if (olderServer) return null;
   return (
     <SettingsRow
       serverScoped
@@ -373,11 +383,13 @@ function WorkflowSkippedRunsRow() {
 }
 
 function BackgroundCompactionRow() {
+  const olderServer = useOlderServerConnected();
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const gt = useGT();
   const m = useMessages();
+  if (olderServer) return null;
   return (
     <SettingsRow
       serverScoped

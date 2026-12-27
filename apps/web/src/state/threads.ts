@@ -15,6 +15,9 @@ import {
   createOlderSettledThreadAtoms,
   createThreadEnvironmentAtoms,
   createThreadFamilyAtoms,
+  createLatestThreadMessageAtoms,
+  createThreadGuestRequestAtoms,
+  createThreadInputMarkerAtoms,
 } from "@t3tools/client-runtime/state/threads";
 import { isBranchPullRequestLinkedElsewhere } from "@t3tools/client-runtime/thread-pull-requests";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
@@ -36,6 +39,9 @@ import { serverEnvironment } from "./server";
 import { environmentShell } from "./shell";
 import { environmentPresentations } from "./presentation";
 
+export const latestThreadMessageAtom = createLatestThreadMessageAtoms(connectionAtomRuntime);
+export const threadInputMarkerAtom = createThreadInputMarkerAtoms(connectionAtomRuntime);
+export const threadGuestRequestAtom = createThreadGuestRequestAtoms(connectionAtomRuntime);
 export const threadFamilies = createThreadFamilyAtoms(
   connectionAtomRuntime,
   environmentShell.stateAtom,

@@ -61,6 +61,7 @@ import { resolveSpellCheckerLanguages } from "./SpellCheckerLanguages.ts";
 import { holdBackgroundThrottlingOff } from "./backgroundThrottling.ts";
 import { renderHtml } from "../DesktopHtml.ts";
 import connectingTemplate from "./connecting.html?raw";
+import { installProjectSwitcherShortcuts } from "./ProjectSwitcherShortcuts.ts";
 
 const WINDOWS_TITLEBAR_HEIGHT = 40;
 
@@ -1064,6 +1065,7 @@ export const make = Effect.gen(function* () {
         });
       }
     });
+    if (environment.platform === "darwin") installProjectSwitcherShortcuts(window);
     window.webContents.on("before-input-event", (event, input) => {
       quitShortcutHandler(event, input);
       if (window.isDestroyed()) return;

@@ -29,7 +29,7 @@ import { flushSync } from "react-dom";
 
 import { useLongLivedAssetUrl } from "~/assets/longLivedAssetUrls";
 import { useOpenLink } from "~/browser/useOpenLink";
-import { APP_BASE_NAME, APP_VERSION } from "~/branding";
+import { APP_VERSION } from "~/branding";
 import { isConfirmDialogActive, requestConfirmDialog } from "~/confirmDialog";
 import { useHtmlRenderTheme } from "~/hooks/useHtmlRenderTheme";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -490,7 +490,7 @@ export function McpAppFrame(props: {
     return (
       <p className="rounded-lg border border-border px-3 py-2 text-muted-foreground text-xs">
         <T>
-          The <Var>{app.server}</Var> app needs a newer <Var>{APP_BASE_NAME}</Var> server on this
+          The <Var>{app.server}</Var> app needs a newer <Var>T3 Code</Var> server on this
           environment. Update the server to use it.
         </T>
       </p>

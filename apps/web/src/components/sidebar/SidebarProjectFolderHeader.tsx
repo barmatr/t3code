@@ -38,8 +38,8 @@ function folderSection(group: SidebarProjectSnapshot) {
 }
 
 /** The folder's sidebar tree row; its thread rows name it as their parent. */
-export function sidebarFolderRowId(projectKey: string) {
-  return `folder:${projectKey}`;
+export function sidebarFolderRowId(projectKey: string, parent?: string) {
+  return parent ? `${parent}:folder:${projectKey}` : `folder:${projectKey}`;
 }
 
 /**
@@ -49,6 +49,7 @@ export function sidebarFolderRowId(projectKey: string) {
  */
 export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHeader(props: {
   group: SidebarProjectSnapshot;
+  parent?: string;
   collapsed: boolean;
   hiddenThreads: readonly EnvironmentThreadShell[];
   onDragProject: ((key: string | null) => void) | undefined;
@@ -73,7 +74,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
     props.draggedProject !== group &&
     folderSection(props.draggedProject) === folderSection(group);
   if (dragOver && !canDrop) setDragOver(false);
-  const rowId = sidebarFolderRowId(group.projectKey);
+  const rowId = sidebarFolderRowId(group.projectKey, props.parent);
   const localLastVisitedAtById = useUiStateStore((state) => state.threadLastVisitedAtById);
   const hasHiddenThreads = hiddenThreads.length > 0;
   const dot = hasHiddenThreads
@@ -99,6 +100,7 @@ export const SidebarProjectFolderHeader = memo(function SidebarProjectFolderHead
         type="button"
         data-sidebar-row={rowId}
         data-project-folder={group.projectKey}
+        data-sidebar-parent={props.parent}
         aria-expanded={!collapsed}
         draggable={!!props.onDragProject}
         onDragStart={(event) => {

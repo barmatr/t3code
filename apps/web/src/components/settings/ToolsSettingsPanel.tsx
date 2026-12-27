@@ -99,11 +99,18 @@ const SUBGRID_ROW =
 export function ToolsSettingsPanel() {
   const gt = useGT();
   const { environment } = useSettingsScope();
-  if (environment === null) {
+  // T4: an older server answers none of this page's requests.
+  const outdated =
+    environment?.serverConfig != null &&
+    environment.serverConfig.environment.capabilities.agentMcpServerUpdates !== true;
+  if (environment === null || outdated) {
     return (
       <SettingsPageContainer>
         <SettingsSection id="mcp-servers" title={gt`MCP servers`}>
-          {null}
+          {outdated ? (
+            // oxlint-disable-next-line t3code/no-untranslated-copy -- fixed T4 interface wording
+            <SettingsRow title="Update this environment's T3 Code server to manage MCP servers." />
+          ) : null}
         </SettingsSection>
       </SettingsPageContainer>
     );

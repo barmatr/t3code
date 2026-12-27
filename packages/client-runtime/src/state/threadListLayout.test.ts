@@ -444,7 +444,14 @@ describe("buildThreadListRowItems time labels", () => {
 
   it("still invalidates rows whose time or wake label changes on a minute tick", () => {
     vi.useFakeTimers({ now: Date.parse(NOW) });
-    const quiet = { ...settledOther!, latestRun: null, runtime: null, latestUserMessageAt: null };
+    const quiet = {
+      ...settledOther!,
+      latestRun: null,
+      runtime: null,
+      latestUserMessageAt: null,
+      // T4 dates the preview's Woke thread.
+      snoozedUntil: null,
+    };
     const threads = [
       {
         ...quiet,

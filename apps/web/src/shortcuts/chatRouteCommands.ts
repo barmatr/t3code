@@ -1,3 +1,9 @@
+import {
+  directionEntity,
+  isAgentsProject,
+  readAgentsView,
+  readDirectionEntity,
+} from "../components/sidebar/sidebarFilters";
 import { AuthPreviewOperateScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedProjectRef } from "@t3tools/contracts/environment";
@@ -84,6 +90,21 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
       ? selectActiveRightPanel(useRightPanelStore.getState().byThreadKey, threadRef) === "preview"
       : false;
   };
+  const readChatProjects = () =>
+    readProjects().filter(
+      (p) => !isAgentsProject({ environmentId: p.environmentId, projectId: p.id }),
+    );
+  const newAgentsThread = () => {
+    if (!readAgentsView()) return false;
+    const { project } = directionEntity(readDirectionEntity());
+    if (
+      readProjects().some(
+        (p) => p.environmentId === project.environmentId && p.id === project.projectId,
+      )
+    )
+      void handleNewThread(project);
+    return true;
+  };
   const readThreadContext = () => {
     const lastUsedProjectKey = readLastUsedProjectKey();
     const target = readRouteTarget();
@@ -95,10 +116,10 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
         : drafts.getDraftSession(target.draftId)
       : null;
     return {
-      activeDraftThread,
-      activeThread: activeThread ?? undefined,
+      activeDraftThread: isAgentsProject(activeDraftThread) ? null : activeDraftThread,
+      activeThread: isAgentsProject(activeThread) ? undefined : (activeThread ?? undefined),
       defaultProjectRef: resolveDefaultProjectRef(
-        readProjects(),
+        readChatProjects(),
         useUiStateStore.getState().projectOrder,
         lastUsedProjectKey,
         appAtomRegistry.get(defaultProjectFallbackReadyAtom(lastUsedProjectKey)),
@@ -111,7 +132,7 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
   const readProjectGroups = (excludedEnvironmentIds: ReadonlySet<EnvironmentId>) =>
     buildSidebarProjectSnapshots(
       {
-        projects: readProjects(),
+        projects: readChatProjects(),
         excludedEnvironmentIds,
         groupScratchProjects: true,
         settings: selectProjectGroupingSettings(getClientSettings()),
@@ -130,6 +151,7 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
 
   const startNewLocal: CommandHandler = (event) => {
     claim(event);
+    if (newAgentsThread()) return;
     // With no current or open project, such as when every project is archived, pick one.
     void startNewThreadFromContext(readThreadContext()).then((started) => {
       if (!started) openCommandPalette({ open: "new-thread-in" });
@@ -158,6 +180,10 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
         void scratch.startScratchThread(environmentId);
       },
       "chat.new": (event) => {
+        if (newAgentsThread()) {
+          claim(event);
+          return;
+        }
         const { sidebarExcludedEnvironmentIds, sidebarProjectScopeKeys } =
           useUiStateStore.getState();
         const excludedEnvironmentIds = new Set(sidebarExcludedEnvironmentIds);

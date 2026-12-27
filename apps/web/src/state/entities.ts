@@ -15,6 +15,7 @@ import type {
 } from "@t3tools/client-runtime/state/shell";
 import {
   EMPTY_THREAD_HISTORY_META,
+  isShownUnderParent,
   type EnvironmentThreadStatus,
   type ThreadHistoryMeta,
   type ThreadSyncError,
@@ -648,6 +649,19 @@ export function readVisibleThreadShells(): ReadonlyArray<EnvironmentThreadShell>
 
 export function readDelegatedUnderParent(): ReadonlySet<string> {
   return appAtomRegistry.get(environmentThreadShells.delegatedUnderParentAtom);
+}
+
+/** The shells thread lists show: no subagent, side chat or delegated task shown under its parent. */
+export function readListedThreadShells(): ReadonlyArray<EnvironmentThreadShell> {
+  const delegatedUnderParent = readDelegatedUnderParent();
+  return readThreadShells().filter(
+    (thread) =>
+      !isShownUnderParent(
+        { environmentId: thread.environmentId, threadId: thread.id },
+        thread.lineage,
+        delegatedUnderParent,
+      ),
+  );
 }
 
 function shellParentThreadId(
