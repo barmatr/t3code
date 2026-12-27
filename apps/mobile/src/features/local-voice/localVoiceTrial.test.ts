@@ -9,6 +9,7 @@ const secureUrl = "wss://example.test/api/preview/tunnel";
 function prepare(
   hasScope: boolean,
   readTunnel: () => Promise<string | null> = async () => secureUrl,
+  overrides: Partial<VoiceNative> = {},
 ) {
   let listener: ((event: VoiceEvent) => void) | undefined;
   const calls: string[] = [];
@@ -29,6 +30,10 @@ function prepare(
     confirm: async () => {
       calls.push("confirm");
     },
+    knownVolume: async () => null,
+    renewScreen: async () => {
+      calls.push("renew");
+    },
     leaveScreen: async () => {
       calls.push("leave");
     },
@@ -36,6 +41,7 @@ function prepare(
       calls.push("stop");
     },
     setMuted: async () => {},
+    ...overrides,
   };
   const trial = createLocalVoiceTrial({
     getNative: () => native,
@@ -66,8 +72,24 @@ describe("local voice trial", () => {
   it("refuses a tunnel without secure WebSocket", async () => {
     const { trial, calls } = prepare(true, async () => "ws://example.test/api/preview/tunnel");
     await trial.start(target);
-    expect(trial.getSnapshot().state).toBe("unavailable");
+    expect(trial.getSnapshot()).toMatchObject({ state: "unavailable", verifyHost: true });
     expect(calls).toEqual(["tunnel"]);
+  });
+
+  it("keeps the name of the Mac’s SSD when the tunnel cannot be resolved", async () => {
+    const { trial } = prepare(
+      true,
+      async () => {
+        throw new Error("Tunnel unavailable");
+      },
+      { knownVolume: async () => "Test SSD" },
+    );
+    await trial.start(target);
+    expect(trial.getSnapshot()).toMatchObject({
+      state: "unavailable",
+      verifyHost: true,
+      volume: "Test SSD",
+    });
   });
 
   it("cannot connect after leaving Labs while the tunnel is being resolved", async () => {
@@ -80,6 +102,8 @@ describe("local voice trial", () => {
         }),
     );
     const connecting = trial.start(target);
+    await Promise.resolve();
+    await Promise.resolve();
     trial.leaveScreen();
     provideUrl(secureUrl);
     await connecting;
@@ -107,10 +131,35 @@ describe("local voice trial", () => {
     emit({ state: "speaking", firstSoundMs: 2000, cutMs: 100 });
     trial.stop();
     emit({ state: "thinking" });
+    expect(trial.getSnapshot()).toMatchObject({ state: "closing", muted: false });
+    await Promise.resolve();
     expect(trial.getSnapshot()).toMatchObject({ state: "ended", muted: false });
     expect(trial.getSnapshot().firstSoundMs).toBeUndefined();
     expect(trial.getSnapshot().cutMs).toBeUndefined();
     expect(calls).toEqual(["tunnel", "start", "stop"]);
+  });
+
+  it("requests a native stop after a bridge error, then lets the native timeout close capture if needed", async () => {
+    let stopRequests = 0;
+    const { trial, calls, emit } = prepare(true, undefined, {
+      leaveScreen: async () => {
+        throw new Error("Bridge error");
+      },
+      stop: async () => {
+        stopRequests += 1;
+        throw new Error("Bridge error");
+      },
+    });
+    await trial.start(target);
+    emit({ state: "listening" });
+    trial.leaveScreen();
+    await Promise.resolve();
+    expect(stopRequests).toBe(1);
+    expect(trial.getSnapshot().state).toBe("closing");
+    trial.renewScreen();
+    expect(calls).toEqual(["tunnel", "start"]);
+    emit({ state: "ended" });
+    expect(trial.getSnapshot().state).toBe("unavailable");
   });
 
   it("uses the trusted volume name only for the target that supplied it", async () => {

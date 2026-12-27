@@ -18,8 +18,14 @@ public final class T4LocalVoiceModule: Module {
     }.runOnQueue(.main)
 
     AsyncFunction("confirm") { (id: Int) in self.call.confirm(id: id) }.runOnQueue(.main)
+    AsyncFunction("knownVolume") { (environment: String) in
+      try VoiceIdentityStore(environment: environment).read()?.volume
+    }.runOnQueue(.main)
+    AsyncFunction("renewScreen") { (id: Int) in self.call.renewScreen(id: id) }.runOnQueue(.main)
     AsyncFunction("leaveScreen") { (id: Int) in self.call.leaveScreen(id: id) }.runOnQueue(.main)
-    AsyncFunction("stop") { (id: Int) in self.call.stop(id: id) }.runOnQueue(.main)
+    AsyncFunction("stop") { (id: Int, promise: Promise) in
+      self.call.stop(id: id) { promise.resolve(nil) }
+    }.runOnQueue(.main)
     AsyncFunction("setMuted") { (id: Int, muted: Bool) in self.call.setMuted(id: id, muted: muted) }.runOnQueue(.main)
     OnDestroy { self.call.stop(id: nil) }
   }

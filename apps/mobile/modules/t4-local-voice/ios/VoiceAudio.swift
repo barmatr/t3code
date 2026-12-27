@@ -19,6 +19,7 @@ final class VoiceAudio: @unchecked Sendable {
 
   var playing: Bool { scheduledFrames > 0 }
   var outputDelay: Double { session.outputLatency + session.ioBufferDuration }
+  var queuedOutputDelay: Double { outputDelay + Double(scheduledFrames) / pcmFormat.sampleRate }
 
   func start(onFrame: @escaping @Sendable (Data, UInt64) -> Void) throws {
     previousSession = (session.category, session.mode, session.categoryOptions)

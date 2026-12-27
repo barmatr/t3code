@@ -32,8 +32,12 @@ export function SettingsLocalVoiceRouteScreen() {
   );
 }
 
-function stopLeavingScreen() {
-  return localVoiceTrial.leaveScreen;
+function keepVoiceScreenOpen() {
+  const timer = setInterval(localVoiceTrial.renewScreen, 150);
+  return () => {
+    clearInterval(timer);
+    localVoiceTrial.leaveScreen();
+  };
 }
 
 function LocalVoiceTrialContent() {
@@ -58,7 +62,7 @@ function LocalVoiceTrialContent() {
     port >= 1024 &&
     port <= 65535;
 
-  useFocusEffect(stopLeavingScreen);
+  useFocusEffect(keepVoiceScreenOpen);
 
   const status = {
     idle: "",
@@ -69,9 +73,10 @@ function LocalVoiceTrialContent() {
     paired: gt`iPhone paired. You can call Sophon.`,
     loading: gt`Sophon is getting ready`,
     listening: gt`Listening`,
-    thinking: gt`Thinking`,
+    thinking: gt`I’m thinking`,
     speaking: gt`Speaking`,
     muted: gt`Microphone muted`,
+    closing: gt`Closing the connection`,
     ended: gt`Connection closed`,
     unavailable: gt`Private connection unavailable`,
     microphoneDenied: gt`Microphone access is denied for T4.`,
@@ -186,7 +191,7 @@ function LocalVoiceTrialContent() {
             onPress={() => localVoiceTrial.setMuted(!session.muted)}
           />
         ) : null}
-        {busy ? (
+        {busy && session.state !== "closing" ? (
           <Button
             tone={inCall ? "danger" : "secondary"}
             label={inCall ? gt`Hang up` : gt`Cancel`}

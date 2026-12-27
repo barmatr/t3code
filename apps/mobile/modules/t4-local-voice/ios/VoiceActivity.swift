@@ -7,6 +7,8 @@ struct VoiceActivity {
   private var onset: UInt64 = 0
   private(set) var voicedAt: UInt64?
 
+  var activeSpeechOnset: UInt64? { run == 3 ? onset : nil }
+
   mutating func process(loud: Bool, at time: UInt64) -> UInt64? {
     guard loud else {
       if quiet < 9 { quiet += 1 }

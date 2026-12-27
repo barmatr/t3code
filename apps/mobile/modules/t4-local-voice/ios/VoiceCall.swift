@@ -1,6 +1,21 @@
+import Foundation
+
+/// Capture requires a live screen even if React Native cannot call the stop command.
+struct VoiceScreenLease {
+  private var renewedAt: UInt64?
+
+  mutating func renew(now: UInt64 = DispatchTime.now().uptimeNanoseconds) {
+    renewedAt = now
+  }
+
+  func isCurrent(now: UInt64 = DispatchTime.now().uptimeNanoseconds) -> Bool {
+    guard let renewedAt, now >= renewedAt else { return false }
+    return now - renewedAt < 600_000_000
+  }
+}
+
 #if os(iOS)
 import AVFAudio
-import Foundation
 import UIKit
 
 final class VoiceCall: @unchecked Sendable {
@@ -12,6 +27,8 @@ final class VoiceCall: @unchecked Sendable {
   private var observations = [NSObjectProtocol]()
   private var deadline: DispatchWorkItem?
   private var ping: DispatchSourceTimer?
+  private var screenWatchdog: DispatchSourceTimer?
+  private var screenLease = VoiceScreenLease()
   private var active = false
   private var askingPermission = false
   private var permissionGranted = false
@@ -34,6 +51,7 @@ final class VoiceCall: @unchecked Sendable {
       self.id = id
       self.active = foreground
       self.observeLifecycle()
+      self.watchScreen()
       do {
         let store = VoiceIdentityStore(environment: environment)
         let identity = try store.read()
@@ -63,8 +81,31 @@ final class VoiceCall: @unchecked Sendable {
     queue.async { if self.id == id, !self.associationPending { self.finish("ended") } }
   }
 
-  func stop(id: Int?) {
-    queue.async { if id == nil || self.id == id { self.finish("ended") } }
+  func renewScreen(id: Int) {
+    queue.async {
+      guard self.id == id else { return }
+      self.screenLease.renew()
+      self.startAudioIfReady()
+    }
+  }
+
+  func stop(id: Int?, completion: (@Sendable () -> Void)? = nil) {
+    queue.async {
+      if id == nil || self.id == id { self.finish("ended") }
+      completion?()
+    }
+  }
+
+  private func watchScreen() {
+    screenLease.renew()
+    let timer = DispatchSource.makeTimerSource(queue: queue)
+    timer.schedule(deadline: .now() + .milliseconds(100), repeating: .milliseconds(100))
+    timer.setEventHandler { [weak self] in
+      guard let self, !associationPending, active || !askingPermission else { return }
+      if !screenLease.isCurrent() { finish("ended") }
+    }
+    screenWatchdog = timer
+    timer.resume()
   }
 
   func setMuted(id: Int, muted: Bool) {
@@ -138,10 +179,16 @@ final class VoiceCall: @unchecked Sendable {
       }
     case .frame(129, let pcm):
       guard !cutting, let audio else { return }
+      let audible = VoiceActivity.isAudible(pcm, threshold: 0.007)
+      if audible, let speech = activity.activeSpeechOnset {
+        cut(audio, since: speech)
+        return
+      }
+      let queuedDelay = audio.queuedOutputDelay
       guard audio.play(pcm) else { return finish("unavailable") }
-      if takingFirstSound, VoiceActivity.isAudible(pcm, threshold: 0.007), let voiced = activity.voicedAt {
+      if takingFirstSound, audible, let voiced = activity.voicedAt {
         takingFirstSound = false
-        report("speaking", extras: ["firstSoundMs": milliseconds(since: voiced, extra: audio.outputDelay)])
+        report("speaking", extras: ["firstSoundMs": milliseconds(since: voiced, extra: queuedDelay)])
       }
     case .frame(130, _):
       audio?.cut()
@@ -152,7 +199,7 @@ final class VoiceCall: @unchecked Sendable {
         takingFirstSound = true
         cutting = false
         report("thinking")
-      case "speaking": report("speaking")
+      case "speaking": if !cutting { report("speaking") }
       case "error": finish("unavailable")
       default: break
       }
@@ -188,7 +235,7 @@ final class VoiceCall: @unchecked Sendable {
   }
 
   private func startAudioIfReady() {
-    guard let id, active, ready, permissionGranted, audio == nil else { return }
+    guard let id, active, ready, permissionGranted, audio == nil, screenLease.isCurrent() else { return }
     askingPermission = false
     let audio = VoiceAudio(queue: queue)
     do {
@@ -206,13 +253,15 @@ final class VoiceCall: @unchecked Sendable {
   private func capture(id: Int, pcm: Data, timestamp: UInt64) {
     guard self.id == id, active, !muted, let audio else { return }
     let speech = activity.process(loud: VoiceActivity.isAudible(pcm, threshold: 0.018), at: timestamp)
-    if let speech, audio.playing {
-      audio.cut()
-      cutting = true
-      takingFirstSound = false
-      report("listening", extras: ["cutMs": milliseconds(since: speech, extra: audio.outputDelay)])
-    }
+    if let speech, audio.playing { cut(audio, since: speech) }
     wire?.sendVoice(1, pcm)
+  }
+
+  private func cut(_ audio: VoiceAudio, since speech: UInt64) {
+    audio.cut()
+    cutting = true
+    takingFirstSound = false
+    report("listening", extras: ["cutMs": milliseconds(since: speech, extra: audio.outputDelay)])
   }
 
   private func sendSilence() {
@@ -258,6 +307,8 @@ final class VoiceCall: @unchecked Sendable {
     deadline?.cancel()
     deadline = nil
     stopPing()
+    screenWatchdog?.cancel()
+    screenWatchdog = nil
     active = false
     ready = false
     askingPermission = false

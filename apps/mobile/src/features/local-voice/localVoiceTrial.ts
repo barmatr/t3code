@@ -12,6 +12,7 @@ export type VoiceTrialState =
   | "thinking"
   | "speaking"
   | "muted"
+  | "closing"
   | "ended"
   | "unavailable"
   | "microphoneDenied"
@@ -42,6 +43,8 @@ export type VoiceNative = {
   addListener(name: "onVoiceCall", listener: (event: VoiceEvent) => void): { remove(): void };
   start(id: number, environment: string, url: string, port: number): Promise<void>;
   confirm(id: number): Promise<void>;
+  knownVolume(environment: string): Promise<string | null>;
+  renewScreen(id: number): Promise<void>;
   leaveScreen(id: number): Promise<void>;
   stop(id: number): Promise<void>;
   setMuted(id: number, muted: boolean): Promise<void>;
@@ -70,7 +73,14 @@ export function createLocalVoiceTrial(input: {
   const listeners = new Set<() => void>();
   let snapshot: VoiceSnapshot = { state: "idle", muted: false };
   let sequence = 0;
-  let current: { id: number; native: VoiceNative; removeListener(): void } | undefined;
+  let current:
+    | {
+        id: number;
+        native: VoiceNative;
+        closingAs?: "ended" | "unavailable";
+        removeListener(): void;
+      }
+    | undefined;
 
   function publish(next: VoiceSnapshot) {
     snapshot = next;
@@ -86,9 +96,11 @@ export function createLocalVoiceTrial(input: {
   function onEvent(event: VoiceEvent) {
     if (event.id !== current?.id) return;
     if (END_STATES.has(event.state)) {
-      finish(event.state, event.volume, event.verifyHost);
+      const state = event.state === "ended" ? (current.closingAs ?? event.state) : event.state;
+      finish(state, event.volume, event.verifyHost);
       return;
     }
+    if (current.closingAs) return;
     publish({
       ...snapshot,
       state: event.state,
@@ -101,6 +113,28 @@ export function createLocalVoiceTrial(input: {
       firstSoundMs: event.firstSoundMs ?? snapshot.firstSoundMs,
       cutMs: event.cutMs ?? snapshot.cutMs,
     });
+  }
+
+  async function close(id: number, as: "ended" | "unavailable") {
+    const call = current;
+    if (call?.id !== id || call.closingAs) return;
+    if (snapshot.state === "checking") return finish(as);
+    call.closingAs = as;
+    publish({ state: "closing", muted: false, target: snapshot.target, volume: snapshot.volume });
+    try {
+      await call.native.stop(id);
+      if (current?.id === id) finish(as);
+    } catch {
+      // The native screen lease expires even if the bridge cannot acknowledge stop.
+    }
+  }
+
+  async function command(id: number, perform: () => Promise<void>) {
+    try {
+      await perform();
+    } catch {
+      await close(id, "unavailable");
+    }
   }
 
   return {
@@ -121,25 +155,34 @@ export function createLocalVoiceTrial(input: {
       current = { id, native, removeListener: () => listener.remove() };
       publish({ state: "checking", muted: false, target });
       try {
+        const volume =
+          (await native.knownVolume(target.environmentId).catch(() => null)) ?? undefined;
+        if (current?.id !== id) return;
+        publish({ ...snapshot, volume });
         const tunnel = await input.readTunnel(target.environmentId);
         if (current?.id !== id) return;
         if (!tunnel?.startsWith("wss://")) {
-          finish("unavailable");
+          finish("unavailable", volume, true);
           return;
         }
         publish({ ...snapshot, state: "connecting" });
         await native.start(id, target.environmentId, tunnel, target.port);
       } catch {
-        if (current?.id === id) finish("unavailable");
+        if (current?.id !== id) return;
+        if (snapshot.state === "checking") finish("unavailable", snapshot.volume, true);
+        else await close(id, "unavailable");
       }
     },
     confirm() {
       if (current && snapshot.state === "association") {
         const { id, native } = current;
-        void native.confirm(id).catch(() => {
-          if (current?.id === id) finish("unavailable");
-        });
+        void command(id, () => native.confirm(id));
       }
+    },
+    renewScreen() {
+      if (!current || current.closingAs || snapshot.state === "checking") return;
+      const { id, native } = current;
+      void command(id, () => native.renewScreen(id));
     },
     leaveScreen() {
       if (!current) return;
@@ -148,22 +191,15 @@ export function createLocalVoiceTrial(input: {
         return;
       }
       const { id, native } = current;
-      void native.leaveScreen(id).catch(() => {
-        if (current?.id === id) finish("unavailable");
-      });
+      void command(id, () => native.leaveScreen(id));
     },
     stop() {
-      const call = current;
-      if (!call) return;
-      finish("ended");
-      void call.native.stop(call.id).catch(() => undefined);
+      if (current) void close(current.id, "ended");
     },
     setMuted(muted: boolean) {
       if (!current) return;
       const { id, native } = current;
-      void native.setMuted(id, muted).catch(() => {
-        if (current?.id === id) finish("unavailable");
-      });
+      void command(id, () => native.setMuted(id, muted));
     },
   };
 }

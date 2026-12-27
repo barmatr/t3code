@@ -6435,6 +6435,8 @@
   "26d40bb2af45bbe2": "Private connection unavailable",
   "e39be936f2381a21": "Microphone access is denied for T4.",
   "9ff905a0fd845c5a": "Microphone or speaker unavailable",
+  "7298edbcfcb9eaa2": "I’m thinking",
+  "0770b08ce8ec7090": "Closing the connection",
   "08c397f56e27b147": ["Connect SSD ", ["volume"]],
   "c1faf5d190d05f00": "The Mac has less than 10 GB of free internal storage.",
   "1f33963d6cf00cd2": "An iOS build is running on the Mac.",
