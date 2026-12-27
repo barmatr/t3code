@@ -6443,7 +6443,7 @@
   "d9767b97c54125d8": "Try a model running on your Mac. It has no access to your threads or agents.",
   "c0b0e1aeda564e25": "Finish dictation before calling Sophon.",
   "6421a8789b798688": "Mac",
-  "ef4b7c58a3d87568": "Connect your Mac in Settings first.",
+  "3fd541f259775082": ["Сначала подключите Mac в разделе «", ["settings"], " → ", ["environments"], "»."],
   "1604ebd7ce0a02b9": "Trial port on the Mac",
   "ed11ee17081fb082": ["Check that SSD ", ["volume"], " is connected and that the trial is open on the Mac."],
   "b5dc5e1f3f0b891d": "Check that the SSD is connected and that the trial is open on the Mac.",

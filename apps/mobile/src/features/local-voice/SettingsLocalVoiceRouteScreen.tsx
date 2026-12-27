@@ -61,6 +61,8 @@ function LocalVoiceTrialContent() {
     !dictation.isBusy &&
     port >= 1024 &&
     port <= 65535;
+  const settingsLabel = gt`Settings`;
+  const environmentsLabel = gt`Environments`;
 
   useFocusEffect(keepVoiceScreenOpen);
 
@@ -114,7 +116,7 @@ function LocalVoiceTrialContent() {
             ))}
             {environments.length === 0 ? (
               <AppText className="px-4 py-3 text-foreground-muted">
-                {gt`Connect your Mac in Settings first.`}
+                {gt`Connect your Mac in ${{ settings: settingsLabel }} → ${{ environments: environmentsLabel }} first.`}
               </AppText>
             ) : null}
           </ListSection>

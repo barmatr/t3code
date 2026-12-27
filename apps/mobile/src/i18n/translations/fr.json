@@ -6202,7 +6202,7 @@
   "d9767b97c54125d8": "Essai avec un modèle sur ton Mac. Il ne connaît pas tes fils et ne parle pas à tes agents.",
   "c0b0e1aeda564e25": "Termine ta dictée pour appeler Sophon.",
   "6421a8789b798688": "Mac",
-  "ef4b7c58a3d87568": "Connecte d’abord ton Mac dans Réglages.",
+  "3fd541f259775082": ["Connecte d'abord ton Mac dans ", ["settings"], " → ", ["environments"], "."],
   "1604ebd7ce0a02b9": "Port de l’essai sur le Mac",
   "ed11ee17081fb082": ["Vérifie que le SSD ", ["volume"], " est branché et que l’essai est ouvert sur le Mac."],
   "b5dc5e1f3f0b891d": "Vérifie que le SSD est branché et que l’essai est ouvert sur le Mac.",
