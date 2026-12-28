@@ -1,6 +1,7 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { ignoresThreadAge } from "@t3tools/client-runtime/thread-age-exemption";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
@@ -40,6 +41,7 @@ export function useThreadAgeFilter(
     if (durationMs !== null) {
       const cutoff = afterMs - durationMs;
       for (const thread of threads) {
+        if (ignoresThreadAge(thread)) continue;
         const message = thread.source.latestVisibleMessage;
         if (basis === "conversation_activity" && message !== null) {
           times.set(thread, DateTime.toEpochMillis(message.updatedAt));
@@ -151,6 +153,7 @@ export function useThreadAgeFilter(
     durationMs === null
       ? threads
       : threads.filter((thread) => {
+          if (ignoresThreadAge(thread)) return true;
           const timestamp = resolved.times.get(thread);
           if (timestamp === undefined) return false;
           return older ? timestamp <= nowMs - durationMs : timestamp > nowMs - durationMs;

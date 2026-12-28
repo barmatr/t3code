@@ -12,7 +12,7 @@ import { expect, it, vi } from "vite-plus/test";
 
 import { act, fakeTimers, render } from "../../../test/render";
 import { latestThreadMessageAtom } from "../../state/threads";
-import type { ThreadAgeBasis } from "./thread-age";
+import type { ThreadAge, ThreadAgeBasis } from "./thread-age";
 import { useThreadAgeFilter } from "./useThreadAgeFilter";
 
 vi.mock("../../state/threads", () => ({ latestThreadMessageAtom: vi.fn() }));
@@ -94,3 +94,40 @@ it.each<ThreadAgeBasis>(["assistant_reply", "conversation_activity"])(
     expect(listed).toEqual([thread]);
   },
 );
+
+it("keeps open agent threads under every age without reading their messages", async () => {
+  const now = Date.UTC(2026, 10, 10, 12);
+  using _timers = fakeTimers({ now });
+  const registry = AtomRegistry.make();
+  using _registry = { [Symbol.dispose]: () => registry.dispose() };
+  const lookup = vi.mocked(latestThreadMessageAtom).mockReset();
+  const unread = Atom.make(AsyncResult.initial<number | null, Error>());
+  lookup.mockReturnValue(unread);
+  const plain = runningThread(now);
+  const agent = { ...plain, title: "🤖 Agent de test" };
+  let current: ReturnType<typeof useThreadAgeFilter> | undefined;
+  function Probe(props: { thread: typeof plain; age: ThreadAge }) {
+    const result = useThreadAgeFilter([props.thread], props.age, "assistant_reply");
+    useLayoutEffect(() => {
+      current = result;
+    });
+    return null;
+  }
+  const probe = (thread: typeof plain, age: ThreadAge) => (
+    <RegistryContext value={registry}>
+      <Probe thread={thread} age={age} />
+    </RegistryContext>
+  );
+  await using screen = await render(probe(agent, "10m"), { router: false });
+  for (const age of ["10m", "1h", "1d", "5d", "older5d"] as const) {
+    await screen.rerender(probe(agent, age));
+    expect(current).toMatchObject({ threads: [agent], checking: false, failed: false });
+  }
+  expect(lookup).not.toHaveBeenCalled();
+  await screen.rerender(probe(plain, "older5d"));
+  expect(current).toMatchObject({ threads: [], checking: true });
+  await screen.rerender(probe(agent, "older5d"));
+  expect(current).toMatchObject({ threads: [agent], checking: false });
+  await screen.rerender(probe({ ...agent, settledOverride: "settled" }, "older5d"));
+  expect(current).toMatchObject({ threads: [], checking: true });
+});
