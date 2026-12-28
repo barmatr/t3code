@@ -3,6 +3,14 @@
 Demande de Raoul du 25 novembre 2026 : livrer un build TestFlight sans compiler ni
 signer sur le Mac. Préparé sur la branche `t4-mobile-xcode-cloud`.
 
+**Le build 63 (0.1.0) est disponible dans T4 Interne depuis le 28 décembre 2026 à
+14 h 45 (Paris).** Le run `26982167-3462-4275-83e1-fba5eea44d60` a construit la
+branche `t4-mobile-voix-locale-ios` à `bae9730c7850df6e9213815b0738ffee6df0d402`
+avec Xcode 27.2. Le tag `t4-mobile-build-63` pointe sur cette source. Apple a
+confirmé **VALID / INTERNAL_ONLY / IN_BETA_TESTING** et l’attribution à
+**T4 Interne**. [Livraison](../../../build/xcode-cloud/build-63/deployment.json) ·
+[Groupe TestFlight](../../../build/xcode-cloud/build-63/testflight-group.json).
+
 **Le build 41 est disponible dans T4 Interne depuis le 10 décembre 2026.** Le workflow
 `TestFlight interne`, relié à `barmatr/t3code`, a produit l’archive et l’export signé
 avec Xcode 27.2, en lancement manuel et audience `INTERNAL_ONLY`. L’association
