@@ -20,6 +20,11 @@ partagés. Les noms internes `@t3tools/*` restent compatibles.
   5 Hours » (`HIDDEN_WINDOW_IDS` dans `UsageLimitsPooled.tsx`). L’anneau du choix de
   modèle, les alertes et le widget les lisent toujours. Le sens « consommé » est
   la préférence T3 `usageLimitsShowUsed`, active par défaut dans T4.
+- Le build **64** est disponible dans **T4 Interne** depuis le 28 décembre 2026 à
+  16 h 28 (Paris). Un fil ouvert dont le titre contient « agent » et un émoji reste
+  listé sous tous les filtres d’âge ; **Hot** ne change pas. Source `e215a7341b`, tag
+  annoté `t4-mobile-build-64`. La recette sur iPhone Duo reste à faire.
+  [Livraison Xcode Cloud](docs/t4/xcode-cloud/README.md).
 - Le build **63** est disponible dans **T4 Interne** depuis le 28 décembre 2026 à
   14 h 45 (Paris). Il ajoute **Conversation locale (essai)** dans **Paramètres → Labs**,
   avec Sophon sur le Mac et une première association à confirmer sur les deux appareils.
