@@ -428,3 +428,26 @@ it.each(["assistant_reply", "conversation_activity"] as const)(
     expect(view.current.threads).toEqual([thread]);
   },
 );
+
+it("keeps open agent threads under every age without reading their messages", async () => {
+  const now = Date.UTC(2026, 10, 10, 12);
+  vi.useFakeTimers({ now });
+  using _timers = { [Symbol.dispose]: () => vi.useRealTimers() };
+  await using view = await ageFilterHarness();
+  const lookup = vi.mocked(latestThreadMessageAtom).mockReset();
+  const unread = Atom.make(AsyncResult.initial<number | null, Error>());
+  lookup.mockReturnValue(unread);
+  const plain = shellWithoutMessage();
+  const agent = { ...plain, title: "🤖 Agent de test" };
+  for (const age of ["10m", "1h", "1d", "5d", "older5d"] as const) {
+    await view.render([agent], age);
+    expect(view.current).toMatchObject({ threads: [agent], checking: false, failed: false });
+  }
+  expect(lookup).not.toHaveBeenCalled();
+  await view.render([plain], "older5d");
+  expect(view.current).toMatchObject({ threads: [], checking: true });
+  await view.render([agent], "older5d");
+  expect(view.current).toMatchObject({ threads: [agent], checking: false });
+  await view.render([{ ...agent, settledOverride: "settled" }], "older5d");
+  expect(view.current).toMatchObject({ threads: [], checking: true });
+});
