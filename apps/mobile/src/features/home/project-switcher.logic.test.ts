@@ -2,7 +2,11 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
-import { moveVisibleProjectScope, orderProjectScopes } from "../../state/project-visibility.logic";
+import {
+  completeProjectOrder,
+  moveVisibleProjectScope,
+  orderProjectScopes,
+} from "../../state/project-visibility.logic";
 import { buildHomeProjectScopes } from "./homeThreadList";
 import {
   countProjectThreads,
@@ -123,7 +127,12 @@ describe("moving a card", () => {
       key: `p${index}`,
       projectRefs: [{ environmentId, projectId: ProjectId.make(`p${index}`) }],
     }));
-    const order = moveVisibleProjectScope(scopes, scopes, "p9", 0, []);
+    const order = moveVisibleProjectScope(
+      completeProjectOrder(scopes, [scopes], []),
+      scopes,
+      "p9",
+      0,
+    );
     // Read back as after a relaunch, from the saved preference alone.
     const saved = JSON.parse(JSON.stringify(order)) as string[];
     const { visible } = projectStripLayout({ width: titleWidth(359, 1), count: 10 });
@@ -190,7 +199,14 @@ describe("moving a card under an environment filter", () => {
         saved,
       );
       expect(shown).toHaveLength(3);
-      const next = moveVisibleProjectScope(all, shown, shown[2]!.key, 0, saved);
+      const complete = completeProjectOrder(
+        all,
+        [local, remote].map((environmentId) =>
+          buildHomeProjectScopes({ projects, environmentId, projectGroupingMode }),
+        ),
+        saved,
+      );
+      const next = moveVisibleProjectScope(complete, shown, shown[2]!.key, 0);
       expect(next).not.toEqual(saved);
       expect([...next].sort()).toEqual([...saved].sort());
       const untouched = ["local:l1", "remote:hidden", "local:l2", "offline:z"];

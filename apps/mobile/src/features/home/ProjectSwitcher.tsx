@@ -24,6 +24,7 @@ import { searchThreadShellsAtom } from "../../state/threads";
 import { useMoveProject } from "../threads/use-move-project";
 import { useThreadInputMarkers } from "../threads/use-thread-input-markers";
 import type { HomeProjectScope } from "./homeThreadList";
+import { useDroppedOrder } from "./use-dropped-order";
 import {
   countProjectThreads,
   NO_THREADS,
@@ -295,17 +296,7 @@ function ProjectCards(props: {
   const gt = useGT();
   const { grid } = props;
   const { ready, move } = useMoveProject();
-  // A drop shows at once and holds only until the official order changes: when the save lands, or
-  // when an environment brings its projects back.
-  const official = props.scopes.map((scope) => scope.key).join("\n");
-  const [dropped, setDropped] = useState<{
-    readonly official: string;
-    readonly keys: readonly string[];
-  } | null>(null);
-  const scopes =
-    dropped?.official === official
-      ? [...props.scopes].sort((a, b) => dropped.keys.indexOf(a.key) - dropped.keys.indexOf(b.key))
-      : props.scopes;
+  const [scopes, setDropped] = useDroppedOrder(props.scopes);
   const keys = scopes.map((scope) => scope.key);
 
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -349,7 +340,7 @@ function ProjectCards(props: {
     if (!current || cancelled || current.from === current.to) return;
     const next = keys.filter((key) => key !== current.key);
     next.splice(current.to, 0, current.key);
-    setDropped({ official, keys: next });
+    setDropped(next);
     void move(keys, current.key, current.to);
   };
   const dragging = drag !== null;

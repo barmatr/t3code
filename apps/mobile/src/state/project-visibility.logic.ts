@@ -67,38 +67,76 @@ export function moveProjectScope(
   return [...keys, ...previous.filter((key) => !known.has(key))];
 }
 
+const refKeys = (scope: ProjectScope) =>
+  scope.projectRefs.map((ref) => scopedProjectKey(ref.environmentId, ref.projectId));
+
 /**
- * Moves one of the `visible` scopes among the slots they hold in the saved order. Those scopes carry
- * only the copies the user sees, so a filtered-out environment keeps its own order. `all` seeds the
- * projects that were never ordered.
+ * The saved order with every project in it. The missing ones follow, placed so that neither the full
+ * list nor any single environment changes: a project shared by two environments can stand elsewhere
+ * in each.
+ */
+export function completeProjectOrder(
+  all: ReadonlyArray<ProjectScope>,
+  byEnvironment: ReadonlyArray<ReadonlyArray<ProjectScope>>,
+  previous: readonly string[],
+): readonly string[] {
+  const saved = new Set(previous);
+  const groupByRef = new Map(
+    all.flatMap((scope) => refKeys(scope).map((ref) => [ref, scope.key] as const)),
+  );
+  const groupOf = (scope: ProjectScope) => groupByRef.get(refKeys(scope)[0]!);
+  const placed = new Set<string | undefined>([undefined]);
+  for (const ref of previous) placed.add(groupByRef.get(ref));
+  // Each environment gives its projects in the order it lists them.
+  const queues = byEnvironment.map((scopes) =>
+    scopes.filter((scope) => !refKeys(scope).some((ref) => saved.has(ref))),
+  );
+  const order = [...previous];
+  const takePlaced = () => {
+    for (const queue of queues)
+      while (queue.length > 0 && placed.has(groupOf(queue[0]!)))
+        order.push(...refKeys(queue.shift()!));
+  };
+  takePlaced();
+  for (const scope of all) {
+    if (
+      placed.has(scope.key) ||
+      !queues.some((queue) => queue[0] && groupOf(queue[0]) === scope.key)
+    )
+      continue;
+    placed.add(scope.key);
+    takePlaced();
+  }
+  for (const queue of queues) order.push(...queue.flatMap(refKeys));
+  return [...new Set([...order, ...all.flatMap(refKeys)])];
+}
+
+/**
+ * Moves one of the `visible` scopes among the slots they hold in a complete order. Those scopes carry
+ * only the copies the user sees, so a filtered-out environment keeps its own order.
  */
 export function moveVisibleProjectScope(
-  all: ReadonlyArray<ProjectScope>,
+  order: readonly string[],
   visible: ReadonlyArray<ProjectScope>,
   key: string,
   to: number,
-  previous: readonly string[],
 ): readonly string[] {
   const from = visible.findIndex((scope) => scope.key === key);
-  if (from < 0 || from === to) return previous;
+  if (from < 0 || from === to) return order;
   const reordered = [...visible];
   const [moved] = reordered.splice(from, 1);
   reordered.splice(Math.max(0, Math.min(reordered.length, to)), 0, moved!);
-  const refKeys = (scope: ProjectScope) =>
-    scope.projectRefs.map((ref) => scopedProjectKey(ref.environmentId, ref.projectId));
   const visibleKeyByRef = new Map(
     visible.flatMap((scope) => refKeys(scope).map((ref) => [ref, scope.key] as const)),
   );
   const slots = new Set<string>();
   let index = 0;
-  return [...new Set([...previous, ...all.flatMap(refKeys), ...visible.flatMap(refKeys)])].flatMap(
-    (ref) => {
-      const scopeKey = visibleKeyByRef.get(ref);
-      if (scopeKey === undefined) return [ref];
-      // The copies of a project shown as one share the slot of the first.
-      if (slots.has(scopeKey)) return [];
-      slots.add(scopeKey);
-      return refKeys(reordered[index++]!);
-    },
-  );
+  return order.flatMap((ref) => {
+    const scopeKey = visibleKeyByRef.get(ref);
+    if (scopeKey === undefined) return [ref];
+    // The copies of a project shown as one share the slot of the first.
+    if (slots.has(scopeKey)) return [];
+    slots.add(scopeKey);
+    return refKeys(reordered[index++]!);
+  });
 }
