@@ -20,6 +20,17 @@ partagés. Les noms internes `@t3tools/*` restent compatibles.
   5 Hours » (`HIDDEN_WINDOW_IDS` dans `UsageLimitsPooled.tsx`). L’anneau du choix de
   modèle, les alertes et le widget les lisent toujours. Le sens « consommé » est
   la préférence T3 `usageLimitsShowUsed`, active par défaut dans T4.
+- Le build **66** est disponible dans **T4 Interne** depuis le 30 décembre 2026 à
+  11 h 18 (Paris). La ligne du titre montre « T4 » et les premiers projets en icônes :
+  un toucher filtre, un second rend la liste entière, « + » ouvre la pop-up des projets.
+  Un appui long y déplace un projet ; le même ordre vaut pour les icônes, la liste de
+  gauche et **Réglages → Projets**. L’écran de démarrage dit T4 et « Powered by Raobar ».
+  Duo déplié en portrait : quatre icônes, faute de largeur. Source `7bb94b8965`, tag
+  annoté `t4-mobile-build-66`. La recette sur iPhone Duo reste à faire.
+  [Livraison Xcode Cloud](docs/t4/xcode-cloud/README.md).
+- Le build **65** (30 décembre 2026, 10 h 45, source `1cc4be16b6`) en est la première
+  version. Sous un filtre d’environnement, déplacer un projet pouvait y changer l’ordre
+  d’un autre environnement ; corrigé dans le build 66.
 - Le build **64** est disponible dans **T4 Interne** depuis le 28 décembre 2026 à
   16 h 28 (Paris). Un fil ouvert dont le titre contient « agent » et un émoji reste
   listé sous tous les filtres d’âge ; **Hot** ne change pas. Source `e215a7341b`, tag
