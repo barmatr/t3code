@@ -22,7 +22,8 @@ export const layers = [
   { name: "orbits", width: 640, height: 270 },
   ...lights.map((_, index) => ({ name: "trail", width: 80, height: 4, index }) as const),
   ...lights.map((_, index) => ({ name: "light", width: 64, height: 64, index }) as const),
-  { name: "mark", width: 140, height: 108 },
+  // T4: the box also holds the "Powered by Raobar" line, so it stays centred on the letters.
+  { name: "mark", width: 300, height: 312 },
   { name: "spark", width: 128, height: 44 },
 ] as const;
 type Layer = (typeof layers)[number];

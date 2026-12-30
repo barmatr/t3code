@@ -9,7 +9,7 @@ import { WorkspaceSectionToolbar, useSectionHeaderCompose } from "./WorkspaceSec
 import { Toolbar } from "../../../components/ui/Toolbar";
 import { useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";
-import { use } from "react";
+import { use, useState } from "react";
 import { View, useWindowDimensions } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
 import { SafeAreaInsetsContext, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -29,6 +29,8 @@ import {
   useNativeLayoutMetrics,
 } from "../../../native/native-layout-metrics";
 import { HomeRouteScreen } from "../../home/HomeRouteScreen";
+import { ProjectSwitcher } from "../../home/ProjectSwitcher";
+import { useHomeProjectFilter } from "../../home/use-home-project-filter";
 import { WorkspaceConnectionTitle } from "../../home/WorkspaceConnectionTitle";
 import { useAdaptiveWorkspaceLayout } from "../AdaptiveWorkspaceLayout";
 import { IssuesScreen } from "../../issues/IssuesScreen";
@@ -38,6 +40,7 @@ import {
   useWorkspaceTabControls,
   useWorkspaceTabs,
 } from "./WorkspaceTabsContext";
+import { WorkspaceProjectTitle } from "./WorkspaceProjectTitle";
 import { WorkspaceToolbar } from "./WorkspaceToolbar";
 import {
   WORKSPACE_DOCK,
@@ -63,9 +66,11 @@ const releaseLaunchSplash = holdLaunchSplashForHomeRows();
 function WorkspaceRootTitle(props: {
   readonly columnWidth: number;
   readonly onOpenEnvironments: () => void;
+  readonly onOpenProjects: () => void;
 }) {
   const gt = useGT();
   const m = useMessages();
+  const projects = useHomeProjectFilter();
   const { state, settingsOpen } = useWorkspaceTabs()!;
   const maxWidth = Math.max(0, props.columnWidth - (use(HeaderItemsWidthContext) ?? 160));
   const enabled = useEnabledNavigationTabs();
@@ -74,6 +79,26 @@ function WorkspaceRootTitle(props: {
     : enabled.length
       ? m(TAB_TITLES[state.selectedTab])
       : gt({ context: "screen title when every navigation tab is hidden" })`Navigation`;
+  const accessibilityLabel = gt`${{ product: "T4 Mobile" }}, ${{ title: tabTitle }}`;
+  // Without a project yet, the title keeps room to spell out the connection status.
+  if (
+    !settingsOpen &&
+    enabled.length > 0 &&
+    state.selectedTab === "threads" &&
+    projects.scopes.length > 0
+  ) {
+    return (
+      <WorkspaceProjectTitle
+        width={maxWidth}
+        accessibilityLabel={accessibilityLabel}
+        scopes={projects.scopes}
+        selectedKey={projects.selectedProjectKey}
+        onSelect={projects.setSelectedProjectKey}
+        onOpenProjects={props.onOpenProjects}
+        onOpenEnvironments={props.onOpenEnvironments}
+      />
+    );
+  }
   return (
     <View style={{ width: maxWidth, minHeight: 32, justifyContent: "center" }}>
       <WorkspaceConnectionTitle
@@ -81,10 +106,7 @@ function WorkspaceRootTitle(props: {
           !settingsOpen && isSharedSlotTab(state.selectedTab) ? (
             <SharedSlotTitle tab={state.selectedTab} />
           ) : (
-            <CompactBrandTitle
-              accessibilityLabel={gt`${{ product: "T4 Mobile" }}, ${{ title: tabTitle }}`}
-              fit
-            />
+            <CompactBrandTitle accessibilityLabel={accessibilityLabel} fit />
           )
         }
         maxWidth={maxWidth}
@@ -115,6 +137,7 @@ function WorkspaceRootContent() {
       deviceType === "pad" ||
       (nativeMetrics !== null && nativeMetrics.verticalBarEdge !== "none"));
   const width = columnMetrics?.width ?? windowWidth;
+  const [projectsOpen, setProjectsOpen] = useState(false);
   const insets = useSafeAreaInsets();
   const keyboardHeight = useKeyboardState((keyboard) => keyboard.height);
   const workspace = useWorkspaceTabs()!;
@@ -127,6 +150,7 @@ function WorkspaceRootContent() {
     <WorkspaceRootTitle
       columnWidth={width}
       onOpenEnvironments={() => openSettings(navigation, "SettingsEnvironments")}
+      onOpenProjects={() => setProjectsOpen(true)}
     />
   );
   const tab = state.tabs[settingsOpen ? "settings" : state.selectedTab];
@@ -223,6 +247,7 @@ function WorkspaceRootContent() {
         ) : (
           <WorkspaceSectionToolbar showCompose={state.selectedTab !== "usage"} />
         )}
+        <ProjectSwitcher visible={projectsOpen} onClose={() => setProjectsOpen(false)} />
       </View>
     </WorkspaceTabsContext>
   );

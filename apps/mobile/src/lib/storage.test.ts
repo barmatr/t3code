@@ -156,6 +156,26 @@ describe("mobile connection storage", () => {
     }).pipe(Effect.provide(PreferencesLayer)),
   );
 
+  it.effect(
+    "reads the project order back after a relaunch, with the hidden projects untouched",
+    () =>
+      Effect.gen(function* () {
+        const hiddenProjectKeys = ["env:hidden"];
+        const projectPickerOrder = ["env:c", "env:hidden", "offline:z", "env:a"];
+        mocks.setPreferencesJson(
+          JSON.stringify({
+            hiddenProjectKeys,
+            projectPickerOrder: ["env:a", "env:hidden", "offline:z", "env:c"],
+          }),
+          10,
+        );
+        yield* savePreferencesPatch({ projectPickerOrder }).pipe(Effect.provide(PreferencesLayer));
+        // A second store has nothing in memory: it reads what the first one wrote.
+        const relaunched = yield* loadPreferences.pipe(Effect.provide(PreferencesLayer));
+        expect(relaunched).toEqual({ hiddenProjectKeys, projectPickerOrder });
+      }),
+  );
+
   it.effect("keeps the local voice experiment off in existing preferences", () =>
     Effect.gen(function* () {
       mocks.setPreferencesJson(JSON.stringify({ baseFontSize: 17 }), 10);

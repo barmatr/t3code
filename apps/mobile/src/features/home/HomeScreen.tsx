@@ -1154,10 +1154,6 @@ export function HomeScreen(props: HomeScreenProps) {
     <ThreadListFilters
       gutter={sidebarSurface ? 8 : 0}
       environments={props.environments}
-      projects={pickerScopes.map((scope) => ({
-        key: scope.key,
-        label: scope.title,
-      }))}
       selectedEnvironmentId={props.selectedEnvironmentId}
       selectedProjectKey={props.selectedProjectKey}
       hot={props.hot}

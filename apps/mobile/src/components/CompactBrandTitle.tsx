@@ -12,7 +12,6 @@ import { resolveMobileStageLabel } from "../lib/mobileBranding";
 import { useAndroidControlSizing } from "./ui/useAndroidControlSizing";
 
 const BRAND_MAX_FONT_SCALE = 1.4;
-const WORDMARK_SUFFIX = "Code";
 
 export function brandTitleOffset(): number {
   if (Platform.OS !== "ios") return 0;
@@ -25,6 +24,7 @@ export function CompactBrandTitle(
     readonly accessibilityLabel?: string;
     /** Fills the row and hides the stage badge when the full title does not fit. */
     readonly fit?: boolean;
+    readonly hideStage?: boolean;
     readonly continuousFire?: boolean | undefined;
   } = {},
 ) {
@@ -38,6 +38,7 @@ export function CompactBrandTitle(
   const [brandSize, setBrandSize] = useState({ width: 0, height: 0 });
   const showStage =
     stageLabel !== null &&
+    !props.hideStage &&
     (!props.fit || availableWidth === null || fullWidth === null || fullWidth <= availableWidth);
 
   const title = (
@@ -60,16 +61,7 @@ export function CompactBrandTitle(
         props.fit && { flexShrink: 0 },
       ]}
     >
-      <T3Wordmark colorClassName="accent-icon" height={Math.round(15 * scale)} />
-      {/* A logo beside a fixed-size wordmark: it may grow with Dynamic Type, not crowd the bar. */}
-      <Text
-        allowFontScaling={props.allowFontScaling}
-        maxFontSizeMultiplier={BRAND_MAX_FONT_SCALE}
-        className="font-t3-medium text-foreground-muted"
-        style={{ fontSize: 21 * scale, letterSpacing: -0.5 * scale }}
-      >
-        {WORDMARK_SUFFIX}
-      </Text>
+      <T3Wordmark colorClassName="accent-icon" height={Math.round(17 * scale)} />
       {showStage ? (
         <View
           className={

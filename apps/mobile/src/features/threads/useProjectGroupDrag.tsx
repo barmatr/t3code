@@ -1,8 +1,5 @@
-import { useAtomValue } from "@effect/atom-react";
 import type { LegendListRef } from "@legendapp/list/react-native";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Haptics from "expo-haptics";
-import { useMessages } from "gt-react-native";
 import {
   useEffect,
   useEffectEvent,
@@ -21,19 +18,13 @@ import Reanimated, {
   withTiming,
 } from "react-native-reanimated";
 
-import { useProjects } from "../../state/entities";
-import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
-import { useMobileProjectGroupingSettings } from "../../state/project-grouping";
-import { useProjectPickerScopes } from "../../state/project-visibility";
-import { moveVisibleProjectScope } from "../../state/project-visibility.logic";
-import { useAtomCommand } from "../../state/use-atom-command";
-import { buildHomeProjectScopes } from "../home/homeThreadList";
 import {
   projectDragDestination,
   projectDragGroups,
   projectDragOffset,
   type ProjectDragGroup,
 } from "./project-group-drag.logic";
+import { useMoveProject } from "./use-move-project";
 
 type Item = { readonly key: string; readonly type: string };
 interface Drag<ItemT> {
@@ -56,22 +47,8 @@ export function useProjectGroupDrag<ItemT extends Item>(
   disabled = false,
   topInset = 0,
 ) {
-  const projects = useProjects();
-  const grouping = useMobileProjectGroupingSettings();
-  const messages = useMessages();
-  const scopes = useProjectPickerScopes(
-    buildHomeProjectScopes(
-      {
-        projects,
-        environmentId: null,
-        projectGroupingMode: grouping.sidebarProjectGroupingMode,
-      },
-      messages,
-    ),
-  );
-  const preferences = useAtomValue(mobilePreferencesAtom);
-  const save = useAtomCommand(saveMobilePreferences);
-  const ready = AsyncResult.isSuccess(preferences) && !preferences.waiting && !disabled;
+  const projectOrder = useMoveProject();
+  const ready = projectOrder.ready && !disabled;
   const containerRef = useRef<ComponentRef<typeof View>>(null);
   const [viewportHeight, setViewportHeight] = useState(800);
   const viewport = useRef({ top: 0, height: 0 });
@@ -81,17 +58,11 @@ export function useProjectGroupDrag<ItemT extends Item>(
   const overlayStyle = useAnimatedStyle(() => ({ transform: [{ translateY: overlayY.value }] }));
   const headers = items.filter((item) => item.type === "list-project-header");
   const commit = (keys: readonly string[], key: string, to: number) =>
-    save({
-      transform: (current) => ({
-        projectPickerOrder: moveVisibleProjectScope(
-          scopes,
-          keys.map((key) => key.slice("list-project:".length)),
-          key.slice("list-project:".length),
-          to,
-          current.projectPickerOrder ?? [],
-        ),
-      }),
-    });
+    projectOrder.move(
+      keys.map((key) => key.slice("list-project:".length)),
+      key.slice("list-project:".length),
+      to,
+    );
   const update = useEffectEvent((translation: number, fingerY: number) => {
     const current = active.current;
     const state = listRef.current?.getState();

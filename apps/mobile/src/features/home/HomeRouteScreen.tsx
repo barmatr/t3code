@@ -1,14 +1,12 @@
-import { useAtomValue } from "@effect/atom-react";
 import { uuidv4 } from "../../lib/uuid";
 import { use, useEffect } from "react";
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
 import { useNavigation } from "@react-navigation/native";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { Keyboard, Platform, View } from "react-native";
 import { useGT, useMessages } from "gt-react-native";
 
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import { resolveScratchProjectScopeKey } from "@t3tools/client-runtime/state/project-grouping";
 import {
   enterThreadSelection,
   exitThreadSelection,
@@ -17,9 +15,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-selection";
 import { useRememberThreadSearch } from "./useThreadSearchHistory";
 
-import { useProjects } from "../../state/entities";
 import { readNewThreadProject } from "../../state/new-thread-project";
-import { threadListEnvironmentsAtom } from "../../state/presentation";
 import {
   searchThreadShellsAtom,
   steadyNavigationThreadShellsAtom,
@@ -33,13 +29,12 @@ import {
 } from "../layout/AdaptiveWorkspaceLayout";
 import { reviewPrompt } from "../app-store/reviewPrompt";
 import { HomeScreen } from "./HomeScreen";
-import { useHomeListOptions } from "./home-list-options";
 import {
   runWhenHomeCovered,
   useAtomValueWhileVisible,
   useHomeRouteVisible,
 } from "./home-route-visibility";
-import { buildHomeProjectScopes } from "./homeThreadList";
+import { useHomeProjectFilter } from "./use-home-project-filter";
 import { usePendingTaskListActions } from "./usePendingTaskListActions";
 import { useThreadListActions } from "./useThreadListActions";
 import {
@@ -51,15 +46,13 @@ import { useSelectWorkspaceTab } from "../layout/workspace/useSelectWorkspaceTab
 import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 import { WorkspaceListEmptyDetail } from "../layout/workspace/WorkspaceListEmptyDetail";
 import { WorkspaceListHeader } from "../layout/workspace/WorkspaceListHeader";
-import { buildHomeListFilterMenuItems, homeListFilterEnvironments } from "./home-list-filter-menu";
+import { buildHomeListFilterMenuItems } from "./home-list-filter-menu";
 import {
   DIRECTION_PROJECTS,
   isHomeTabProject,
   resolveAgentsProject,
   type DirectionTab,
 } from "./agents-project";
-import { scopedProjectKey } from "../../lib/scopedEntities";
-import { useHiddenProjectKeys, useProjectPickerScopes } from "../../state/project-visibility";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { ThreadListFlameContext } from "../threads/thread-temperature-marker";
@@ -77,16 +70,22 @@ export function HomeRouteScreen(props: {
   const { layout, setPrimarySidebarSearchQuery, startNewTask } = useAdaptiveWorkspaceLayout();
   const { primarySidebarSearchQuery } = useWorkspacePaneState();
   const selectDetail = useSelectWorkspaceDetail();
-  const allProjects = useProjects();
-  const hiddenProjectKeys = useHiddenProjectKeys();
+  const {
+    options: listOptions,
+    allProjects,
+    projects,
+    environments,
+    scopes,
+    selectedEnvironmentId,
+    selectedProjectKey,
+    projectGroupingMode,
+    setSelectedEnvironmentId,
+    setSelectedProjectKey,
+    setSelectedAge,
+    setHot,
+    setAgentsHot,
+  } = useHomeProjectFilter(props.direction);
   const agentsProject = resolveAgentsProject(allProjects, props.direction);
-  const projects = allProjects.filter(
-    (project) =>
-      isHomeTabProject(
-        { environmentId: project.environmentId, projectId: project.id },
-        props.direction,
-      ) && !hiddenProjectKeys.has(scopedProjectKey(project.environmentId, project.id)),
-  );
   // Stop rebuilding the streaming thread list while Thread covers Home.
   const visible = useHomeRouteVisible();
   // Split views keep the thread open beside the list, so nothing marks the end of reading it.
@@ -115,7 +114,7 @@ export function HomeRouteScreen(props: {
       visible,
     ),
   ).filter((thread) => isHomeTabProject(thread, props.direction));
-  const { environments: workspaceEnvironments, state: catalogState } = useWorkspaceState();
+  const { state: catalogState } = useWorkspaceState();
   const navigation = useNavigation();
   const selectTab = useSelectWorkspaceTab();
   const workspace = useWorkspaceTabControls();
@@ -172,60 +171,10 @@ export function HomeRouteScreen(props: {
   );
   const { openPendingTask, confirmDeletePendingTask } =
     usePendingTaskListActions(selectThreadRoute);
-  const machines = useAtomValue(
-    threadListEnvironmentsAtom,
-    (state) => state.machineByEnvironmentId,
-  );
-  const environments = homeListFilterEnvironments(workspaceEnvironments, machines).filter(
-    (environment) => !agents || environment.environmentId === directionProject.environmentId,
-  );
-  const availableEnvironmentIds = useMemo(
-    () => new Set(environments.map((environment) => environment.environmentId)),
-    [environments],
-  );
-  const {
-    options: listOptions,
-    setSelectedEnvironmentId,
-    setSelectedProjectKey,
-    setSelectedAge,
-    setHot,
-    setAgentsHot,
-  } = useHomeListOptions(availableEnvironmentIds);
   const hot = agents ? listOptions.agentsHot : listOptions.hot;
   const onHotChange = agents ? setAgentsHot : setHot;
-  const selectedEnvironmentId = agents
-    ? directionProject.environmentId
-    : listOptions.selectedEnvironmentId;
-  const projectGroupingMode = agents ? "separate" : listOptions.projectGroupingMode;
   const selectedAge = agents ? "all" : listOptions.selectedAge;
-  // A legacy per-environment scratch key resolves here on every render; the stored
-  // value is only rewritten when the user picks a filter.
-  const resolvedProjectKey = resolveScratchProjectScopeKey(
-    listOptions.selectedProjectKey,
-    projects,
-    {
-      sidebarProjectGroupingMode: listOptions.projectGroupingMode,
-      sidebarProjectGroupingOverrides: {},
-    },
-  );
-  const projectFilterOptions = useProjectPickerScopes(
-    buildHomeProjectScopes(
-      {
-        projects,
-        environmentId: selectedEnvironmentId,
-        projectGroupingMode,
-      },
-      m,
-    ),
-  ).map((scope) => ({
-    key: scope.key,
-    label: scope.title,
-  }));
-  const selectedProjectKey = agents
-    ? scopedProjectKey(directionProject.environmentId, directionProject.projectId)
-    : projectFilterOptions.some((project) => project.key === resolvedProjectKey)
-      ? resolvedProjectKey
-      : null;
+  const projectFilterOptions = scopes.map((scope) => ({ key: scope.key, label: scope.title }));
   const selectionResetKey = `${selectedEnvironmentId ?? "all"}:${selectedProjectKey ?? "all"}:${selectedAge}:${hot}:${searchQuery.trim()}`;
   const [lastSelectionResetKey, setLastSelectionResetKey] = useState(selectionResetKey);
   const resetSelection = lastSelectionResetKey !== selectionResetKey;

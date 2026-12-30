@@ -9,10 +9,7 @@ import { Chip } from "../../components/ui/Chip";
 import { ListFilterMenu } from "../layout/workspace/ListFilterMenu";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import type {
-  HomeListFilterMenuEnvironment,
-  HomeListFilterMenuProject,
-} from "./home-list-filter-menu";
+import type { HomeListFilterMenuEnvironment } from "./home-list-filter-menu";
 import {
   isThreadAge,
   threadAgeOption,
@@ -20,9 +17,12 @@ import {
   type ThreadAge,
 } from "../../lib/thread-age";
 
+function shortEnvironmentLabel(label: string) {
+  return Array.from(label.trim()).slice(0, 3).join("").trim();
+}
+
 export function ThreadListFilters(props: {
   readonly environments: ReadonlyArray<HomeListFilterMenuEnvironment>;
-  readonly projects: ReadonlyArray<HomeListFilterMenuProject>;
   readonly selectedEnvironmentId: EnvironmentId | null;
   readonly selectedProjectKey: string | null;
   readonly selectedAge: ThreadAge;
@@ -42,9 +42,6 @@ export function ThreadListFilters(props: {
   const selectedEnvironment = props.environments.find(
     (environment) => environment.environmentId === props.selectedEnvironmentId,
   );
-  const selectedProject = props.projects.find(
-    (project) => project.key === props.selectedProjectKey,
-  );
   return (
     <View className="flex-row items-start" style={{ marginHorizontal: -props.gutter }}>
       <ScrollView
@@ -54,8 +51,9 @@ export function ThreadListFilters(props: {
         contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 2, paddingBottom: 10, gap: 8 }}
       >
         <ListFilterMenu
-          label={selectedEnvironment?.label ?? gt`All env`}
-          selectionIcon={selectedEnvironment?.icon}
+          // Three letters and the machine's icon; the menu keeps the full names.
+          label={shortEnvironmentLabel(selectedEnvironment?.label ?? gt`All env`)}
+          selectionIcon={selectedEnvironment?.icon ?? "square.grid.2x2"}
           accessibilityLabel={gt`Filter threads by environment`}
           active={selectedEnvironment !== undefined}
           actions={[
@@ -81,32 +79,6 @@ export function ThreadListFilters(props: {
                 (candidate) => JSON.stringify(candidate.environmentId) === id,
               );
               if (environment) props.onEnvironmentChange(environment.environmentId);
-            }
-          }}
-        />
-        <ListFilterMenu
-          label={selectedProject?.label ?? gt`All projects`}
-          accessibilityLabel={gt`Filter threads by project`}
-          active={selectedProject !== undefined}
-          actions={[
-            {
-              id: "all",
-              title: gt`All projects`,
-              state: props.selectedProjectKey === null ? "on" : "off",
-            },
-            ...props.projects.map((project) => ({
-              id: JSON.stringify(project.key),
-              title: project.label,
-              state: project.key === props.selectedProjectKey ? ("on" as const) : ("off" as const),
-            })),
-          ]}
-          onSelect={(id) => {
-            if (id === "all") props.onProjectChange(null);
-            else {
-              const project = props.projects.find(
-                (candidate) => JSON.stringify(candidate.key) === id,
-              );
-              if (project) props.onProjectChange(project.key);
             }
           }}
         />

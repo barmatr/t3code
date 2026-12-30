@@ -62,6 +62,10 @@ export function WorkspaceConnectionStatusProvider(props: { readonly children: Re
   return <ConnectionStatusContext value={status}>{props.children}</ConnectionStatusContext>;
 }
 
+export function useWorkspaceConnectionStatus() {
+  return use(ConnectionStatusContext);
+}
+
 /** Native-driver animation blanks views re-hosted in RNSScreenStackHeaderSubview; use the JS style path. */
 function StatusFadeIn(props: {
   readonly children: ReactNode;

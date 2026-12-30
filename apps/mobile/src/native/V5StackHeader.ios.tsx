@@ -24,9 +24,9 @@ import {
   type HeaderBarButtonSearchBarPlacementItem,
 } from "react-native-screens";
 
-// UIKit's bar margins, and the width of a glass bar button.
-const BAR_MARGINS = 32;
-const BAR_BUTTON_WIDTH = 44;
+// UIKit's bar margins at their widest, and a glass bar button with the space before it.
+const BAR_MARGINS = 40;
+const BAR_BUTTON_WIDTH = 56;
 
 type HeaderItem = NonNullable<NonNullable<StackHeaderConfigProps["ios"]>["leadingItems"]>[number];
 type ToolbarItem =
