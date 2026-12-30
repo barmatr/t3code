@@ -67,60 +67,38 @@ export function moveProjectScope(
   return [...keys, ...previous.filter((key) => !known.has(key))];
 }
 
+/**
+ * Moves one of the `visible` scopes among the slots they hold in the saved order. Those scopes carry
+ * only the copies the user sees, so a filtered-out environment keeps its own order. `all` seeds the
+ * projects that were never ordered.
+ */
 export function moveVisibleProjectScope(
-  scopes: ReadonlyArray<ProjectScope>,
-  visibleKeys: readonly string[],
+  all: ReadonlyArray<ProjectScope>,
+  visible: ReadonlyArray<ProjectScope>,
   key: string,
   to: number,
   previous: readonly string[],
 ): readonly string[] {
-  const byKey = new Map(scopes.map((scope) => [scope.key, scope]));
-  const visible = visibleKeys.flatMap((key) => {
-    const scope = byKey.get(key);
-    return scope ? [scope] : [];
-  });
   const from = visible.findIndex((scope) => scope.key === key);
   if (from < 0 || from === to) return previous;
   const reordered = [...visible];
   const [moved] = reordered.splice(from, 1);
   reordered.splice(Math.max(0, Math.min(reordered.length, to)), 0, moved!);
-  const movingKeys = new Set(visible.map((scope) => scope.key));
-  const scopeByRef = new Map(
-    scopes.flatMap((scope) =>
-      scope.projectRefs.map(
-        (ref) => [scopedProjectKey(ref.environmentId, ref.projectId), scope] as const,
-      ),
-    ),
+  const refKeys = (scope: ProjectScope) =>
+    scope.projectRefs.map((ref) => scopedProjectKey(ref.environmentId, ref.projectId));
+  const visibleKeyByRef = new Map(
+    visible.flatMap((scope) => refKeys(scope).map((ref) => [ref, scope.key] as const)),
   );
-  const complete: { key: string; refs: readonly string[] }[] = [];
-  const seen = new Set<string>();
-  for (const ref of previous) {
-    const scope = scopeByRef.get(ref);
-    const scopeKey = scope?.key ?? ref;
-    if (seen.has(scopeKey)) continue;
-    seen.add(scopeKey);
-    complete.push({
-      key: scopeKey,
-      refs: scope
-        ? scope.projectRefs.map((ref) => scopedProjectKey(ref.environmentId, ref.projectId))
-        : [ref],
-    });
-  }
-  for (const scope of scopes) {
-    if (seen.has(scope.key)) continue;
-    seen.add(scope.key);
-    complete.push({
-      key: scope.key,
-      refs: scope.projectRefs.map((ref) => scopedProjectKey(ref.environmentId, ref.projectId)),
-    });
-  }
+  const slots = new Set<string>();
   let index = 0;
-  // Slots belong to project groups, which may contain several environment copies.
-  return complete.flatMap((scope) =>
-    movingKeys.has(scope.key)
-      ? reordered[index++]!.projectRefs.map((ref) =>
-          scopedProjectKey(ref.environmentId, ref.projectId),
-        )
-      : scope.refs,
+  return [...new Set([...previous, ...all.flatMap(refKeys), ...visible.flatMap(refKeys)])].flatMap(
+    (ref) => {
+      const scopeKey = visibleKeyByRef.get(ref);
+      if (scopeKey === undefined) return [ref];
+      // The copies of a project shown as one share the slot of the first.
+      if (slots.has(scopeKey)) return [];
+      slots.add(scopeKey);
+      return refKeys(reordered[index++]!);
+    },
   );
 }

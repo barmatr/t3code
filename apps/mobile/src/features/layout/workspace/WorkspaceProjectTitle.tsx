@@ -5,7 +5,11 @@ import { CompactBrandTitle } from "../../../components/CompactBrandTitle";
 import { AppActivityIndicator } from "../../../components/ui/AppActivityIndicator";
 import { SymbolView } from "../../../components/ui/AppSymbol";
 import type { HomeProjectScope } from "../../home/homeThreadList";
-import { projectStripLayout, PROJECT_STRIP_BRAND_WIDTH } from "../../home/project-switcher.logic";
+import {
+  projectOutsideStrip,
+  projectStripLayout,
+  PROJECT_STRIP_BRAND_WIDTH,
+} from "../../home/project-switcher.logic";
 import { ProjectScopeIcon, SWITCHER_ACCENT } from "../../home/ProjectSwitcher";
 import { useWorkspaceConnectionStatus } from "../../home/WorkspaceConnectionTitle";
 
@@ -27,7 +31,7 @@ export function WorkspaceProjectTitle(props: {
     count: props.scopes.length,
   });
   const shown = props.scopes.slice(0, visible);
-  const outside = props.scopes.slice(visible).find((scope) => scope.key === props.selectedKey);
+  const outside = projectOutsideStrip(props.scopes, visible, props.selectedKey);
   // Neighbouring touch areas meet halfway between the icons.
   const cell = { width: icon + gap, height: TOUCH_HEIGHT };
   return (

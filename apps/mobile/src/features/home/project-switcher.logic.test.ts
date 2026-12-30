@@ -11,6 +11,7 @@ import {
   projectGridLayout,
   projectGridShift,
   projectGridSlot,
+  projectOutsideStrip,
   projectStripLayout,
   PROJECT_STRIP_BRAND_GAP,
   PROJECT_STRIP_BRAND_WIDTH,
@@ -29,7 +30,8 @@ const usedWidth = (layout: ReturnType<typeof projectStripLayout>) =>
 describe("projectStripLayout", () => {
   it.each([
     ["Duo unfolded, landscape (359)", titleWidth(359, 1), 5],
-    ["Duo unfolded, portrait overlay (350)", titleWidth(350, 1), 5],
+    // Search sits beside hot there, so the bar holds one project less.
+    ["Duo unfolded, portrait overlay (350)", titleWidth(350, 2), 4],
     ["Duo unfolded, widened list (440)", titleWidth(440, 1), 6],
     ["Duo folded (466)", titleWidth(466, 3, 8), 5],
     ["phone (402)", titleWidth(402, 2), 5],
@@ -51,6 +53,16 @@ describe("projectStripLayout", () => {
     const layout = projectStripLayout({ width, count: 12 });
     expect(layout.icon).toBe(30);
     expect(width - usedWidth(layout)).toBeLessThan(1);
+  });
+
+  it("puts a chosen project the line does not show in place of the plus", () => {
+    const scopes = ["a", "b", "c", "d", "e", "f"].map((key) => ({ key }));
+    const portrait = projectStripLayout({ width: titleWidth(350, 2), count: scopes.length });
+    expect(projectOutsideStrip(scopes, portrait.visible, "e")).toEqual({ key: "e" });
+    expect(projectOutsideStrip(scopes, portrait.visible, "d")).toBeUndefined();
+    expect(projectOutsideStrip(scopes, portrait.visible, null)).toBeUndefined();
+    const landscape = projectStripLayout({ width: titleWidth(359, 1), count: scopes.length });
+    expect(projectOutsideStrip(scopes, landscape.visible, "e")).toBeUndefined();
   });
 
   it("shows every project when there are fewer than five", () => {
@@ -111,13 +123,7 @@ describe("moving a card", () => {
       key: `p${index}`,
       projectRefs: [{ environmentId, projectId: ProjectId.make(`p${index}`) }],
     }));
-    const order = moveVisibleProjectScope(
-      scopes,
-      scopes.map((scope) => scope.key),
-      "p9",
-      0,
-      [],
-    );
+    const order = moveVisibleProjectScope(scopes, scopes, "p9", 0, []);
     // Read back as after a relaunch, from the saved preference alone.
     const saved = JSON.parse(JSON.stringify(order)) as string[];
     const { visible } = projectStripLayout({ width: titleWidth(359, 1), count: 10 });
@@ -182,13 +188,21 @@ describe("moving a card under an environment filter", () => {
           projectGroupingMode,
         }),
         saved,
-      ).map((scope) => scope.key);
+      );
       expect(shown).toHaveLength(3);
-      const next = moveVisibleProjectScope(all, shown, shown[2]!, 0, saved);
+      const next = moveVisibleProjectScope(all, shown, shown[2]!.key, 0, saved);
       expect(next).not.toEqual(saved);
       expect([...next].sort()).toEqual([...saved].sort());
       const untouched = ["local:l1", "remote:hidden", "local:l2", "offline:z"];
       expect(next.filter((key) => untouched.includes(key))).toEqual(untouched);
+      // A repository open in both environments keeps its place in the one that is filtered out.
+      const elsewhere = (order: readonly string[]) =>
+        orderProjectScopes(
+          buildHomeProjectScopes({ projects, environmentId: local, projectGroupingMode }),
+          order,
+        ).map((scope) => scope.title);
+      expect(elsewhere(saved)).toEqual(["l1", "shared", "l2"]);
+      expect(elsewhere(next)).toEqual(elsewhere(saved));
       expect(next.filter((key) => /remote:(r|s)/.test(key))).toEqual([
         "remote:r2",
         "remote:r1",

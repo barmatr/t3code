@@ -1,27 +1,21 @@
 import { useAtomValue } from "@effect/atom-react";
+import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useMessages } from "gt-react-native";
 
-import { useProjects } from "../../state/entities";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
-import { useMobileProjectGroupingSettings } from "../../state/project-grouping";
-import { useProjectPickerScopes } from "../../state/project-visibility";
 import { moveVisibleProjectScope } from "../../state/project-visibility.logic";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { buildHomeProjectScopes } from "../home/homeThreadList";
+import { useHomeProjectFilter } from "../home/use-home-project-filter";
 
 /** Moves one of the shown projects in the saved order; hidden and filtered ones keep their place. */
 export function useMoveProject() {
-  const projects = useProjects();
-  const grouping = useMobileProjectGroupingSettings();
   const messages = useMessages();
-  const scopes = useProjectPickerScopes(
+  const { allProjects, scopes, projectGroupingMode } = useHomeProjectFilter();
+  const all = pickableProjectGroups(
     buildHomeProjectScopes(
-      {
-        projects,
-        environmentId: null,
-        projectGroupingMode: grouping.sidebarProjectGroupingMode,
-      },
+      { projects: allProjects, environmentId: null, projectGroupingMode },
       messages,
     ),
   );
@@ -29,17 +23,21 @@ export function useMoveProject() {
   const save = useAtomCommand(saveMobilePreferences);
   return {
     ready: AsyncResult.isSuccess(preferences) && !preferences.waiting,
-    move: (visibleKeys: readonly string[], key: string, to: number) =>
-      save({
+    move: (visibleKeys: readonly string[], key: string, to: number) => {
+      const visible = visibleKeys.flatMap(
+        (visibleKey) => scopes.find((scope) => scope.key === visibleKey) ?? [],
+      );
+      return save({
         transform: (current) => ({
           projectPickerOrder: moveVisibleProjectScope(
-            scopes,
-            visibleKeys,
+            all,
+            visible,
             key,
             to,
             current.projectPickerOrder ?? [],
           ),
         }),
-      }),
+      });
+    },
   };
 }

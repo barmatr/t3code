@@ -80,13 +80,7 @@ function WorkspaceRootTitle(props: {
       ? m(TAB_TITLES[state.selectedTab])
       : gt({ context: "screen title when every navigation tab is hidden" })`Navigation`;
   const accessibilityLabel = gt`${{ product: "T4 Mobile" }}, ${{ title: tabTitle }}`;
-  // Without a project yet, the title keeps room to spell out the connection status.
-  if (
-    !settingsOpen &&
-    enabled.length > 0 &&
-    state.selectedTab === "threads" &&
-    projects.scopes.length > 0
-  ) {
+  if (!settingsOpen && enabled.length > 0 && state.selectedTab === "threads") {
     return (
       <WorkspaceProjectTitle
         width={maxWidth}

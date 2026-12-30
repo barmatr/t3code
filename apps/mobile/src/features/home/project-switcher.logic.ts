@@ -34,6 +34,15 @@ export function projectStripLayout(input: { readonly width: number; readonly cou
   return { visible: slots - 1, icon, gap };
 }
 
+/** The chosen project when the title line does not show it: its icon then replaces the "+". */
+export function projectOutsideStrip<T extends { readonly key: string }>(
+  scopes: ReadonlyArray<T>,
+  visible: number,
+  selectedKey: string | null,
+): T | undefined {
+  return scopes.slice(visible).find((scope) => scope.key === selectedKey);
+}
+
 export interface ProjectGrid {
   readonly columns: number;
   readonly cardWidth: number;
@@ -146,6 +155,22 @@ function countedStatus(thread: CountedThread, now: string): keyof ThreadCounts |
     wokeAt !== null &&
     (!thread.lastVisitedAt || Date.parse(thread.lastVisitedAt) < Date.parse(wokeAt));
   return !woke && hasUnseenCompletion(thread) ? "done" : null;
+}
+
+export function threadsInProjects<
+  T extends Pick<EnvironmentThreadShell, "environmentId" | "projectId">,
+>(
+  threads: ReadonlyArray<T>,
+  scopes: ReadonlyArray<{ readonly projectRefs: ReadonlyArray<ScopedProjectRef> }>,
+): ReadonlyArray<T> {
+  const projects = new Set(
+    scopes.flatMap((scope) =>
+      scope.projectRefs.map((ref) => scopedProjectKey(ref.environmentId, ref.projectId)),
+    ),
+  );
+  return threads.filter((thread) =>
+    projects.has(scopedProjectKey(thread.environmentId, thread.projectId)),
+  );
 }
 
 export function countProjectThreads(

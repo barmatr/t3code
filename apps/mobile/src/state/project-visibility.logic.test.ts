@@ -56,23 +56,23 @@ it.each(["repo:a", "local:a"])(
 
 it("reorders visible groups without moving hidden or disconnected project slots", () => {
   const initial = ["local:a", "remote:a", "local:b", "offline:z", "local:c"];
-  const order = moveVisibleProjectScope([a, b, c], [a.key, c.key], c.key, 0, initial);
+  const order = moveVisibleProjectScope([a, b, c], [a, c], c.key, 0, initial);
   expect(order).toEqual(["local:c", "local:b", "offline:z", "local:a", "remote:a"]);
   expect(orderProjectScopes([a, b, c], order)).toEqual([c, b, a]);
   // Single-project groups keep both their scope index and stored slot when filtered out.
   const localA = { ...a, projectRefs: [a.projectRefs[0]!] };
   const hidden = ["local:a", "local:b", "offline:z", "local:c"];
-  const moved = moveVisibleProjectScope([localA, b, c], [localA.key, c.key], c.key, 0, hidden);
+  const moved = moveVisibleProjectScope([localA, b, c], [localA, c], c.key, 0, hidden);
   expect(moved).toEqual(["local:c", "local:b", "offline:z", "local:a"]);
   expect(orderProjectScopes([localA, b, c], moved)).toEqual([c, b, localA]);
-  expect(
-    moveVisibleProjectScope([localA, b, c], [c.key, localA.key], localA.key, 0, moved),
-  ).toEqual(hidden);
-  expect(moveVisibleProjectScope([localA, b, c], [localA.key, c.key], c.key, 0, [])).toEqual([
+  expect(moveVisibleProjectScope([localA, b, c], [c, localA], localA.key, 0, moved)).toEqual(
+    hidden,
+  );
+  expect(moveVisibleProjectScope([localA, b, c], [localA, c], c.key, 0, [])).toEqual([
     "local:c",
     "local:b",
     "local:a",
   ]);
-  expect(moveVisibleProjectScope([a, b], [a.key], "missing", 0, initial)).toBe(initial);
-  expect(moveVisibleProjectScope([a, b], [a.key], a.key, 0, initial)).toBe(initial);
+  expect(moveVisibleProjectScope([a, b], [a], "missing", 0, initial)).toBe(initial);
+  expect(moveVisibleProjectScope([a, b], [a], a.key, 0, initial)).toBe(initial);
 });

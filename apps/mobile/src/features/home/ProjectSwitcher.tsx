@@ -3,7 +3,7 @@ import { memberIconFallbacks } from "@t3tools/client-runtime/state/project-group
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { useGT } from "gt-react-native";
-import { useEffect, useEffectEvent, useRef, useState, type ComponentRef } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ComponentRef } from "react";
 import { Modal, Pressable, ScrollView, View } from "react-native";
 import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
 import Reanimated, {
@@ -34,6 +34,7 @@ import {
   projectGridShift,
   projectGridSlot,
   sumThreadCounts,
+  threadsInProjects,
   type ProjectGrid,
   type ThreadCounts,
 } from "./project-switcher.logic";
@@ -137,7 +138,11 @@ function SwitcherPanel(props: {
 }) {
   const gt = useGT();
   const { scopes, selectedProjectKey, setSelectedProjectKey } = useHomeProjectFilter();
-  const threads = useThreadInputMarkers(useAtomValue(searchThreadShellsAtom));
+  const allThreads = useAtomValue(searchThreadShellsAtom);
+  // Reading the markers can load a thread's history, so only the shown projects ask for theirs.
+  const threads = useThreadInputMarkers(
+    useMemo(() => threadsInProjects(allThreads, scopes), [allThreads, scopes]),
+  );
   const [openedAt] = useState(() => new Date().toISOString());
   const counts = countProjectThreads(threads, scopes, openedAt);
   const total = sumThreadCounts(counts.values());
@@ -290,14 +295,17 @@ function ProjectCards(props: {
   const gt = useGT();
   const { grid } = props;
   const { ready, move } = useMoveProject();
-  // A drop shows at once; the saved order reaches `scopes` a moment later.
-  const [dropped, setDropped] = useState<readonly string[]>([]);
-  const rank = (scope: HomeProjectScope) => {
-    const index = dropped.indexOf(scope.key);
-    return index < 0 ? dropped.length : index;
-  };
+  // A drop shows at once and holds only until the official order changes: when the save lands, or
+  // when an environment brings its projects back.
+  const official = props.scopes.map((scope) => scope.key).join("\n");
+  const [dropped, setDropped] = useState<{
+    readonly official: string;
+    readonly keys: readonly string[];
+  } | null>(null);
   const scopes =
-    dropped.length === 0 ? props.scopes : [...props.scopes].sort((a, b) => rank(a) - rank(b));
+    dropped?.official === official
+      ? [...props.scopes].sort((a, b) => dropped.keys.indexOf(a.key) - dropped.keys.indexOf(b.key))
+      : props.scopes;
   const keys = scopes.map((scope) => scope.key);
 
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -341,7 +349,7 @@ function ProjectCards(props: {
     if (!current || cancelled || current.from === current.to) return;
     const next = keys.filter((key) => key !== current.key);
     next.splice(current.to, 0, current.key);
-    setDropped(next);
+    setDropped({ official, keys: next });
     void move(keys, current.key, current.to);
   };
   const dragging = drag !== null;
