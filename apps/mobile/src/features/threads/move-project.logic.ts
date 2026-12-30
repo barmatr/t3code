@@ -1,5 +1,4 @@
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { pickableProjectGroups } from "@t3tools/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 
 import {
@@ -21,24 +20,30 @@ export function moveShownProject(input: {
   readonly to: number;
   readonly previous: readonly string[];
 }): readonly string[] {
-  const { projects, projectGroupingMode } = input;
-  const scopesOf = (from: typeof projects, environmentId: EnvironmentId | null) =>
-    pickableProjectGroups(
-      buildHomeProjectScopes({ projects: from, environmentId, projectGroupingMode }),
-    );
-  // Every project the user can see, also the ones with their own tab: the left list shows them.
+  const { projects, projectGroupingMode, key } = input;
+  // The pop-up's order, with the archived projects it leaves out: the left list still shows the ones
+  // that have an active thread.
+  const scopesOf = (from: typeof projects, environmentId: EnvironmentId | null) => {
+    const scopes = buildHomeProjectScopes({ projects: from, environmentId, projectGroupingMode });
+    const isPinned = (scope: (typeof scopes)[number]) => scope.pinned && !scope.archived;
+    return [...scopes.filter(isPinned), ...scopes.filter((scope) => !isPinned(scope))];
+  };
   const shown = new Map(
     scopesOf(input.visibleProjects, input.selectedEnvironmentId).map((scope) => [scope.key, scope]),
   );
   const environmentIds = [...new Set(projects.map((project) => project.environmentId))];
+  const isShown = (candidate: string) => shown.has(candidate);
+  const dropped = input.visibleKeys.filter((candidate) => candidate !== key);
+  dropped.splice(input.to, 0, key);
   return moveVisibleProjectScope(
     completeProjectOrder(
       scopesOf(projects, null),
       environmentIds.map((environmentId) => scopesOf(projects, environmentId)),
       input.previous,
     ),
-    input.visibleKeys.flatMap((key) => shown.get(key) ?? []),
-    input.key,
-    input.to,
+    input.visibleKeys.flatMap((candidate) => shown.get(candidate) ?? []),
+    key,
+    // `to` counts every heading, also one whose project is not loaded.
+    dropped.filter(isShown).indexOf(key),
   );
 }
