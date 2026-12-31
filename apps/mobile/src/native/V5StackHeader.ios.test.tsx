@@ -1,10 +1,18 @@
 import type { NativeStackHeaderItem } from "@react-navigation/native-stack";
-import { act } from "react";
+import { act, use } from "react";
 import { createRoot } from "react-dom/client";
 import type { StackHeaderConfigProps } from "react-native-screens";
 import { expect, it, vi } from "vite-plus/test";
 
-const bridge = vi.hoisted(() => ({ ios: undefined as StackHeaderConfigProps["ios"] }));
+import { projectStripLayout } from "../features/home/project-switcher.logic";
+import type { NativeLayoutMetrics } from "../lib/reserved-regions";
+import { HeaderItemsWidthContext } from "./header-items-width";
+
+const bridge = vi.hoisted(() => ({
+  ios: undefined as StackHeaderConfigProps["ios"],
+  itemsWidth: null as number | null,
+  metrics: null as Pick<NativeLayoutMetrics, "horizontalSizeClass" | "verticalBarEdge"> | null,
+}));
 
 vi.mock("react-native", () => ({ StyleSheet: { flatten: (style: unknown) => style } }));
 vi.mock("react-native-keyboard-controller", () => ({
@@ -16,12 +24,13 @@ vi.mock("../lib/useMobileNavigationTheme", () => ({
 }));
 vi.mock("./native-layout-metrics", () => ({
   useDeviceType: () => "phone",
-  useNativeLayoutMetrics: () => null,
+  useNativeLayoutMetrics: () => bridge.metrics,
 }));
 vi.mock("react-native-screens", () => ({
   Stack: {
     HeaderConfig: ({ ios }: StackHeaderConfigProps) => {
       bridge.ios = ios;
+      bridge.itemsWidth = use(HeaderItemsWidthContext);
       return null;
     },
   },
@@ -71,6 +80,47 @@ it.each(["leadingItems", "trailingItems", "toolbarItems"] as const)(
     } finally {
       act(() => root.unmount());
       vi.unstubAllGlobals();
+    }
+  },
+);
+
+// The Chats toolbar on a compact Duo: hot is a custom view, search and compose are icons.
+it.each([
+  ["left half of the open display", "left", "compact", 96, 394],
+  ["right half of the open display", "right", "compact", 96, 394],
+  ["a sidebar beside the detail column's vertical bar", "right", "regular", 216, 440],
+  ["no vertical bar", "none", "compact", 216, 478],
+] as const)(
+  "leaves the title the room of buttons drawn in the vertical bar: %s",
+  (_, verticalBarEdge, horizontalSizeClass, itemsWidth, column) => {
+    bridge.metrics = { verticalBarEdge, horizontalSizeClass };
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const root = createRoot(document.createElement("div"));
+    const icon = { type: "sfSymbol", name: "square.and.pencil" } as const;
+    try {
+      act(() =>
+        root.render(
+          <V5StackHeader
+            canGoBack={false}
+            column="primary"
+            options={{
+              unstable_headerRightItems: () => [
+                { type: "custom", element: <span>hot</span>, hidesSharedBackground: true },
+                { type: "button", label: "Search", icon, onPress: () => {} },
+                { type: "spacing", spacing: 8 },
+                { type: "button", label: "Compose", icon, onPress: () => {} },
+              ],
+            }}
+          />,
+        ),
+      );
+      const title = { width: column - bridge.itemsWidth!, count: 12 };
+      expect(projectStripLayout(title).visible).toBeGreaterThanOrEqual(5);
+      expect(bridge.itemsWidth).toBe(itemsWidth);
+    } finally {
+      act(() => root.unmount());
+      vi.unstubAllGlobals();
+      bridge.metrics = null;
     }
   },
 );

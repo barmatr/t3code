@@ -15,22 +15,35 @@ export const PROJECT_STRIP_BRAND_GAP = 10;
 
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
+const STRIP_ICON = 32;
+const STRIP_GAP = 8;
+// Leaves a sliver between the chosen project's ring, 3 points wide, and the next icon.
+const STRIP_MIN_GAP = 4;
+// No Duo or phone goes this low; under it, projects drop out rather than overlap.
+const STRIP_MIN_ICON = 16;
+
 /**
- * The title line: how many projects fit beside "T4", before the "+". Five whenever they fit, more
- * on a wider list. The icon shrinks before the gap, and projects drop out before icons touch.
+ * The title line: how many projects fit beside "T4", before the "+". More than five on a wider
+ * list, and still five on a narrow one: the icons shrink, down to 28 points before the gap does.
  */
 export function projectStripLayout(input: { readonly width: number; readonly count: number }) {
   const room = Math.max(0, input.width - PROJECT_STRIP_BRAND_WIDTH - PROJECT_STRIP_BRAND_GAP);
   const slotsAt = (icon: number, gap: number) => Math.floor((room + gap) / (icon + gap));
   const wanted = Math.min(PROJECT_STRIP_COUNT, input.count) + 1;
+  const roomy = slotsAt(STRIP_ICON, STRIP_GAP);
   const slots =
-    slotsAt(32, 8) >= wanted
-      ? Math.min(input.count + 1, slotsAt(32, 8))
-      : clamp(slotsAt(28, 4), 1, wanted);
-  if (slots === 1) return { visible: 0, icon: 28, gap: 4 };
-  const icon = clamp(Math.floor((room - 8 * (slots - 1)) / slots), 28, 32);
+    roomy >= wanted
+      ? Math.min(input.count + 1, roomy)
+      : clamp(slotsAt(STRIP_MIN_ICON, STRIP_MIN_GAP), 1, wanted);
+  const iconAt = (gap: number) => Math.floor((room - gap * (slots - 1)) / slots);
+  const icon = clamp(
+    Math.max(iconAt(STRIP_GAP), Math.min(28, iconAt(STRIP_MIN_GAP))),
+    STRIP_MIN_ICON,
+    STRIP_ICON,
+  );
+  if (slots === 1) return { visible: 0, icon, gap: STRIP_MIN_GAP };
   // The line runs from edge to edge, unless a few projects would drift apart.
-  const gap = clamp(Math.floor(((room - icon * slots) / (slots - 1)) * 10) / 10, 4, 14);
+  const gap = clamp(Math.floor(((room - icon * slots) / (slots - 1)) * 10) / 10, STRIP_MIN_GAP, 14);
   return { visible: slots - 1, icon, gap };
 }
 

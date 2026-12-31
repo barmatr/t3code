@@ -243,15 +243,14 @@ export function V5StackHeader(props: {
     trailing.push(...bottom);
     bottom.length = 0;
   }
-  // The vertical bar has no keyboard accessory row, so it carries its own dismiss. A regular-width
-  // primary column draws a horizontal bar beside the detail column's vertical one. The first
-  // trailing item sits at the bar's far end; the flexible space keeps it next to the keyboard.
-  if (
-    keyboardVisible &&
-    nativeMetrics &&
+  // A regular-width primary column draws a horizontal bar beside the detail column's vertical one.
+  const drawsVerticalBar =
+    nativeMetrics !== null &&
     nativeMetrics.verticalBarEdge !== "none" &&
-    (props.column !== "primary" || nativeMetrics.horizontalSizeClass === "compact")
-  ) {
+    (props.column !== "primary" || nativeMetrics.horizontalSizeClass === "compact");
+  // The vertical bar has no keyboard accessory row, so it carries its own dismiss. The first
+  // trailing item sits at the bar's far end; the flexible space keeps it next to the keyboard.
+  if (keyboardVisible && drawsVerticalBar) {
     trailing.unshift(
       {
         type: "item",
@@ -287,21 +286,21 @@ export function V5StackHeader(props: {
     return () => cancelAnimationFrame(frame);
   }, [searchOptions?.autoFocus, autofocusRef]);
   const searchButton = !bottomSearch && searchOptions?.placement === "integratedButton";
+  // UIKit moves icon items into the vertical bar, which the column's width already leaves out.
+  const besideTitle = [...leading, ...trailing].filter(
+    (item) =>
+      !drawsVerticalBar ||
+      (item.type === "item" &&
+        ("render" in item || !item.icon || item.axisBehavior === "horizontalOnly")),
+  );
   const itemsWidth =
     BAR_MARGINS +
     (props.canGoBack && options.headerBackVisible !== false ? BAR_BUTTON_WIDTH : 0) +
     (searchButton ? BAR_BUTTON_WIDTH : 0) +
-    [...leading, ...trailing].reduce(
+    besideTitle.reduce(
       (width, item) =>
         width +
-        (item.type === "spacer"
-          ? item.sizing === "fixed"
-            ? item.width
-            : 0
-          : // The keyboard dismiss rides the vertical bar, not beside the title.
-            item.id === "dismiss-keyboard"
-            ? 0
-            : BAR_BUTTON_WIDTH),
+        (item.type === "spacer" ? (item.sizing === "fixed" ? item.width : 0) : BAR_BUTTON_WIDTH),
       0,
     );
   const titleStyle = StyleSheet.flatten(options.headerTitleStyle);

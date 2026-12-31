@@ -77,7 +77,7 @@ export function WorkspaceProjectTitle(props: {
             >
               <SymbolView
                 name="plus"
-                size={15}
+                size={Math.min(15, Math.round(icon * 0.54))}
                 weight="medium"
                 tintColorClassName="accent-foreground"
               />

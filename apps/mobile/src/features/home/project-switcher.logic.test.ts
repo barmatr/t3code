@@ -31,25 +31,36 @@ const usedWidth = (layout: ReturnType<typeof projectStripLayout>) =>
   (layout.visible + 1) * layout.icon +
   layout.visible * layout.gap;
 
+// The Duo's vertical bar takes 84 points and holds search and compose, which leaves hot here.
+const railTitleWidth = (window: number) => titleWidth(window - 84, 1);
+
 describe("projectStripLayout", () => {
   it.each([
-    ["Duo unfolded, landscape (359)", titleWidth(359, 1), 5],
-    // Search sits beside hot there, so the bar holds one project less.
-    ["Duo unfolded, portrait overlay (350)", titleWidth(350, 2), 4],
-    ["Duo unfolded, widened list (440)", titleWidth(440, 1), 6],
-    ["Duo folded (466)", titleWidth(466, 3, 8), 5],
-    ["phone (402)", titleWidth(402, 2), 5],
-    ["large phone (440)", titleWidth(440, 2), 5],
-  ])("%s", (_, width, visible) => {
+    ["Duo unfolded, landscape (359)", titleWidth(359, 1), 5, 30],
+    ["Duo unfolded, landscape, widened list (440)", titleWidth(440, 1), 6, 32],
+    // Search sits beside hot there.
+    ["Duo unfolded, portrait overlay (350)", titleWidth(350, 2), 5, 23],
+    ["Duo unfolded, half of the display (478)", railTitleWidth(478), 5, 32],
+    ["Duo unfolded, narrower side of a split (400)", railTitleWidth(400), 5, 27],
+    ["Duo folded (466)", railTitleWidth(466), 5, 32],
+    ["Duo folded, landscape (678)", railTitleWidth(678), 10, 32],
+    ["phone (402)", titleWidth(402, 2), 5, 28],
+    ["large phone (440)", titleWidth(440, 2), 5, 32],
+  ])("%s", (_, width, visible, icon) => {
     const layout = projectStripLayout({ width, count: 12 });
     expect(layout.visible).toBe(visible);
-    expect(layout.icon).toBeGreaterThanOrEqual(28);
+    expect(layout.icon).toBe(icon);
+    // The chosen project's ring runs 3 points past its icon.
     expect(layout.gap).toBeGreaterThanOrEqual(4);
     expect(usedWidth(layout)).toBeLessThanOrEqual(width);
   });
 
-  it("fits the folded Duo's title inside its side rail, which then holds the buttons", () => {
-    expect(titleWidth(466, 3, 8)).toBeLessThanOrEqual(titleWidth(466 - 84, 0));
+  it("shows five projects or more at every width the Duo can give the title", () => {
+    for (let width = titleWidth(350, 2); width <= railTitleWidth(966); width += 1) {
+      const layout = projectStripLayout({ width, count: 12 });
+      expect(layout.visible).toBeGreaterThanOrEqual(5);
+      expect(usedWidth(layout)).toBeLessThanOrEqual(width);
+    }
   });
 
   it("runs from edge to edge on the unfolded Duo", () => {
@@ -61,12 +72,10 @@ describe("projectStripLayout", () => {
 
   it("puts a chosen project the line does not show in place of the plus", () => {
     const scopes = ["a", "b", "c", "d", "e", "f"].map((key) => ({ key }));
-    const portrait = projectStripLayout({ width: titleWidth(350, 2), count: scopes.length });
-    expect(projectOutsideStrip(scopes, portrait.visible, "e")).toEqual({ key: "e" });
-    expect(projectOutsideStrip(scopes, portrait.visible, "d")).toBeUndefined();
-    expect(projectOutsideStrip(scopes, portrait.visible, null)).toBeUndefined();
-    const landscape = projectStripLayout({ width: titleWidth(359, 1), count: scopes.length });
-    expect(projectOutsideStrip(scopes, landscape.visible, "e")).toBeUndefined();
+    const { visible } = projectStripLayout({ width: titleWidth(350, 2), count: scopes.length });
+    expect(projectOutsideStrip(scopes, visible, "f")).toEqual({ key: "f" });
+    expect(projectOutsideStrip(scopes, visible, "e")).toBeUndefined();
+    expect(projectOutsideStrip(scopes, visible, null)).toBeUndefined();
   });
 
   it("shows every project when there are fewer than five", () => {
@@ -75,9 +84,9 @@ describe("projectStripLayout", () => {
   });
 
   it("drops projects rather than overlapping them when the bar is too narrow", () => {
-    const layout = projectStripLayout({ width: 160, count: 12 });
+    const layout = projectStripLayout({ width: 140, count: 12 });
     expect(layout.visible).toBeLessThan(5);
-    expect(usedWidth(layout)).toBeLessThanOrEqual(160);
+    expect(usedWidth(layout)).toBeLessThanOrEqual(140);
   });
 });
 
