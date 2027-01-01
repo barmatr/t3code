@@ -11,11 +11,14 @@ partagés. Les noms internes `@t3tools/*` restent compatibles.
 - iOS et Android : `fr.emaxconseils.t4`. Dev : suffixe `.dev`, preview : `.preview`.
 - Signature iOS : équipe `emax conseils`, `GY9P9U75F3`.
 - Première version locale : `0.1.0`, build `1` (modifiable avec `T4_IOS_BUILD_NUMBER`).
-- Base actuelle : T3 `v0.1.18-nightly.20261224.6720` (`283517ffbe`), branche
-  `t4-mobile-6720`, commit de fusion avec la version livrée au build 58 (`2d0a9fde11`,
-  base `v0.1.14-nightly.20261204.5706`). Le serveur du Mac reste en 5706 : ce que
-  T3 a ajouté côté serveur depuis (statut « Needs you », groupes de fils) ne
-  s’affiche que sur une machine qui l’annonce.
+- Base actuelle : T3 `v0.1.19-nightly.20270101.7124` (`890b3d0835`), branche
+  `t4-mobile-7124`, commit de fusion avec la version livrée au build 67 (`cb5d417638`,
+  base `v0.1.18-nightly.20261224.6720`). Les serveurs restent en 6720 : ce que T3 a
+  ajouté côté serveur depuis ne s’affiche que sur une machine qui l’annonce.
+- La liste **Chats** affiche les groupes de fils (`thread-group-rows.ts`), avec
+  l’en-tête, le repli et le point d’état de T3. Un groupe prend la place de son fil le
+  plus prioritaire dans l’ordre de suivi T4. **Hot** et les filtres d’âge gardent leurs
+  titres de projet, une recherche liste à plat, les étagères ne changent pas.
 - L’écran Usage n’affiche pas les quotas « Weekly · Fable » et « Gemini Model
   5 Hours » (`HIDDEN_WINDOW_IDS` dans `UsageLimitsPooled.tsx`). L’anneau du choix de
   modèle, les alertes et le widget les lisent toujours. Le sens « consommé » est

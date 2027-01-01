@@ -153,6 +153,7 @@ import {
   homeListItemsAreEqual,
   type HomeListItem as HomeRowItem,
 } from "./agents-home-sections";
+import { groupFollowUpItems } from "./thread-group-rows";
 import type { OpenThread } from "./HostPressurePill";
 import { ThreadUndoNotice } from "./ThreadUndoNotice";
 import {
@@ -651,25 +652,29 @@ export function HomeScreen(props: HomeScreenProps) {
   });
   const agentsTab = props.fixedScope !== undefined;
   const { threads: tabThreads, guestThreadKeys } = props;
-  const threadListItems = useMemo(
-    () =>
-      groupAgentsHomeItems(visibleThreadListItems, agentsTab, {
-        threads: tabThreads,
+  // HOT and the age filters keep their project headings, and search results list flat.
+  const groupsListed = !props.hot && props.selectedAge === "all" && !hasSearchQuery;
+  const threadListItems = useMemo((): ReadonlyArray<HomeRowItem> => {
+    const options = { threads: tabThreads, toggledGroupKeys, selectedThreadKey };
+    if (agentsTab)
+      return groupAgentsHomeItems(visibleThreadListItems, agentsTab, {
+        ...options,
         guestThreadKeys,
-        toggledGroupKeys,
-        selectedThreadKey,
         searching: hasSearchQuery,
-      }),
-    [
-      visibleThreadListItems,
-      agentsTab,
-      tabThreads,
-      guestThreadKeys,
-      toggledGroupKeys,
-      selectedThreadKey,
-      hasSearchQuery,
-    ],
-  );
+      });
+    return groupsListed
+      ? groupFollowUpItems(visibleThreadListItems, options)
+      : visibleThreadListItems;
+  }, [
+    visibleThreadListItems,
+    agentsTab,
+    groupsListed,
+    tabThreads,
+    guestThreadKeys,
+    toggledGroupKeys,
+    selectedThreadKey,
+    hasSearchQuery,
+  ]);
   const shortcutItems = useMemo(
     () =>
       threadListItems === baseThreadListItems

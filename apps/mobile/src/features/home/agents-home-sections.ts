@@ -1,16 +1,11 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { threadGroupIcons } from "@t3tools/client-runtime/state/thread-groups";
-import { layoutThreadGroupSection } from "@t3tools/client-runtime/state/thread-list";
 
 import { threadListRowsAreEqual, type ThreadListRowItem } from "../threads/threadListFollowUp";
 import { directionTabOf, isAgentsProject, type DirectionTab } from "./agents-project";
+import { layoutGroupRows, withRowDividers, type GroupedListRow } from "./thread-group-rows";
 
 type AgentsHomeSection = "directors" | "factory" | "agents" | "miscellaneous" | "snoozed";
-type AgentsHomeRow = Extract<
-  ThreadListRowItem,
-  { type: "list-thread" | "list-pending" | "list-group" }
->;
-type AgentsThreadRow = Extract<ThreadListRowItem, { type: "list-thread" }>;
 
 export type HomeListItem =
   | ThreadListRowItem
@@ -99,50 +94,12 @@ const ROLE_SECTIONS = ["directors", "factory", "agents", "miscellaneous"] as con
 
 /** An ungrouped row, or the threads of one group, which never split between two sections. */
 interface AgentsHomeBlock {
-  readonly rows: { readonly row: AgentsHomeRow; readonly rank: number }[];
+  readonly rows: { readonly row: GroupedListRow; readonly rank: number }[];
   readonly grouped: boolean;
   /** Index in `ROLE_SECTIONS` of its highest thread. */
   section: number;
   /** Lowest factory profile rank among its threads. */
   rank: number;
-}
-
-function layoutGroupRows(
-  rows: readonly AgentsThreadRow[],
-  input: {
-    readonly groupIcons: ReturnType<typeof threadGroupIcons>;
-    readonly toggledGroupKeys: ReadonlySet<string> | undefined;
-    readonly selectedThreadKey: string | null;
-  },
-): AgentsHomeRow[] {
-  const rowByThread = new Map(rows.map((row) => [row.item.thread, row]));
-  const { threads, headings, outlines, ends, activeIds } = layoutThreadGroupSection({
-    ...input,
-    threads: [...rowByThread.keys()],
-    // A pinned member makes it a pinned group, so its heading offers Unpin.
-    section: rows.some((row) => row.item.pinned) ? "pinned" : "active",
-    startIndex: 0,
-  });
-  return [
-    ...headings.map(({ heading }): AgentsHomeRow => ({
-      type: "list-group",
-      key: `list-${heading.key}`,
-      heading,
-      sharedWakeLabelText: undefined,
-    })),
-    ...threads.map((thread): AgentsHomeRow => {
-      const row = rowByThread.get(thread)!;
-      return {
-        ...row,
-        item: {
-          ...row.item,
-          outline: outlines?.get(thread),
-          ...(ends.has(thread) ? { groupEnd: true } : {}),
-          ...(activeIds.size > 0 ? { groupActive: true } : {}),
-        },
-      };
-    }),
-  ];
 }
 
 export function groupAgentsHomeItems(
@@ -162,7 +119,7 @@ export function groupAgentsHomeItems(
 
   const blocks: AgentsHomeBlock[] = [];
   const groupBlocks = new Map<string, AgentsHomeBlock>();
-  const snoozed: AgentsHomeRow[] = [];
+  const snoozed: GroupedListRow[] = [];
   let shelfStart = items.length;
   for (const [index, item] of items.entries()) {
     if (item.type === "list-project-header") return items;
@@ -230,18 +187,7 @@ export function groupAgentsHomeItems(
     const rows = section === "snoozed" ? snoozed : sectionRows(section);
     if (rows.length === 0) continue;
     result.push({ type: "agents-section-header", key: `agents-section:${section}`, section });
-    for (const [index, row] of rows.entries()) {
-      if (row.type === "list-group") {
-        result.push(row);
-        continue;
-      }
-      const next = rows[index + 1];
-      const showTrailingDivider =
-        next?.type === "list-thread" || (next?.type === "list-pending" && !next.showPendingDivider);
-      result.push(
-        row.showTrailingDivider === showTrailingDivider ? row : { ...row, showTrailingDivider },
-      );
-    }
+    result.push(...withRowDividers(rows));
   }
   return result.concat(items.slice(shelfStart));
 }
