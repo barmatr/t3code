@@ -1,5 +1,13 @@
 # Changelog — maintenir-t4
 
+## 2027-01-01 — Portage sur la Nightly 7124 et groupes dans Direction agentique
+
+- **Demandeur :** Raoul, besoin `t4-nightly-7124` de la Direction factory.
+- **Auteur de l'implémentation :** Claude Code (Claude Opus 5.6).
+- **Raison :** passer de la base `6720` à `v0.1.19-nightly.20270101.7124` (`890b3d0835`), avec des serveurs T3 restés en `6720` et `4682`, et montrer les groupes de fils dans Direction agentique comme sur l'iPhone.
+- **Déplacé par T3 :** la barre allégée passe dans Réglages → Général (`BoringSidebarSettings.tsx`), les écouteurs clavier de fenêtre changent de place dans `DesktopWindow.ts`, la révélation d'un fil caché rend le fil (`hiddenThread`) et le réglage « Group color background » disparaît.
+- **Effet pratique :** les personnalisations décrivent la règle des groupes, Wrapped 2026 selon le serveur et les alertes indépendantes du filtre d'environnements. La maintenance décrit la reprise par fusion et les échecs attendus de `apps/desktop`.
+
 ## 2026-12-27 — En-tête de projet, Direction agentique dans ⌥Tab et quotas masqués
 
 - **Demandeur :** Raoul, besoin `t4-mac-entete-et-direction` de la Direction factory.

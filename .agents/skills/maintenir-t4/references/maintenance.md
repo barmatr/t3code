@@ -31,6 +31,7 @@ Pour une reconstruction sans changement de T3, passer directement aux contrôles
 2. Identifier la base upstream précédente dans la provenance de la dernière livraison ou le repère initial ci-dessus, puis vérifier qu'elle est ancêtre du commit T4. Relire les commits qu'un rebase rejouerait : ils doivent représenter les personnalisations voulues. Ne pas utiliser le tag ancêtre le plus proche comme preuve de provenance.
 3. Conserver une référence Git de sauvegarde du commit T4 de départ. Créer une branche de préparation dans un **worktree distinct**, depuis ce commit. Garder la branche de travail et l'application installée disponibles. Utiliser `git worktree add` pour le travail local de la session ; une conversation indépendante demandée par l'utilisateur doit être rattachée à son worktree via les outils T3 prévus.
 4. Dans ce worktree seulement, rebaser les personnalisations sur le SHA upstream résolu, avec l'ancienne base explicitement indiquée (`git rebase --onto "$T4_NEW_BASE_SHA" "$T4_OLD_BASE_SHA"`). Renseigner ces variables avec les valeurs vérifiées, puis installer les dépendances avec `vp i`.
+   Pour un grand saut, une fusion se résout en une fois (essayé sur la `7124`) : `git merge --no-commit <tag>`, résoudre, commiter et étiqueter cet état, puis `git reset --soft <tag>` et un seul commit. `git diff <étiquette>` doit être vide.
 5. Résoudre les conflits en préservant les [comportements attendus](personnalisations.md). Si upstream offre désormais une fonction équivalente, vérifier l'équivalence avant de retirer le patch T4. En cas d'échec, laisser l'installation en place et rendre le conflit précis ; ne pas lancer une boucle de rebase aveugle.
 
 Point de sortie : worktree de préparation cohérent, base connue et personnalisations présentes. Le numéro passé au build correspond à cette base, pas à une version récente appliquée à d'anciennes sources.
@@ -51,6 +52,12 @@ vp run check apps/web/src apps/desktop/src packages/client-runtime/src packages/
 vp run i18n:check
 git diff --check
 ```
+
+Relire aussi les fichiers fusionnés sans conflit : sur la `7124`, le filtre des alertes par projet était revenu ainsi dans `ThreadNotificationCoordinator.tsx`. Chercher ensuite ce que la version ajoute contre un choix de T4 : entrée de pied de barre, réglage, action qu'un serveur ancien ignore, mise à jour automatique.
+
+Dans `apps/desktop`, 66 tests échouent sur la base `7124` : ils attendent les valeurs de T3 (nom de l'app, dossier du profil, mise à jour active, serveur local). Comparer leur liste d'une base à l'autre, pas leur seul nombre.
+
+Après un changement de texte, lancer `vp run i18n:generate` dans `apps/web`, puis `vp fmt apps/web/src/i18n/translations`.
 
 Ajouter le lint ciblé des fichiers source modifiés et les tests du packaging ou des contrats si ces zones changent. Le navigateur d'intégration utilise des données isolées, jamais le serveur utilisateur pour ses fixtures. En cas de renommage upstream, chercher les nouveaux chemins avant de conclure qu'un test a disparu.
 
