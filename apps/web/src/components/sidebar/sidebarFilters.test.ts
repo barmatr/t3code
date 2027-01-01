@@ -5,8 +5,10 @@ import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 
 import {
   agentRole,
+  agentSections,
   agentsProject,
   directionEntities,
+  factoryGuestThreads,
   groupAgentThreads,
   isAgentsProject,
 } from "./sidebarFilters";
@@ -204,5 +206,114 @@ describe("Direction entities", () => {
       }),
     ).toBe(false);
     expect(isAgentsProject(null)).toBe(false);
+  });
+});
+
+describe("thread groups in Direction agentique", () => {
+  const lot = { id: "lot" };
+  const thread = (title: string, group: { readonly id: string } | null = null) => ({
+    title,
+    group,
+  });
+  const listed = (threads: Parameters<typeof agentSections>[0]) =>
+    agentSections(threads).map(({ role, threads: rows }) => [role, titles(rows)]);
+
+  it("lists a group whole in the highest section of its threads, where its first one arrives", () => {
+    const threads = [
+      thread("Agent veille", lot),
+      thread("Agent seul"),
+      thread("Directeur de cabinet"),
+      thread("Compte rendu", lot),
+      thread("Directeur technique", lot),
+      thread("Factory — Directeur produit"),
+    ];
+    expect(listed(threads)).toEqual([
+      [
+        "Directeurs",
+        ["Agent veille", "Compte rendu", "Directeur technique", "Directeur de cabinet"],
+      ],
+      ["Direction factory", ["Factory — Directeur produit"]],
+      ["Agents", ["Agent seul"]],
+    ]);
+  });
+
+  it("orders factory groups by their best profile, then the threads inside each", () => {
+    const makers = { id: "makers" };
+    expect(
+      listed([
+        thread("Factory — Expert recette"),
+        thread("Factory — besoin-a", makers),
+        thread("Factory — Expert QA", lot),
+        thread("Relecture", makers),
+        thread("Factory — Directeur produit", makers),
+        thread("Factory — Expert technique", lot),
+      ]),
+    ).toEqual([
+      [
+        "Direction factory",
+        [
+          "Factory — Directeur produit",
+          "Factory — besoin-a",
+          "Relecture",
+          "Factory — Expert technique",
+          "Factory — Expert QA",
+          "Factory — Expert recette",
+        ],
+      ],
+    ]);
+  });
+
+  it("keeps search results flat, each under its own role", () => {
+    expect(
+      titles(groupAgentThreads([thread("Compte rendu", lot), thread("Directeur technique", lot)])),
+    ).toEqual(["Directeur technique", "Compte rendu"]);
+  });
+
+  it("lists the product director's makers from other projects, and nothing else from there", () => {
+    const makers = { id: "makers" };
+    const repository = ProjectId.make("repository");
+    const [emax] = directionEntities;
+    const member = (
+      title: string,
+      group: { readonly id: string } | null,
+      overrides: Partial<{
+        environmentId: EnvironmentId;
+        projectId: ProjectId;
+        archivedAt: string | null;
+        settledOverride: string | null;
+      }> = {},
+    ) => ({
+      ...agentsProject,
+      title,
+      group,
+      archivedAt: null,
+      settledOverride: null,
+      ...overrides,
+    });
+    const other = { projectId: repository };
+    const product = member("Factory — Directeur produit", makers);
+    const makersOnly = [
+      member("Factory — besoin-a", makers, other),
+      member("Factory — besoin-b", makers, { ...other, settledOverride: "settled" }),
+      member("Factory — besoin-c", makers, { ...other, archivedAt: "2026-11-22T12:00:00.000Z" }),
+      member("Factory — besoin-d", null, other),
+      member("Factory — besoin-e", lot, other),
+      member("Relecture", makers, other),
+      member("Factory reset", makers, other),
+      member("Factory — besoin-f", makers, {
+        ...other,
+        environmentId: EnvironmentId.make("other"),
+      }),
+      member("Factory — besoin-g", makers, { projectId: emax.project.projectId }),
+    ];
+    const director = member("Directeur technique", lot);
+    expect(titles(factoryGuestThreads([product, director, ...makersOnly]))).toEqual([
+      "Factory — besoin-a",
+    ]);
+    // Without an open Factory thread of the Agents project in the group, no maker enters.
+    expect(factoryGuestThreads([director, ...makersOnly])).toEqual([]);
+    expect(
+      factoryGuestThreads([{ ...product, archivedAt: "2026-11-22T12:00:00.000Z" }, ...makersOnly]),
+    ).toEqual([]);
   });
 });

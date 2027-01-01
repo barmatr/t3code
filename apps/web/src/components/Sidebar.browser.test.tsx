@@ -2524,6 +2524,147 @@ it("shelves a snoozed and a settled factory profile, then returns the first unde
   ]);
 });
 
+it("lists thread groups whole in Direction agentique, with their makers, and folds them", async () => {
+  using stack = new DisposableStack();
+  const collapsedKey = "t3code:sidebar:collapsed-groups";
+  for (const key of [collapsedKey, "t4:sidebar-agents-view"])
+    stack.defer(() => localStorage.removeItem(key));
+  localStorage.removeItem(collapsedKey);
+  localStorage.setItem("t4:sidebar-agents-view", "true");
+  const previousSettings = getClientSettings();
+  stack.defer(() => __setClientSettingsForTests(previousSettings));
+  __setClientSettingsForTests(DEFAULT_CLIENT_SETTINGS);
+  using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+  const { agentsProject } = await import("./sidebar/sidebarFilters");
+  const mac = { ...project(agentsProject.projectId), environmentId: agentsProject.environmentId };
+  const repository = { ...project("Atlas"), environmentId: agentsProject.environmentId };
+  vi.mocked(useProjects).mockReturnValue([mac, repository]);
+  vi.mocked(useServerConfigEnvironmentIds).mockReturnValue(new Set([mac.environmentId]));
+  stack.defer(() => vi.mocked(useServerConfigEnvironmentIds).mockReset());
+  // Follow the router, so traversal steps from the thread it just opened.
+  vi.mocked(useThreadRouteTarget).mockImplementation(() => {
+    const [, environmentId, threadId] = useLocation({ select: (l) => l.pathname }).split("/");
+    return environmentId && threadId
+      ? {
+          kind: "server",
+          threadRef: scopeThreadRef(EnvironmentId.make(environmentId), ThreadId.make(threadId)),
+        }
+      : null;
+  });
+  stack.defer(() => vi.mocked(useThreadRouteTarget).mockReset());
+  const makers = { id: "makers", name: "Makers" };
+  const lot = { id: "lot", name: "Lot" };
+  const row = (
+    id: string,
+    title: string,
+    group: typeof lot | null = null,
+    overrides: Partial<EnvironmentThreadShell> = {},
+  ) => ({
+    ...makeThreadFixture({
+      ...agentsProject,
+      id: ThreadId.make(id),
+      title,
+      group,
+      latestUserMessageAt: "2026-11-25T09:47:00Z",
+    }),
+    ...overrides,
+  });
+  vi.mocked(useQuietThreadShells).mockReturnValue([
+    row("veille", "Agent veille", lot, {
+      pinnedAt: "2026-11-25T09:00:00.000Z",
+      pinOrderKey: "a0",
+    }),
+    row("direction", "Directeur technique", lot),
+    row("produit", "Factory — Directeur produit", makers),
+    row("besoin", "Factory — besoin-a", makers, {
+      projectId: repository.id,
+      hasPendingUserInput: true,
+    }),
+    row("autre-projet", "Relecture", makers, { projectId: repository.id }),
+    row("seul", "Agent seul"),
+  ]);
+  await using screen = await render(
+    <SidebarProvider>
+      <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+    </SidebarProvider>,
+  );
+  const list = screen.container.querySelector('[data-slot="scroll-area-viewport"]')!;
+  const roles = ["Directeurs", "Direction factory", "Agents", "Divers"];
+  // Role headings, group headings and rows in display order. Rows that leave fade out as inert
+  // clones, which are not listed.
+  const listed = () =>
+    [...list.querySelectorAll<HTMLElement>("li")]
+      .filter((item) => !item.closest("[inert]"))
+      .flatMap((item) => {
+        if (roles.includes(item.textContent)) return item.textContent;
+        if (item.dataset.threadItem) return item.dataset.threadItem.split(":").at(-1)!;
+        return (
+          item.querySelector<HTMLElement>('[data-sidebar-row^="group:"]')?.dataset.sidebarRow ?? []
+        );
+      });
+  const unfolded = [
+    "Directeurs",
+    "group:pinned:lot",
+    "veille",
+    "direction",
+    "Direction factory",
+    "group:active:makers",
+    "produit",
+    "besoin",
+    "Agents",
+    "seul",
+  ];
+  await vi.waitFor(() => expect(listed()).toEqual(unfolded));
+  const heading = (id: string) =>
+    list.querySelector<HTMLButtonElement>(`button[data-sidebar-row="${id}"]`)!;
+
+  // Folding keeps the section and reports the thread that waits for an answer.
+  await userEvent.click(heading("group:active:makers"));
+  await expect.element(heading("group:active:makers")).toHaveAttribute("aria-expanded", "false");
+  const folded = unfolded.filter((item) => item !== "produit" && item !== "besoin");
+  await vi.waitFor(() => expect(listed()).toEqual(folded));
+  expect(heading("group:active:makers").textContent).toContain("Input");
+  expect(JSON.parse(localStorage.getItem(collapsedKey)!)).toEqual(["makers"]);
+
+  // Keyboard traversal follows the listed rows, in their display order.
+  const opened = () => screen.router!.state.location.pathname.split("/").at(-1);
+  for (const id of ["seul", "direction", "veille"]) {
+    await userEvent.keyboard("{Control>}{Shift>}{BracketLeft}{/Shift}{/Control}");
+    await vi.waitFor(() => expect(opened()).toBe(id));
+  }
+
+  await userEvent.click(heading("group:active:makers"));
+  await vi.waitFor(() => expect(listed()).toEqual(unfolded));
+
+  // A range selection runs over the displayed order, across group headings. It includes the
+  // open thread, as in the ordinary list.
+  const selection = useThreadSelectionStore.getState();
+  stack.defer(() => selection.clearSelection());
+  await userEvent.click(screen.getByText("Directeur technique", { exact: true }), {
+    modifiers: ["Control"],
+  });
+  await userEvent.click(screen.getByText("Factory — besoin-a", { exact: true }), {
+    modifiers: ["Shift"],
+  });
+  expect(
+    [...useThreadSelectionStore.getState().selectedThreadKeys].map((key) => key.split(":").at(-1)),
+  ).toEqual(["veille", "direction", "produit", "besoin"]);
+
+  // Search lists flat.
+  await screen.getByRole("combobox", { name: "Search threads" }).fill("Directeur");
+  const results = screen.getByRole("listbox", { name: "Thread search results" });
+  await expect.element(results).toBeInTheDocument();
+  expect(results.element().querySelector('[data-sidebar-row^="group:"]')).toBeNull();
+
+  // HOT keeps the threads that wait for an answer, under their group.
+  await screen.getByRole("combobox", { name: "Search threads" }).fill("");
+  await userEvent.click(screen.getByRole("button", { name: /^Hot:/ }));
+  stack.defer(() => localStorage.removeItem("t4:sidebar-agents-hot"));
+  await vi.waitFor(() =>
+    expect(listed()).toEqual(["Direction factory", "group:active:makers", "besoin"]),
+  );
+});
+
 it("shows a factory thread without role headers outside Direction agentique, in the list and in search", async () => {
   const atlas = project("Atlas");
   vi.mocked(useProjects).mockReturnValue([atlas]);

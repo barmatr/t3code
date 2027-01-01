@@ -5,12 +5,15 @@ import { type M, msg, T, useGT, useMessages, plural, part } from "gt-react";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
 import {
   agentRole,
+  agentSections,
   agentsProject,
   directionEntities,
   directionEntity,
   directionProjectKeys,
+  factoryGuestThreads,
   groupAgentThreads,
   isAgentsProject,
+  readAgentsView,
   useSidebarAge,
   useSidebarAgeBasis,
   useSidebarMachine,
@@ -844,9 +847,13 @@ function useSidebarThreads(input: {
             canShowLess: showAll && hidden.length > 0,
           };
         });
+  const directionSections = input.agentsView
+    ? agentSections([...pinnedThreads, ...activeThreads])
+    : [];
+  const directionThreads = directionSections.flatMap((section) => section.threads);
   const orderedThreads = [
     ...(input.agentsView
-      ? groupAgentThreads([...pinnedThreads, ...activeThreads])
+      ? directionThreads
       : [
           ...(autoGrouped ? [] : pinnedThreads),
           ...(projectFolders === null
@@ -933,6 +940,12 @@ function useSidebarThreads(input: {
     settledThreadKeys: new Set(settledThreads.map(threadShellKey)),
     snoozedThreadKeys: new Set(snoozedThreads.map(threadShellKey)),
     sectionByThreadKey,
+    directionThreads,
+    directionRoleByThreadKey: new Map(
+      directionSections.flatMap(({ role, threads: listed }) =>
+        listed.map((thread) => [threadShellKey(thread), role] as const),
+      ),
+    ),
     pinnedKeys: pinnedThreads.map(threadShellKey),
     activeKeys: activeThreads.map(threadShellKey),
   };
@@ -1638,10 +1651,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           (projectKeys === null || projectKeys.has(key));
   });
   const scopedProjectKeys = new Set(visibleProjects.map((p) => `${p.environmentId}:${p.id}`));
-  const scopeThreads = filterVisibleThreadListThreads(listedThreads, {
+  const projectThreads = filterVisibleThreadListThreads(listedThreads, {
     scopedProjectKeys,
     delegatedUnderParent,
   });
+  // The product director's makers work in other projects; Direction agentique lists them with it.
+  const guestThreads =
+    agentsView && directionEntityId === "agents"
+      ? filterVisibleThreadListThreads(factoryGuestThreads(listedThreads), { delegatedUnderParent })
+      : EMPTY_THREADS;
+  const scopeThreads =
+    guestThreads.length === 0 ? projectThreads : [...projectThreads, ...guestThreads];
   // Observe the whole scope so a hidden snooze can re-enter Hot at its exact deadline.
   const snoozeWakeClock = useSnoozeWakeClock(scopeThreads);
   const [lastHotTick, setLastHotTick] = useState(Date.now);
@@ -1825,6 +1845,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     settledThreadKeys,
     snoozedThreadKeys,
     sectionByThreadKey,
+    directionThreads,
+    directionRoleByThreadKey,
     pinnedKeys,
     activeKeys,
   } = useSidebarThreads({
@@ -1897,12 +1919,33 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   });
 
   const setThreadGroups = useSetThreadGroups();
+  // Direction agentique lists a group whole under one heading. A pinned member makes it a pinned
+  // group, so its menu offers Unpin.
+  const directionPinnedGroupIds = new Set(
+    agentsView ? pinnedThreads.flatMap((thread) => thread.group?.id ?? []) : [],
+  );
+  const inDirectionPinnedGroup = (thread: EnvironmentThreadShell) =>
+    thread.group != null && directionPinnedGroupIds.has(thread.group.id);
   const { outlines, groupOutlines, groupOutlinesByGroup, toggleGroup, orderedThreadKeys } =
     useSidebarOutlines({
       sections: [
-        // Project folders, Direction agentique and the Working dock list flat rows.
-        ["pinned", agentsView || autoGrouped ? [] : pinnedThreads],
-        ["active", agentsView || projectFolders !== null ? [] : activeThreads],
+        // Project folders and the Working dock list flat rows.
+        [
+          "pinned",
+          agentsView
+            ? directionThreads.filter(inDirectionPinnedGroup)
+            : autoGrouped
+              ? []
+              : pinnedThreads,
+        ],
+        [
+          "active",
+          agentsView
+            ? directionThreads.filter((thread) => !inDirectionPinnedGroup(thread))
+            : projectFolders !== null
+              ? []
+              : activeThreads,
+        ],
         [
           "snoozed",
           snoozedShelfExpanded && snoozedFolders.folders === null ? visibleSnoozedThreads : [],
@@ -2542,14 +2585,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const groupDragThreads = (key: string) => {
     const groupId = outlineGroupId(key);
     const section = outlineSection(key);
-    // A group can list in two sections. The heading carries the rows under it only.
+    // A group can list in two sections. The heading carries the rows under it only. Direction
+    // agentique lists its pinned and active threads under one heading.
+    const mergesPinned = readAgentsView() && (section === "pinned" || section === "active");
     return groupId === undefined
       ? []
-      : [...threadByKeyRef.current.values()].filter(
-          (thread) =>
-            thread.group?.id === groupId &&
-            sectionByThreadKeyRef.current.get(threadShellKey(thread)) === section,
-        );
+      : [...threadByKeyRef.current.values()].filter((thread) => {
+          if (thread.group?.id !== groupId) return false;
+          const listed = sectionByThreadKeyRef.current.get(threadShellKey(thread));
+          return (
+            listed === section || (mergesPinned && (listed === "pinned" || listed === "active"))
+          );
+        });
   };
   const contextDragThreads = (): ReadonlyArray<ScopedThreadRef> => {
     const key = contextDragKeyRef.current;
@@ -2963,7 +3010,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 {
                   kind: "group" as const,
                   key: outline.id,
-                  section,
+                  section: outline.section,
                   group,
                   ...(outline.collapsed ? { collapsed: true as const } : {}),
                 },
@@ -2999,7 +3046,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     const activeRows = rowsOf(activeThreads, "active");
     items.push({ kind: "marker", marker: "active-placeholder" });
     if (agentsView) {
-      for (const thread of groupAgentThreads([...pinnedThreads, ...activeThreads])) {
+      for (const thread of directionThreads) {
         items.push(...rowsOf([thread], sectionByThreadKey.get(threadShellKey(thread))!));
       }
     } else items.push(...activeRows);
@@ -4872,10 +4919,26 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         ];
                       });
                     let previousRole: string | undefined;
+                    // Direction agentique heads each role's first row, be it a thread or a group.
+                    const pushRoleHeading = (threadKey: string) => {
+                      const role = directionRoleByThreadKey.get(threadKey);
+                      if (role === undefined || role === previousRole) return;
+                      previousRole = role;
+                      items.push(
+                        <li
+                          key={role}
+                          role="presentation"
+                          className="list-none px-2 pt-2 text-xs font-semibold"
+                        >
+                          {role}
+                        </li>,
+                      );
+                    };
                     for (const item of sidebarListItems) {
                       if (item.kind === "group") {
                         const outline = groupOutlines.get(item.key);
                         if (!outline) continue;
+                        pushRoleHeading(threadShellKey(outline.members[0]!));
                         const pinTargets = groupPinTargets(outline);
                         items.push(
                           <SidebarThreadGroup
@@ -4966,23 +5029,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         )
                           continue;
                         const thread = threadByKey.get(item.key)!;
-                        if (
-                          agentsView &&
-                          (item.section === "pinned" || item.section === "active")
-                        ) {
-                          const role = agentRole(thread.title);
-                          if (role !== previousRole)
-                            items.push(
-                              <li
-                                key={role}
-                                role="presentation"
-                                className="list-none px-2 pt-2 text-xs font-semibold"
-                              >
-                                {role}
-                              </li>,
-                            );
-                          previousRole = role;
-                        }
+                        pushRoleHeading(item.key);
                         items.push(renderThreadRow(thread, item.section));
                         continue;
                       }
