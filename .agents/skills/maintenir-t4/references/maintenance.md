@@ -8,7 +8,7 @@ Repère initial vérifié le **27 octobre 2026**, à revalider lors de chaque in
 
 | Élément               | Valeur observée                                                      |
 | --------------------- | -------------------------------------------------------------------- |
-| Dépôt principal       | voir l’`AGENTS.md` du dossier `T4`, sur le Mac de Raoul             |
+| Dépôt principal       | voir l’`AGENTS.md` du dossier `T4`, sur le Mac de Raoul              |
 | Branche               | `t4`                                                                 |
 | Upstream              | `https://github.com/pingdotgg/t3code.git`                            |
 | Fork personnel        | `https://github.com/barmatr/t3code.git` (remote `fork`)              |

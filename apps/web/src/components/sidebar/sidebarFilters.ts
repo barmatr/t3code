@@ -1,3 +1,8 @@
+import {
+  resolveThreadListStatus,
+  type ThreadListStatus,
+  type ThreadListStatusInput,
+} from "@t3tools/client-runtime/state/thread-status";
 import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import * as Schema from "effect/Schema";
 import { readLocalStorageValue, useLocalStorage } from "../../hooks/useLocalStorage";
@@ -138,6 +143,27 @@ export function agentSections<T extends GroupedThread>(
     }
     return [{ role, threads: listed.flatMap((block) => block.rows.map(({ thread }) => thread)) }];
   });
+}
+
+const urgentStatuses: ReadonlySet<ThreadListStatus> = new Set([
+  "approval",
+  "input",
+  "action",
+  "request",
+  "failed",
+  "limited",
+]);
+
+/**
+ * Threads that wait for an answer or failed come first, so their group rises in its section, as
+ * in T4 Mobile's follow-up order. The others keep their order.
+ */
+export function urgentThreadsFirst<T extends ThreadListStatusInput>(threads: readonly T[]): T[] {
+  const urgent: T[] = [];
+  const others: T[] = [];
+  for (const thread of threads)
+    (urgentStatuses.has(resolveThreadListStatus(thread)) ? urgent : others).push(thread);
+  return [...urgent, ...others];
 }
 
 /** The same order without groups, for search results. */

@@ -2295,9 +2295,7 @@ it("shows one Direction entity at a time and remembers the chosen one", async ()
   expect(screen.container.textContent).not.toContain("Directeur commercial");
 
   await position(emax.label).click();
-  await expect
-    .element(screen.getByText("Directeur commercial — semaine 12"))
-    .toBeInTheDocument();
+  await expect.element(screen.getByText("Directeur commercial — semaine 12")).toBeInTheDocument();
   await expect.element(screen.getByText("Aiguilleur", { exact: true })).not.toBeInTheDocument();
   expect(localStorage.getItem("t4:sidebar-direction-entity")).toBe(JSON.stringify("emax"));
 
@@ -2663,6 +2661,56 @@ it("lists thread groups whole in Direction agentique, with their makers, and fol
   await vi.waitFor(() =>
     expect(listed()).toEqual(["Direction factory", "group:active:makers", "besoin"]),
   );
+});
+
+it("raises a group that waits for an answer in its Direction agentique section", async () => {
+  using stack = new DisposableStack();
+  const viewKey = "t4:sidebar-agents-view";
+  stack.defer(() => localStorage.removeItem(viewKey));
+  localStorage.setItem(viewKey, "true");
+  const { agentsProject } = await import("./sidebar/sidebarFilters");
+  const mac = { ...project(agentsProject.projectId), environmentId: agentsProject.environmentId };
+  vi.mocked(useProjects).mockReturnValue([mac]);
+  vi.mocked(useServerConfigEnvironmentIds).mockReturnValue(new Set([mac.environmentId]));
+  stack.defer(() => vi.mocked(useServerConfigEnvironmentIds).mockReset());
+  vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+  const shells = (waiting: boolean) =>
+    [
+      { title: "Agent de tri", group: { id: "calm", name: "Calm" }, day: 25 },
+      { title: "Agent de notes", group: { id: "calm", name: "Calm" }, day: 24 },
+      { title: "Agent de relance", group: { id: "older", name: "Older" }, day: 3 },
+      { title: "Agent de lecture", group: { id: "older", name: "Older" }, day: 2 },
+    ].map(({ title, group, day }) => {
+      const at = `2026-11-${String(day).padStart(2, "0")}T09:00:00.000Z`;
+      return {
+        ...makeThreadFixture({
+          ...agentsProject,
+          id: ThreadId.make(title),
+          title,
+          group,
+          createdAt: at,
+          updatedAt: at,
+          latestUserMessageAt: at,
+        }),
+        hasPendingUserInput: waiting && title === "Agent de lecture",
+      };
+    });
+  const headings = (container: Element) =>
+    [...container.querySelectorAll<HTMLElement>('[data-sidebar-row^="group:"]')]
+      .filter((row) => !row.closest("[inert]"))
+      .map((row) => row.dataset.sidebarRow);
+  for (const [waiting, expected] of [
+    [false, ["group:active:calm", "group:active:older"]],
+    [true, ["group:active:older", "group:active:calm"]],
+  ] as const) {
+    vi.mocked(useQuietThreadShells).mockReturnValue(shells(waiting));
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    await vi.waitFor(() => expect(headings(screen.container)).toEqual(expected));
+  }
 });
 
 it("shows a factory thread without role headers outside Direction agentique, in the list and in search", async () => {

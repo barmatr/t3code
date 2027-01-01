@@ -14,6 +14,7 @@ import {
   groupAgentThreads,
   isAgentsProject,
   readAgentsView,
+  urgentThreadsFirst,
   useSidebarAge,
   useSidebarAgeBasis,
   useSidebarMachine,
@@ -848,7 +849,7 @@ function useSidebarThreads(input: {
           };
         });
   const directionSections = input.agentsView
-    ? agentSections([...pinnedThreads, ...activeThreads])
+    ? agentSections([...pinnedThreads, ...urgentThreadsFirst(activeThreads)])
     : [];
   const directionThreads = directionSections.flatMap((section) => section.threads);
   const orderedThreads = [
