@@ -596,6 +596,17 @@ it("keeps a collapsed group's section, and its selected thread in the list", () 
   ]);
 });
 
+it("marks a collapsed group whose thread waits for an answer, and lists it first", () => {
+  const threads = [
+    member("alone", "Directeur de cabinet", null),
+    member("director", "Directeur technique", lot),
+    member("waiting", "Compte rendu", lot, { hasPendingUserInput: true }),
+  ];
+  const collapsed = sections(threads, { toggledGroupKeys: new Set(["lot"]) });
+  expect(labels(collapsed)).toEqual(["agents-section:directors", "list-group:active:lot", "alone"]);
+  expect(collapsed[1]).toMatchObject({ heading: { collapsed: true, dot: "attention" } });
+});
+
 it("leaves snoozed and settled members on their shelves, and search results flat", () => {
   const threads = [
     member("agent", "Agent veille", lot, { pinnedAt: NOW }),
