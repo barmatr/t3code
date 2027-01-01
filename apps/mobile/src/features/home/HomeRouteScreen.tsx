@@ -53,6 +53,7 @@ import {
   resolveAgentsProject,
   type DirectionTab,
 } from "./agents-project";
+import { factoryGuestThreadKeys } from "./agents-home-sections";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { ThreadListFlameContext } from "../threads/thread-temperature-marker";
@@ -108,12 +109,29 @@ export function HomeRouteScreen(props: {
   useThreadListOnScreen(
     visible && !searching && (!layout.usesSplitView || Boolean(nativePrimaryColumn)),
   );
-  const threads = useLaunchingThreads(
+  const allThreads = useLaunchingThreads(
     useAtomValueWhileVisible(
       searching ? searchThreadShellsAtom : steadyNavigationThreadShellsAtom,
       visible,
     ),
-  ).filter((thread) => isHomeTabProject(thread, props.direction));
+  );
+  const guestThreadKeys = factoryGuestThreadKeys(allThreads, props.direction);
+  const threads = allThreads.filter(
+    (thread) =>
+      isHomeTabProject(thread, props.direction) ||
+      guestThreadKeys.has(`${thread.environmentId}:${thread.id}`),
+  );
+  const guestProjects =
+    guestThreadKeys.size === 0
+      ? []
+      : allProjects.filter((project) =>
+          threads.some(
+            (thread) =>
+              thread.projectId === project.id &&
+              thread.environmentId === project.environmentId &&
+              !isHomeTabProject(thread, props.direction),
+          ),
+        );
   const { state: catalogState } = useWorkspaceState();
   const navigation = useNavigation();
   const selectTab = useSelectWorkspaceTab();
@@ -310,6 +328,8 @@ export function HomeRouteScreen(props: {
             pendingTasks={pendingTasks}
             projectGroupingMode={projectGroupingMode}
             projects={projects}
+            guestThreadKeys={guestThreadKeys}
+            guestProjects={guestProjects}
             projectSortOrder={listOptions.projectSortOrder}
             searchQuery={searchQuery}
             selectedEnvironmentId={selectedEnvironmentId}

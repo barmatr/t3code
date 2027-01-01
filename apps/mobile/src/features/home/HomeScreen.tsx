@@ -191,6 +191,9 @@ interface HomeScreenProps {
   readonly bulkActions: BulkThreadListHandlers;
   readonly onOpenThread: OpenThread;
   readonly projects: ReadonlyArray<EnvironmentProject>;
+  /** T4: threads a Direction tab lists from other projects, with those projects for their rows. */
+  readonly guestThreadKeys?: ReadonlySet<string>;
+  readonly guestProjects?: ReadonlyArray<EnvironmentProject>;
   readonly threads: ReadonlyArray<EnvironmentThreadShell>;
   readonly pendingTasks: ReadonlyArray<PendingNewTask>;
   readonly catalogState: WorkspaceState;
@@ -461,7 +464,7 @@ export function HomeScreen(props: HomeScreenProps) {
   );
   const projectByKey = (() => {
     const map = new Map<string, EnvironmentProject>();
-    for (const project of props.projects) {
+    for (const project of [...props.projects, ...(props.guestProjects ?? [])]) {
       map.set(scopedProjectKey(project.environmentId, project.id), project);
     }
     return map;
@@ -581,6 +584,7 @@ export function HomeScreen(props: HomeScreenProps) {
     age: props.selectedAge,
     hot: props.hot,
     prioritizeFollowUp: true,
+    guestThreadKeys: props.guestThreadKeys,
     pendingTasks: props.pendingTasks,
     environmentId: props.selectedEnvironmentId,
     projectRefs: scopedProjectGroup === null ? null : scopedProjectGroup.projectRefs,
@@ -608,9 +612,25 @@ export function HomeScreen(props: HomeScreenProps) {
     toggledGroupKeys,
   });
   const agentsTab = props.fixedScope !== undefined;
+  const { threads: tabThreads, guestThreadKeys } = props;
   const threadListItems = useMemo(
-    () => groupAgentsHomeItems(visibleThreadListItems, agentsTab),
-    [visibleThreadListItems, agentsTab],
+    () =>
+      groupAgentsHomeItems(visibleThreadListItems, agentsTab, {
+        threads: tabThreads,
+        guestThreadKeys,
+        toggledGroupKeys,
+        selectedThreadKey,
+        searching: hasSearchQuery,
+      }),
+    [
+      visibleThreadListItems,
+      agentsTab,
+      tabThreads,
+      guestThreadKeys,
+      toggledGroupKeys,
+      selectedThreadKey,
+      hasSearchQuery,
+    ],
   );
   const shortcutItems = useMemo(
     () =>

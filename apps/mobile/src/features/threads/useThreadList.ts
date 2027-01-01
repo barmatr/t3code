@@ -208,6 +208,7 @@ export function useThreadList(input: {
   readonly age?: ThreadAge;
   readonly hot?: boolean;
   readonly prioritizeFollowUp?: boolean;
+  readonly guestThreadKeys?: LayoutInput["guestThreadKeys"];
   readonly projectGroups?: Parameters<typeof groupThreadListItemsByProject>[1];
 }) {
   // Rows hold resolved text, so two builds of an unchanged row compare equal; a language switch rebuilds them.
@@ -387,6 +388,7 @@ export function useThreadList(input: {
       prioritizeFollowUp,
       hot,
       hotRecentSinceMs,
+      guestThreadKeys: input.guestThreadKeys,
       pendingOrder: input.pendingOrder,
       threads: threads.filter((thread) => thread.archivedAt === null),
       environmentId: input.environmentId,
@@ -428,6 +430,7 @@ export function useThreadList(input: {
       prioritizeFollowUp,
       hot,
       hotRecentSinceMs,
+      input.guestThreadKeys,
       input.pendingOrder,
       threads,
       input.environmentId,

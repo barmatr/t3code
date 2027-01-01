@@ -341,6 +341,19 @@ donc en tête des Réglages, et la personnalisation de la navigation redevient
 disponible (Réglages → Navigation) pour le remettre dans la barre. Un ordre de
 navigation enregistré reçoit les deux nouveaux onglets avant Agents.
 
+### Groupes de fils dans la Direction
+
+L’ordre de suivi de T4 (`threadListFollowUp.ts`) ne fabrique aucun en-tête de groupe :
+Chats n’en montre pas. Les trois onglets de la Direction les ajoutent en dernier, dans
+`groupAgentsHomeItems` (`agents-home-sections.ts`) :
+
+- un groupe reste entier, dans la rubrique de son fil le plus haut placé (Directeurs,
+  Factory, Agents, Divers), calculée avant de le replier ;
+- les fils en sommeil ou clos restent sur leurs étagères, et une recherche liste à plat ;
+- l’onglet Agents accueille aussi les fils « Factory — … » d’autres projets, non clos, du
+  même groupe qu’un fil « Factory » de la Direction agentique (`factoryGuestThreadKeys`).
+  Rien d’autre n’y entre depuis un autre projet, et ces fils restent visibles dans Chats.
+
 ### Feu bleu au retour au premier plan
 
 Le titre **T4 Code BETA** s’entoure brièvement du même feu bleu que le changement

@@ -23,8 +23,12 @@ import {
   groupThreadListItemsByProject,
   sortFollowUpListItems,
 } from "../threads/threadListFollowUp";
-import { AGENTS_PROJECT } from "./agents-project";
-import { groupAgentsHomeItems, type HomeListItem } from "./agents-home-sections";
+import { AGENTS_PROJECT, DIRECTION_PROJECTS, DIRECTION_TABS } from "./agents-project";
+import {
+  factoryGuestThreadKeys,
+  groupAgentsHomeItems,
+  type HomeListItem,
+} from "./agents-home-sections";
 
 const { environmentId, projectId } = AGENTS_PROJECT;
 const NOW = "2026-11-22T12:00:00.000Z";
@@ -513,4 +517,147 @@ it("normalizes each thread title once while grouping", () => {
   } finally {
     normalize.mockRestore();
   }
+});
+
+const MODEL = { instanceId: ProviderInstanceId.make("codex"), model: "test-model" };
+const lot = { id: "lot", name: "Lot" };
+const makers = { id: "makers", name: "Factory" };
+const repository = ProjectId.make("repository");
+
+function member(
+  id: string,
+  title: string,
+  group: typeof lot | null,
+  overrides: Parameters<typeof makeThreadShellFixture>[0] = {},
+) {
+  return thread(id, title, { modelSelection: MODEL, group, ...overrides });
+}
+
+function sections(
+  threads: Parameters<typeof homeList>[0],
+  options: Parameters<typeof groupAgentsHomeItems>[2] = {},
+  layout: Parameters<typeof homeList>[1] = {},
+) {
+  const { guestThreadKeys } = options;
+  const { items } = homeList(threads, { guestThreadKeys, ...layout });
+  return groupAgentsHomeItems(items, true, { threads, ...options });
+}
+
+it.each(DIRECTION_TABS)("keeps the sections and lists each group whole in %s", (tab) => {
+  const ref = DIRECTION_PROJECTS[tab];
+  const scope = { environmentId: ref.environmentId, projectId: ref.projectId };
+  const threads = [
+    // The urgent thread sorts first, so its group leads the list.
+    member("agent", "Agent veille", lot, { ...scope, hasPendingUserInput: true }),
+    member("alone", "Agent seul", null, scope),
+    member("misc", "Compte rendu", lot, scope),
+    member("director", "Directeur technique", lot, scope),
+    member("product", "Factory — Directeur produit", null, scope),
+  ];
+  const list = sections(threads, {}, { projectRefs: [scope] });
+  expect(labels(list)).toEqual([
+    "agents-section:directors",
+    "list-group:active:lot",
+    "agent",
+    "director",
+    "misc",
+    "agents-section:factory",
+    "product",
+    "agents-section:agents",
+    "alone",
+  ]);
+  const rows = list.flatMap((item) => (item.type === "list-thread" ? [item.item] : []));
+  expect(rows.map((row) => row.outline !== undefined)).toEqual([true, true, true, false, false]);
+  expect(rows.map((row) => row.groupEnd === true)).toEqual([false, false, true, false, false]);
+});
+
+it("keeps a collapsed group's section, and its selected thread in the list", () => {
+  const threads = [
+    member("misc", "Compte rendu", lot),
+    member("director", "Directeur technique", lot),
+    member("alone", "Agent seul", null),
+  ];
+  const toggledGroupKeys = new Set(["lot"]);
+  const collapsed = sections(threads, { toggledGroupKeys });
+  expect(labels(collapsed)).toEqual([
+    "agents-section:directors",
+    "list-group:active:lot",
+    "agents-section:agents",
+    "alone",
+  ]);
+  expect(collapsed[1]).toMatchObject({ heading: { count: 2, collapsed: true } });
+  const selectedThreadKey = `${environmentId}:misc`;
+  expect(labels(sections(threads, { toggledGroupKeys, selectedThreadKey }))).toEqual([
+    "agents-section:directors",
+    "list-group:active:lot",
+    "misc",
+    "agents-section:agents",
+    "alone",
+  ]);
+});
+
+it("leaves snoozed and settled members on their shelves, and search results flat", () => {
+  const threads = [
+    member("agent", "Agent veille", lot, { pinnedAt: NOW }),
+    member("asleep", "Directeur technique", lot, {
+      snoozedAt: NOW,
+      snoozedUntil: "2026-11-23T12:00:00.000Z",
+    }),
+    member("closed", "Agent clos", lot, { settledOverride: "settled", settledAt: NOW }),
+  ];
+  expect(labels(sections(threads, {}, { snoozedShelfExpanded: true }))).toEqual([
+    "agents-section:agents",
+    // Pinned, so that its menu offers Unpin.
+    "list-group:pinned:lot",
+    "agent",
+    "list-snoozed-shelf",
+    "asleep",
+    "list-settled-shelf",
+    "closed",
+  ]);
+  expect(labels(sections(threads, { searching: true }, { searchQuery: "veille" }))).toEqual([
+    "agents-section:agents",
+    "agent",
+  ]);
+});
+
+it("lists the product director's makers from other projects, and nothing else from there", () => {
+  const other = { projectId: repository };
+  const threads = [
+    member("product", "Factory — Directeur produit", makers),
+    member("expert", "Factory — Expert QA", null),
+    member("director", "Directeur technique", lot),
+    member("maker", "Factory — besoin-a", makers, { ...other, hasPendingUserInput: true }),
+    member("maker-closed", "Factory — besoin-b", makers, {
+      ...other,
+      settledOverride: "settled",
+      settledAt: NOW,
+    }),
+    member("maker-archived", "Factory — besoin-c", makers, { ...other, archivedAt: NOW }),
+    member("maker-alone", "Factory — besoin-d", null, other),
+    member("maker-other-group", "Factory — besoin-e", lot, other),
+    member("same-group", "Relecture", makers, other),
+    member("near-title", "Factory reset", makers, other),
+    member("other-machine", "Factory — besoin-f", makers, {
+      ...other,
+      environmentId: EnvironmentId.make("other"),
+    }),
+    member("other-direction", "Factory — besoin-g", makers, {
+      projectId: DIRECTION_PROJECTS.directionEmax.projectId,
+    }),
+  ];
+  const guestThreadKeys = factoryGuestThreadKeys(threads, "pullRequests");
+  expect([...guestThreadKeys]).toEqual([`${environmentId}:maker`]);
+  expect(factoryGuestThreadKeys(threads, "directionEmax").size).toBe(0);
+  expect(factoryGuestThreadKeys(threads, undefined).size).toBe(0);
+  expect(labels(sections(threads, { guestThreadKeys }))).toEqual([
+    "agents-section:directors",
+    "list-group:active:lot",
+    "director",
+    "agents-section:factory",
+    "list-group:active:makers",
+    "product",
+    "maker",
+    "expert",
+  ]);
 });

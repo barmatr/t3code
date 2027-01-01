@@ -331,6 +331,8 @@ export type ThreadListLayoutInput = Parameters<typeof buildThreadListItems>[0] &
   readonly hot?: boolean | undefined;
   /** In HOT, also keep threads opened or active after this instant (epoch ms). */
   readonly hotRecentSinceMs?: number | undefined;
+  /** Follow-up order only: threads listed beside those of `projectRefs`, by `threadKey`. */
+  readonly guestThreadKeys?: ReadonlySet<string> | undefined;
 };
 
 /** T4's follow-up and HOT orders; every other list is T3's. */
@@ -354,6 +356,17 @@ function buildFollowUpThreadListItems(input: ThreadListLayoutInput): ThreadListL
       : null,
     delegatedUnderParent: input.delegatedUnderParent,
   });
+  const { guestThreadKeys } = input;
+  if (guestThreadKeys !== undefined && guestThreadKeys.size > 0)
+    listed = listed.concat(
+      filterVisibleThreadListThreads(
+        input.threads.filter((thread) => guestThreadKeys.has(threadKey(thread))),
+        {
+          environmentId: input.environmentId,
+          delegatedUnderParent: input.delegatedUnderParent,
+        },
+      ),
+    );
   if (hot)
     listed = listed.filter(
       (thread) => thread.settledOverride !== "settled" && !effectiveSnoozed(thread, { now }),
