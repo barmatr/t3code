@@ -4,6 +4,7 @@ import { memo, type Dispatch, type SetStateAction, useLayoutEffect, useRef, useS
 import { msg, T, useMessages } from "gt-react";
 import { PlusIcon, StarIcon } from "lucide-react";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
+import { describeInstanceUsage, type InstanceUsageLookup, ModelUsageRing } from "./ModelUsageRing";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
 import type { MessageResolver } from "../../i18n/messages";
@@ -61,6 +62,9 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
   messageResolver: MessageResolver;
   onSelectInstance: (instanceId: ProviderInstanceId | "favorites") => void;
   setHoveredInstanceId: Dispatch<SetStateAction<ProviderInstanceId | null>>;
+  /** Undefined hides the ring. */
+  usedPercent: number | null | undefined;
+  usageDetail: string | undefined;
 }) {
   const isUnavailable = !isProviderInstancePickerReady(props.entry);
   const isContextDisabled = props.disabledInstanceIds?.has(props.entry.instanceId) ?? false;
@@ -118,6 +122,13 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
               : "color-mix(in oklab, var(--muted) 30%, transparent)"
         }
       />
+      {props.usedPercent !== undefined ? (
+        <ModelUsageRing
+          usedPercent={props.usedPercent}
+          size={12}
+          className="pointer-events-none absolute top-0.5 left-0.5 z-40 rounded-full bg-popover"
+        />
+      ) : null}
     </Toolbar.Button>
   );
 
@@ -133,6 +144,9 @@ const ModelPickerSidebarItem = memo(function ModelPickerSidebarItem(props: {
           align="center"
         >
           {tooltip}
+          {props.usageDetail !== undefined ? (
+            <div className="whitespace-pre-line text-muted-foreground">{props.usageDetail}</div>
+          ) : null}
         </TooltipPopup>
       </Tooltip>
     </div>
@@ -152,6 +166,8 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
   getDisabledInstanceTooltip?: (entry: ProviderInstanceEntry) => string;
   /** Pins an Add provider action under the scrolling provider list. */
   onAddProvider?: () => void;
+  /** T4: subscription usage per instance; omitted, the sidebar shows no rings. */
+  usageFor?: InstanceUsageLookup;
 }) {
   const m = useMessages();
   const showFavorites = props.showFavorites ?? true;
@@ -233,22 +249,27 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
             </>
           ) : null}
 
-          {props.instanceEntries.map((entry) => (
-            <ModelPickerSidebarItem
-              key={entry.instanceId}
-              entry={entry}
-              instanceEntries={props.instanceEntries}
-              badgeText={props.badgeTextByInstanceId.get(entry.instanceId)}
-              selected={props.selectedInstanceId === entry.instanceId}
-              hovered={hoveredInstanceId === entry.instanceId}
-              disabledInstanceIds={props.disabledInstanceIds}
-              selectableUnavailableInstanceIds={props.selectableUnavailableInstanceIds}
-              getDisabledInstanceTooltip={props.getDisabledInstanceTooltip}
-              messageResolver={m}
-              onSelectInstance={props.onSelectInstance}
-              setHoveredInstanceId={setHoveredInstanceId}
-            />
-          ))}
+          {props.instanceEntries.map((entry) => {
+            const usage = props.usageFor ? props.usageFor(entry.instanceId) : undefined;
+            return (
+              <ModelPickerSidebarItem
+                key={entry.instanceId}
+                entry={entry}
+                instanceEntries={props.instanceEntries}
+                badgeText={props.badgeTextByInstanceId.get(entry.instanceId)}
+                selected={props.selectedInstanceId === entry.instanceId}
+                hovered={hoveredInstanceId === entry.instanceId}
+                disabledInstanceIds={props.disabledInstanceIds}
+                selectableUnavailableInstanceIds={props.selectableUnavailableInstanceIds}
+                getDisabledInstanceTooltip={props.getDisabledInstanceTooltip}
+                messageResolver={m}
+                onSelectInstance={props.onSelectInstance}
+                setHoveredInstanceId={setHoveredInstanceId}
+                usedPercent={usage === undefined ? undefined : (usage?.usedPercent ?? null)}
+                usageDetail={usage === undefined ? undefined : describeInstanceUsage(usage)}
+              />
+            );
+          })}
         </div>
       </div>
       {props.onAddProvider ? (

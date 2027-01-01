@@ -12,6 +12,7 @@ import { textDirection } from "~/textDirection";
 import { modelPickerModelKey } from "./modelPickerKeys";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { ModelUsageRing } from "./ModelUsageRing";
 
 export const ModelListRow = memo(function ModelListRow(props: {
   index: number;
@@ -39,6 +40,10 @@ export const ModelListRow = memo(function ModelListRow(props: {
   jumpLabel?: string | null;
   disabledReason?: string | null;
   onToggleFavorite: (instanceId: ProviderInstanceId, slug: string) => void;
+  /** T4: this model's subscription usage, as the Usage screen shows it; undefined hides the ring. */
+  usedPercent?: number | null | undefined;
+  /** T4: the ring's hover text, session and week. */
+  usageDetail?: string | undefined;
 }) {
   const gt = useGT();
   const model = {
@@ -122,6 +127,9 @@ export const ModelListRow = memo(function ModelListRow(props: {
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
+        {props.usedPercent !== undefined ? (
+          <ModelUsageRing usedPercent={props.usedPercent} title={props.usageDetail} />
+        ) : null}
         <SharedTooltipTrigger
           render={
             <Button

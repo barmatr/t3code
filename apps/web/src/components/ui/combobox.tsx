@@ -186,8 +186,10 @@ function ComboboxPopup({
   collisionAvoidance,
   anchor: anchorProp,
   maxHeight = "default",
+  size = "default",
   ...props
 }: ComboboxPrimitive.Popup.Props & {
+  size?: "default" | "tall";
   align?: ComboboxPrimitive.Positioner.Props["align"];
   sideOffset?: ComboboxPrimitive.Positioner.Props["sideOffset"];
   alignOffset?: ComboboxPrimitive.Positioner.Props["alignOffset"];
@@ -225,7 +227,9 @@ function ComboboxPopup({
               "flex min-w-0 flex-1 flex-col overflow-hidden text-foreground [-webkit-app-region:no-drag]",
               maxHeight === "available"
                 ? "max-h-(--available-height)"
-                : "max-h-[min(var(--available-height),23rem)]",
+                : size === "tall"
+                  ? "max-h-[min(var(--available-height),40rem)]"
+                  : "max-h-[min(var(--available-height),23rem)]",
             )}
             data-slot="combobox-popup"
             // Base UI focuses the popup, not its search input, on every touch open to keep the

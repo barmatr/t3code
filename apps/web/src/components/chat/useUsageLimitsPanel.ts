@@ -12,6 +12,7 @@ import { useStableCallback } from "../../hooks/useStableCallback";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { serverEnvironment } from "../../state/server";
 import { toastManager } from "../ui/toast";
+import { shownLimitsReport } from "../usage/hiddenLimitWindows";
 import { usageLimitsBannerItem } from "./ComposerUsageLimits";
 
 const noLiveProvidersAtom = Atom.make<ReadonlyArray<ServerProvider> | null>(null);
@@ -63,12 +64,14 @@ export function useUsageLimitsPanel(input: {
     ) ?? providers;
   const report =
     activePanel !== null && providerInstanceId !== null
-      ? collectProviderUsageLimits(
-          providerInstanceId,
-          liveProviders,
-          sources,
-          activePanel.now,
-          model,
+      ? shownLimitsReport(
+          collectProviderUsageLimits(
+            providerInstanceId,
+            liveProviders,
+            sources,
+            activePanel.now,
+            model,
+          ),
         )
       : null;
   const banner =
@@ -92,7 +95,9 @@ export function useUsageLimitsPanel(input: {
       (liveProvidersAtom === null ? null : appAtomRegistry.get(liveProvidersAtom)) ?? providers;
     const nextReport =
       providerInstanceId !== null && panelKey !== null
-        ? collectProviderUsageLimits(providerInstanceId, live, sources, now, model)
+        ? shownLimitsReport(
+            collectProviderUsageLimits(providerInstanceId, live, sources, now, model),
+          )
         : null;
     if (nextReport && panelKey !== null) {
       setPanel({ key: panelKey, threadKey, now });

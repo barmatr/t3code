@@ -2,6 +2,7 @@ import { formatModelSlugName } from "@t3tools/shared/model";
 import { useSharedThreadPullRequestBadge } from "~/state/pullRequests";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
+import { resolveThreadStatusSince } from "@t3tools/client-runtime/state/thread-status-since";
 import { ThreadHoverCard, ThreadHoverCardTrigger } from "../ThreadHoverCard";
 import { ThreadTerminalStatusButton } from "../ThreadStatusIndicators";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
@@ -88,7 +89,11 @@ import {
   useEnvironmentScope,
   useEnvironmentScopeDenied,
 } from "../../state/session";
-import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
+import {
+  formatCompactRelativeTime,
+  formatCompactRelativeElapsed,
+  relativeTimeElapsedMs,
+} from "@t3tools/client-runtime/relative-time";
 import { parseTimestampDate } from "../../timestampFormat";
 import type { SidebarThreadSummary } from "../../types";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
@@ -141,6 +146,7 @@ import {
   type SnoozePreset,
 } from "../Sidebar.snooze";
 import { useQuietThreadShell } from "../../state/entities";
+import { useThreadInputMarker } from "./threadInputMarkers";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import { ThreadSearchMatchExcerpt } from "../ThreadSearchMatch";
 import { makeWorkspaceFileDropHandlers } from "../chat/workspaceFileDrop";
@@ -186,6 +192,12 @@ export type SidebarProviderEntry = Pick<
   | "acpRegistryIconUrl"
   | "models"
 >;
+function compactSidebarTimeLabel(timestamp: string, nowMs: number, resolve: MessageResolver) {
+  const elapsedMs = relativeTimeElapsedMs(timestamp, nowMs);
+  if (elapsedMs === null) return "";
+  return elapsedMs === 0 ? resolve(msg("<1m")) : formatCompactRelativeElapsed(elapsedMs, resolve);
+}
+
 function PendingSyncLabel() {
   return (
     <SharedTooltipTrigger
@@ -332,6 +344,7 @@ function SidebarThreadTooltip({
   branchMismatch,
   terminalStatus,
   terminalProcessCount,
+  statusLine,
 }: {
   thread: SidebarThreadSummary;
   project: ProjectFaviconProject | null;
@@ -350,6 +363,8 @@ function SidebarThreadTooltip({
   } | null;
   terminalStatus: TerminalStatusIndicator | null;
   terminalProcessCount: number;
+  /** The row's status and how long it has lasted; search rows show no status. */
+  statusLine?: ReactNode;
 }) {
   const driverKind = providerEntry?.driverKind ?? null;
   const worktreePath = thread.worktreePath?.trim();
@@ -376,6 +391,7 @@ function SidebarThreadTooltip({
           ) : null
         }
       >
+        {statusLine}
         {projectDisplayName ? (
           <div className="flex min-w-0 items-center gap-2">
             {project ? (
@@ -698,12 +714,13 @@ export function SortableThreadRow(
     scopeThreadRef(rowProps.thread.environmentId, rowProps.thread.id),
   );
   // A runtime on the arranged copy but not the run-less live shell is the list's launch overlay.
-  const thread =
+  const thread = useThreadInputMarker(
     liveThread === null
       ? rowProps.thread
       : rowProps.thread.runtime !== null
         ? asLaunchingThread(liveThread)
-        : liveThread;
+        : liveThread,
+  );
   // Keyed by variant so a card/slim switch remounts the row.
   return <SidebarThreadRow key={rowProps.variant} {...rowProps} thread={thread} sortable={bag} />;
 }
@@ -887,8 +904,10 @@ export function ThreadTopStatusLabel(props: {
   topStatus: NonNullable<ReturnType<typeof resolveSidebarThreadStatus>["topStatus"]>;
   status: ThreadListStatus;
   thread: Pick<SidebarThreadSummary, "environmentId" | "goal" | "latestRun" | "runtime">;
+  /** T4: replaces the status word and its timer. */
+  text?: ReactNode;
 }) {
-  const { topStatus, status, thread } = props;
+  const { topStatus, status, thread, text } = props;
   const durationStart =
     status === "preparing" || status === "working"
       ? resolveWorkingStartedAt(thread)
@@ -901,12 +920,16 @@ export function ThreadTopStatusLabel(props: {
       {/* Not a live region: a collapsed sidebar is inert, so
           BackgroundThreadAnnouncer and the open thread's
           timeline speak status changes instead. */}
-      {topStatus.label}
-      {durationStart !== null ? (
-        <span aria-hidden>
-          <WorkingDuration environmentId={thread.environmentId} startedAt={durationStart} />
-        </span>
-      ) : null}
+      {text ?? (
+        <>
+          {topStatus.label}
+          {durationStart !== null ? (
+            <span aria-hidden>
+              <WorkingDuration environmentId={thread.environmentId} startedAt={durationStart} />
+            </span>
+          ) : null}
+        </>
+      )}
     </span>
   );
 }
@@ -1169,6 +1192,45 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     isSelected,
   });
   const isWokeStatus = topStatus?.icon === "woke";
+  // T4: the icon and its color name the status, and the text says how long it has lasted. A
+  // status without a known start keeps its word.
+  const statusSince =
+    topStatus === null
+      ? null
+      : resolveThreadStatusSince(
+          thread,
+          topStatus.icon === "woke" || topStatus.icon === "done" ? topStatus.icon : status,
+          props.wokeAt,
+        );
+  const nowMinute = useNowMinute(statusSince !== null);
+  const ageLabel = (since: string | null) =>
+    since === null
+      ? ""
+      : compactSidebarTimeLabel(since, Date.parse(`${nowMinute}:00.000Z`), messages);
+  const statusAge = ageLabel(statusSince);
+  const statusName =
+    topStatus && statusAge ? `${topStatus.label} · ${statusAge}` : (topStatus?.label ?? null);
+  // Work in progress keeps its own live timer.
+  const statusTimer =
+    statusSince !== null &&
+    (status === "preparing" || status === "working" || status === "waiting") ? (
+      <WorkingDuration environmentId={thread.environmentId} startedAt={statusSince} />
+    ) : null;
+  // Setting up and working toward a goal share Working's icon, so only their word tells them apart.
+  const keepsWord =
+    status === "preparing" || (status === "working" && thread.goal?.status === "active");
+  const statusWord =
+    topStatus === null || (statusTimer !== null && !keepsWord)
+      ? null
+      : statusTimer === null && statusAge
+        ? statusAge
+        : topStatus.label;
+  const statusText = (
+    <>
+      {statusWord}
+      {statusTimer === null ? null : <span aria-hidden>{statusTimer}</span>}
+    </>
+  );
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
     effectiveEnvMode: thread.worktreePath === null ? "local" : "worktree",
@@ -1207,6 +1269,22 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       branchMismatch={branchMismatch}
       terminalStatus={terminalStatus}
       terminalProcessCount={terminalProcessCount}
+      statusLine={
+        topStatus && statusAge ? (
+          <div className="flex min-w-0 items-center gap-2">
+            <TopStatusIcon icon={topStatus.icon} className="size-3 stroke-muted-foreground" />
+            <div className="min-w-0 truncate text-foreground/75 tabular-nums">
+              {statusTimer === null ? (
+                statusName
+              ) : (
+                <>
+                  {topStatus.label} · {statusTimer}
+                </>
+              )}
+            </div>
+          </div>
+        ) : null
+      }
     />
   );
 
@@ -1417,7 +1495,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
 
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
-    statusLabel: pendingSync ? gt`Pending` : (topStatus?.label ?? null),
+    statusLabel: pendingSync ? gt`Pending` : statusName,
     projectDisplayName: props.projectDisplayName,
     isActive: props.isActive,
   });
@@ -1711,7 +1789,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   const statusNode = pendingSync ? (
     <PendingSyncLabel />
   ) : topStatus ? (
-    <ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} />
+    <ThreadTopStatusLabel topStatus={topStatus} status={status} thread={thread} text={statusText} />
   ) : null;
   const itemNode = (token: SidebarRowToken): ReactNode => {
     switch (token.id) {
@@ -2125,7 +2203,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
                       )}
                     >
                       <TopStatusIcon icon={topStatus.icon} />
-                      {outline ? null : topStatus.label}
+                      {outline ? null : (statusWord ?? <span aria-hidden>{statusTimer}</span>)}
                     </span>
                   ) : outline ? null : (
                     <span className="text-xs">

@@ -385,6 +385,11 @@ export function EnvironmentProviderSettings({
     serverEnvironment.configValueAtom(environmentId),
     (config) => config?.environment.capabilities.projectProviderInstanceOverrides === true,
   );
+  // T4: an older server drops this setting, which came with the same releases as this capability.
+  const supportsProviderAutoUpdate = useAtomValue(
+    serverEnvironment.configValueAtom(environmentId),
+    (config) => config?.environment.capabilities.threadGroups === true,
+  );
   const refreshServerProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     reportFailure: false,
   });
@@ -830,7 +835,7 @@ export function EnvironmentProviderSettings({
           control={
             <Switch
               checked={settings.autoUpdateProviders}
-              disabled={readOnly || !canManageProviders}
+              disabled={readOnly || !canManageProviders || !supportsProviderAutoUpdate}
               onCheckedChange={(checked) =>
                 updateSettings({ autoUpdateProviders: Boolean(checked) })
               }

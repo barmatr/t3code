@@ -3,7 +3,7 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/model
 import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
 import { useGT } from "gt-react";
 import { ArrowUpLeftIcon } from "lucide-react";
-import type { ComponentProps, RefObject } from "react";
+import { Fragment, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { createStore, useStore } from "zustand";
 
 import { cn } from "~/lib/utils";
@@ -94,6 +94,13 @@ export function SidebarRecentSearches(props: {
   );
 }
 
+/** A heading and how many of the results, in order, sit under it. */
+export interface SidebarSearchSection {
+  readonly key: string;
+  readonly header: ReactNode;
+  readonly count: number;
+}
+
 const EMPTY_PROVIDER_ENTRIES: RowProps["providerEntryByInstanceId"] = new Map();
 
 export function SidebarThreadSearchResults({
@@ -102,6 +109,8 @@ export function SidebarThreadSearchResults({
 }: {
   listRef: RefObject<HTMLUListElement | null>;
   results: ReadonlyArray<EnvironmentThreadShell>;
+  /** Splits the results under headings; without it they list flat. */
+  sections?: ReadonlyArray<SidebarSearchSection> | undefined;
   resultKeys: ReadonlyArray<string>;
   highlight: SearchHighlight;
   /** A highlight that left the results, which scrolls into view if it comes back. */
@@ -128,6 +137,51 @@ export function SidebarThreadSearchResults({
   const highlight = useStore(props.highlight);
   const activeIndex = activeSearchResultIndex(props.resultKeys, highlight.key, false);
   const scrollIntoView = highlight.scrollIntoView || highlight.key === props.lostHighlightKey;
+  const renderResult = (thread: EnvironmentThreadShell, index: number) => {
+    const threadKey = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
+    const projectKey = `${thread.environmentId}:${thread.projectId}`;
+    const isHighlighted = activeIndex === index;
+    const searchMatch =
+      props.matchByKey.get(
+        threadSearchMatchKey({ environmentId: thread.environmentId, threadId: thread.id }),
+      ) ?? null;
+    const hasPullRequest =
+      thread.linkedPullRequest != null ||
+      thread.branchPullRequest != null ||
+      (thread.pullRequests?.length ?? 0) > 0;
+    return (
+      <SidebarSearchResultRow
+        key={threadKey}
+        isSettled={props.settledThreadKeys.has(threadKey)}
+        thread={thread}
+        project={props.projectByKey.get(projectKey) ?? null}
+        projectIconFallbacks={props.projectIconFallbacksByKey.get(projectKey)}
+        projectDisplayName={props.projectDisplayNameByKey.get(projectKey) ?? null}
+        environmentLabel={props.environmentLabelById.get(thread.environmentId) ?? null}
+        environmentMachine={props.environmentMachineById.get(thread.environmentId) ?? "server"}
+        providerEntryByInstanceId={
+          props.providerEntriesByEnvironment.get(thread.environmentId) ?? EMPTY_PROVIDER_ENTRIES
+        }
+        isHighlighted={isHighlighted}
+        isKeyboardHighlighted={isHighlighted && highlight.isKeyboard}
+        scrollIntoView={isHighlighted && scrollIntoView}
+        isRouteActive={props.routeThreadKey === threadKey}
+        resultId={searchResultElementId(index)}
+        resultIndex={index}
+        searchMatch={searchMatch}
+        // Rows get only the queries they show, so typing does not render the others.
+        searchQuery={hasPullRequest ? props.searchQuery : ""}
+        searchMatchQuery={searchMatch ? props.searchMatchQuery : ""}
+        onHighlight={props.onHighlight}
+        onSelect={props.onSelect}
+        onContextMenu={props.onContextMenu}
+        onFileDropThreads={props.onFileDropThreads}
+      />
+    );
+  };
+  const sectionStarts = props.sections?.map((_, index, sections) =>
+    sections.slice(0, index).reduce((total, section) => total + section.count, 0),
+  );
   return (
     <ul
       ref={listRef}
@@ -139,48 +193,19 @@ export function SidebarThreadSearchResults({
       onPointerDown={props.onInteract}
       onWheel={props.onInteract}
     >
-      {props.results.map((thread, index) => {
-        const threadKey = scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
-        const projectKey = `${thread.environmentId}:${thread.projectId}`;
-        const isHighlighted = activeIndex === index;
-        const searchMatch =
-          props.matchByKey.get(
-            threadSearchMatchKey({ environmentId: thread.environmentId, threadId: thread.id }),
-          ) ?? null;
-        const hasPullRequest =
-          thread.linkedPullRequest != null ||
-          thread.branchPullRequest != null ||
-          (thread.pullRequests?.length ?? 0) > 0;
-        return (
-          <SidebarSearchResultRow
-            key={threadKey}
-            isSettled={props.settledThreadKeys.has(threadKey)}
-            thread={thread}
-            project={props.projectByKey.get(projectKey) ?? null}
-            projectIconFallbacks={props.projectIconFallbacksByKey.get(projectKey)}
-            projectDisplayName={props.projectDisplayNameByKey.get(projectKey) ?? null}
-            environmentLabel={props.environmentLabelById.get(thread.environmentId) ?? null}
-            environmentMachine={props.environmentMachineById.get(thread.environmentId) ?? "server"}
-            providerEntryByInstanceId={
-              props.providerEntriesByEnvironment.get(thread.environmentId) ?? EMPTY_PROVIDER_ENTRIES
-            }
-            isHighlighted={isHighlighted}
-            isKeyboardHighlighted={isHighlighted && highlight.isKeyboard}
-            scrollIntoView={isHighlighted && scrollIntoView}
-            isRouteActive={props.routeThreadKey === threadKey}
-            resultId={searchResultElementId(index)}
-            resultIndex={index}
-            searchMatch={searchMatch}
-            // Rows get only the queries they show, so typing does not render the others.
-            searchQuery={hasPullRequest ? props.searchQuery : ""}
-            searchMatchQuery={searchMatch ? props.searchMatchQuery : ""}
-            onHighlight={props.onHighlight}
-            onSelect={props.onSelect}
-            onContextMenu={props.onContextMenu}
-            onFileDropThreads={props.onFileDropThreads}
-          />
-        );
-      })}
+      {props.sections
+        ? props.sections.map((section, index) => {
+            const start = sectionStarts![index]!;
+            return (
+              <Fragment key={section.key}>
+                {section.header}
+                {props.results
+                  .slice(start, start + section.count)
+                  .map((thread, offset) => renderResult(thread, start + offset))}
+              </Fragment>
+            );
+          })
+        : props.results.map(renderResult)}
     </ul>
   );
 }

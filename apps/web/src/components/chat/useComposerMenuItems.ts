@@ -57,6 +57,7 @@ import {
   slashCommandItemsForPromptPosition,
 } from "./composerSlashCommandSearch";
 import { threadOpens } from "~/state/threadOpens";
+import { useWrappedSupported } from "~/state/wrappedNotice";
 
 const COMPOSER_PULL_REQUEST_LIST_LIMIT = 99;
 const COMPOSER_PULL_REQUEST_RESULT_LIMIT = 12;
@@ -124,6 +125,7 @@ export function useComposerMenuItems({
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const wrappedSupported = useWrappedSupported();
   // Thread mentions rank by recency as of when the composer mounted.
   const [now] = useState(() => Date.now());
   const composerTriggerKind = composerTrigger?.kind ?? null;
@@ -290,13 +292,17 @@ export function useComposerMenuItems({
           label: "/model",
           description: messages(MODEL_COMMAND_DESCRIPTION),
         },
-        {
-          id: "slash:wrapped",
-          type: "slash-command",
-          command: "wrapped",
-          label: "/wrapped",
-          description: messages(WRAPPED_COMMAND_DESCRIPTION),
-        },
+        ...(wrappedSupported
+          ? ([
+              {
+                id: "slash:wrapped",
+                type: "slash-command",
+                command: "wrapped",
+                label: "/wrapped",
+                description: messages(WRAPPED_COMMAND_DESCRIPTION),
+              },
+            ] as const)
+          : []),
         ...(secretAvailable
           ? ([
               {

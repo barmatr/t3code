@@ -184,7 +184,7 @@ function layerPool(
           runningUnderArm64Translation: false,
         }).pipe(
           Layer.provide(
-            Layer.mergeAll(Path.layer, DesktopConfig.layerTest({ T3CODE_HOME: homeDirectory })),
+            Layer.mergeAll(Path.layer, DesktopConfig.layerTest({ T4CODE_HOME: homeDirectory })),
           ),
           Layer.orDie,
         ),
@@ -491,7 +491,8 @@ describe("DesktopBackendPool", () => {
           }
           assert.equal(yield* Deferred.await(ended), outcome);
           const settings = yield* (yield* DesktopAppSettings.DesktopAppSettings).get;
-          assert.equal(settings.localEnvironmentEnabled, outcome !== "relaunch");
+          // T4 leaves the local environment off by default, so every outcome keeps it off.
+          assert.isFalse(settings.localEnvironmentEnabled);
         }).pipe(
           Effect.provide(
             layerPool(Ref.makeUnsafe("Local"), {

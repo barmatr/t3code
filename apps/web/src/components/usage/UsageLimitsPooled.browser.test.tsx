@@ -84,7 +84,43 @@ it.each([
     return panel()?.querySelector("[aria-hidden]:not(svg)")?.textContent;
   };
   expect({
-    default: await popoverBadge(/12% left/, "12%"),
-    second: await popoverBadge(/100% left/, "100%"),
+    default: await popoverBadge(/88% used/, "88%"),
+    second: await popoverBadge(/: 0% used/, "0%"),
   }).toEqual({ default: defaultBadge, second: secondBadge });
+});
+
+it("fills each bar with what is used, says only what is used, and colors it by use", async () => {
+  const resetsAt = "2026-01-03T00:00:00.000Z";
+  const providers = [
+    { ...claude("emax", 94, resetsAt), displayName: "EMAX", accentColor: "#22c55e" },
+    { ...claude("e3", 31, resetsAt), displayName: "E3externe", accentColor: "#22c55e" },
+  ];
+  await using screen = await render(
+    <RegistryContext.Provider value={appAtomRegistry}>
+      <UsageLimitsPooled
+        now={now}
+        presentations={
+          new Map([
+            [
+              EnvironmentId.make("primary"),
+              { entry: { target: { label: "Local" } }, serverConfig: { providers } },
+            ],
+          ])
+        }
+      />
+    </RegistryContext.Provider>,
+  );
+
+  await expect.element(screen.getByText("used", { exact: true })).toBeVisible();
+  const nearlySpent = screen.getByRole("button", { name: /^EMAX: 94% used/ });
+  await expect.element(nearlySpent).toBeInTheDocument();
+  const nearlySpentFill = nearlySpent.element().querySelector<HTMLElement>(".bg-current");
+  expect(nearlySpentFill?.parentElement?.style.width).toBe("94%");
+  expect(nearlySpentFill?.classList).toContain("text-red-500");
+  expect(nearlySpent.element().textContent).toContain("94% used");
+  const barelyUsed = screen.getByRole("button", { name: /^E3externe: 31% used/ });
+  const barelyUsedFill = barelyUsed.element().querySelector<HTMLElement>(".bg-current");
+  expect(barelyUsedFill?.parentElement?.style.width).toBe("31%");
+  expect(barelyUsedFill?.classList).toContain("text-green-500");
+  expect(screen.container.textContent).not.toContain("left");
 });

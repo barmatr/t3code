@@ -80,8 +80,9 @@ export function limitsNotice(
 export function collectLimitNotices(
   presentations: LimitPresentations,
   resolve: M = mSource,
+  hiddenWindowIds?: ReadonlySet<string>,
 ): readonly string[] {
-  return collectLimitNoticesWith(presentations, limitNoticeCopy(resolve));
+  return collectLimitNoticesWith(presentations, limitNoticeCopy(resolve), hiddenWindowIds);
 }
 
 /** @public */

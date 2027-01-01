@@ -37,6 +37,7 @@ const testState = vi.hoisted(() => {
     },
     navigate: vi.fn(async (request: { readonly params: { readonly draftId: string } }) => {
       router.state.location.href = `/draft/${request.params.draftId}`;
+      router.state.matches = [{ params: { draftId: request.params.draftId } }];
     }),
     buildLocation: (request: { readonly params: { readonly draftId: string } }) => ({
       href: `/draft/${request.params.draftId}`,
@@ -133,6 +134,7 @@ const testState = vi.hoisted(() => {
         defaultRuntimeMode: "full-access",
       };
       router.state.location.href = "/";
+      router.state.matches = [{ params: {} }];
       router.navigate.mockClear();
       draftStore.setDraftThreadContext.mockClear();
       draftStore.setLogicalProjectDraftThreadId.mockClear();
@@ -241,6 +243,12 @@ vi.mock("../lib/utils", () => ({
   newThreadId: () => "thread-delayed",
 }));
 vi.mock("@t3tools/client-runtime/state/project-grouping", () => ({
+  buildProjectGroups: () => [
+    {
+      key: "remote-project",
+      memberProjectRefs: [{ environmentId: "environment-ssh", projectId: "project-remote" }],
+    },
+  ],
   deriveLogicalProjectKeyFromSettings: () => "remote-project",
   getProjectOrderKey: () => "remote-project",
   selectProjectGroupingSettings: () => ({}),
@@ -271,11 +279,9 @@ vi.mock("../state/server", () => ({
   primaryServerSettingsAtom: "primary-settings",
 }));
 vi.mock("../threadRoutes", () => ({
-  resolveThreadRouteTarget: () => testState.openDraftRoute,
-}));
-vi.mock("../uiStateStore", () => ({
-  legacyProjectCwdPreferenceKey: () => "remote-project",
-  useUiStateStore: () => [],
+  resolveThreadRouteTarget: (params: { draftId?: string }) =>
+    testState.openDraftRoute ??
+    (params.draftId ? { kind: "draft", draftId: params.draftId } : null),
 }));
 vi.mock("./useSettings", () => ({ getClientSettings: () => ({}) }));
 
@@ -285,6 +291,7 @@ import {
 } from "../components/chat/preparingComposerImages";
 import { readPendingWorkspaceDefault } from "../lib/draftWorkspaceDefaults";
 import { resolveDefaultProjectRef, useNewThreadHandler } from "./useHandleNewThread";
+import { useUiStateStore } from "../uiStateStore";
 
 describe.each([
   ["new", null],
@@ -312,6 +319,36 @@ describe.each([
     expect(assigned.mock.invocationCallOrder[0]).toBeLessThan(
       testState.router.navigate.mock.invocationCallOrder[0]!,
     );
+  });
+
+  it.each([
+    {
+      name: "keeps four checked projects",
+      selected: ["alpha", "remote-project", "gamma", "delta"],
+      expected: ["alpha", "remote-project", "gamma", "delta"],
+    },
+    {
+      name: "adds the new conversation's project to four checked projects",
+      selected: ["alpha", "beta", "gamma", "delta"],
+      expected: ["alpha", "beta", "gamma", "delta", "remote-project"],
+    },
+    { name: "keeps the implicit recent-project scope", selected: [], expected: [] },
+  ])("$name", async ({ selected, expected }) => {
+    testState.reset(draft, { envMode: null, startFromOrigin: false });
+    using cleanup = new DisposableStack();
+    const previous = useUiStateStore.getState();
+    cleanup.defer(() => useUiStateStore.setState(previous));
+    previous.setSidebarProjectScopeKeys(selected);
+    previous.setSidebarFocusedProjectKey("alpha");
+
+    const opened = await useNewThreadHandler()({
+      environmentId: "environment-ssh",
+      projectId: "project-remote",
+    } as never);
+
+    expect(opened).not.toBeNull();
+    expect(useUiStateStore.getState().sidebarProjectScopeKeys).toEqual(expected);
+    expect(useUiStateStore.getState().sidebarFocusedProjectKey).toBeNull();
   });
 
   it("opens the draft before the project file is read, then applies its workspace default", async () => {
@@ -385,6 +422,28 @@ describe("useNewThreadHandler", () => {
       "draft-open",
       "Read the playbook. ",
     );
+  });
+
+  it("extends the latest selection after a delayed draft opens", async () => {
+    testState.reset(null, { envMode: null, startFromOrigin: false });
+    using cleanup = new DisposableStack();
+    const previous = useUiStateStore.getState();
+    cleanup.defer(() => useUiStateStore.setState(previous));
+    previous.setSidebarProjectScopeKeys(["alpha"]);
+
+    const pendingOpen = useNewThreadHandler()({
+      environmentId: "environment-ssh",
+      projectId: "project-remote",
+    } as never);
+    previous.setSidebarProjectScopeKeys(["beta", "gamma"]);
+    testState.completeProjectFileRead(null);
+
+    await expect(pendingOpen).resolves.not.toBeNull();
+    expect(useUiStateStore.getState().sidebarProjectScopeKeys).toEqual([
+      "beta",
+      "gamma",
+      "remote-project",
+    ]);
   });
 });
 

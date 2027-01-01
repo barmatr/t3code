@@ -80,6 +80,8 @@ export interface SettingsSearchItem {
   readonly peerLinksOnly?: boolean;
   readonly fastWorktreeCheckoutOnly?: boolean;
   readonly deleteOldToolCallsOnly?: boolean;
+  /** T4: hidden while an older server is connected, as its row is. */
+  readonly threadGroupsServerOnly?: boolean;
   readonly phoneAlertHoldOnly?: boolean;
   readonly agentFeedbackOnly?: boolean;
   readonly textGeneratorsOnly?: boolean;
@@ -99,6 +101,7 @@ export interface SettingsSearchAvailability {
   readonly hasPeerLinkHost?: boolean;
   readonly hasFastWorktreeCheckoutEnvironment?: boolean;
   readonly hasDeleteOldToolCallsEnvironment?: boolean;
+  readonly everyServerHasThreadGroups?: boolean;
   readonly hasPhoneAlertHoldEnvironment?: boolean;
   readonly hasAgentFeedbackEnvironment?: boolean;
   /** An environment without a provider allow-list, which hides text generators. */
@@ -541,14 +544,6 @@ const SETTINGS_ROWS = [
     searchTerms: [msg("sort projects sidebar manual created recent")],
   },
   {
-    id: "snooze-options",
-    title: msg("Snooze options"),
-    to: "/settings/threads",
-    searchTerms: [msg("snooze presets times later tonight tomorrow next week remind")],
-    environmentOnly: true,
-    scope: "environment-defaults",
-  },
-  {
     id: "snooze-limited-threads",
     title: msg("Snooze until limits reset"),
     to: "/settings/threads",
@@ -559,6 +554,13 @@ const SETTINGS_ROWS = [
     title: msg("Resume after usage limits"),
     to: "/settings/threads",
     searchTerms: [msg("usage quota rate limit reset recover continue")],
+  },
+  {
+    id: "thread-age-basis",
+    // oxlint-disable-next-line t3code/no-untranslated-copy -- fixed T4 interface wording
+    title: "Thread age filter date",
+    to: "/settings/general",
+    searchTerms: ["age date latest reply activity sidebar threads"],
   },
   {
     id: "working-shelf",
@@ -576,6 +578,7 @@ const SETTINGS_ROWS = [
     id: "thread-groups",
     title: msg("Thread groups"),
     to: "/settings/labs",
+    threadGroupsServerOnly: true,
     scope: "environment-defaults",
     searchTerms: [
       msg(
@@ -674,6 +677,7 @@ const SETTINGS_ROWS = [
     id: "background-compaction-beta",
     title: msg("Background compaction"),
     to: "/settings/labs",
+    threadGroupsServerOnly: true,
     scope: "environment-defaults",
     searchTerms: [
       msg("beta compact compaction context window summarize pause codex claude pi opencode"),
@@ -1859,6 +1863,7 @@ const SETTINGS_SUBSECTIONS = {
       "navigation-entries",
       "project-grouping",
       "project-order",
+      "thread-age-basis",
       "working-shelf",
       "boring-sidebar",
       "boring-sidebar-multiline",
@@ -2238,6 +2243,7 @@ export function filterAvailableSettingsSearchItems(
       (!item.fastWorktreeCheckoutOnly ||
         availability.hasFastWorktreeCheckoutEnvironment === true) &&
       (!item.deleteOldToolCallsOnly || availability.hasDeleteOldToolCallsEnvironment === true) &&
+      (!item.threadGroupsServerOnly || availability.everyServerHasThreadGroups === true) &&
       (!item.phoneAlertHoldOnly || availability.hasPhoneAlertHoldEnvironment === true) &&
       (!item.agentFeedbackOnly || availability.hasAgentFeedbackEnvironment === true) &&
       (!item.textGeneratorsOnly || availability.hasTextGeneratorsEnvironment === true) &&

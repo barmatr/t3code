@@ -166,8 +166,15 @@ export function sortLogicalProjectsByRanks<
     .map(({ project }) => project);
 }
 
-export function useSidebarProjectGroups(excludedEnvironmentIds?: ReadonlySet<EnvironmentId>) {
-  const projects = useProjects();
+/** `excludedProjectKeys` holds `environmentId:projectId` keys. */
+export function useSidebarProjectGroups(
+  excludedEnvironmentIds?: ReadonlySet<EnvironmentId>,
+  excludedProjectKeys?: ReadonlySet<string>,
+) {
+  const allProjects = useProjects();
+  const projects = excludedProjectKeys
+    ? allProjects.filter((p) => !excludedProjectKeys.has(`${p.environmentId}:${p.id}`))
+    : allProjects;
   const projectOrder = useUiStateStore((store) => store.projectOrder);
   const sortOrder = useClientSettings((s) => s.sidebarProjectSortOrder);
   const ranks = useProjectSortRanks(sortOrder, "visible");

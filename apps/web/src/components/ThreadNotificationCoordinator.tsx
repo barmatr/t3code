@@ -1,4 +1,4 @@
-import { getMessages, msg, mSource } from "gt-react";
+import { getMessages, msg } from "gt-react";
 import type { MessageResolver } from "../i18n/messages";
 import {
   type EnvironmentThreadShell,
@@ -51,6 +51,7 @@ import {
   resolveThreadListStatus,
   type ThreadListStatus,
 } from "@t3tools/client-runtime/state/thread-status";
+import { isMutedFactoryTitle } from "./sidebar/sidebarFilters";
 import {
   createThreadNotificationGate,
   isSnoozedForNotification,
@@ -60,14 +61,6 @@ import {
 import { isThreadPoppedOut, isThreadPopoutFocused, revealThreadPopout } from "../threadPopoutStore";
 import { toastManager } from "./ui/toast";
 import { hasUnseenPermissionDenial } from "@t3tools/client-runtime/state/thread-settled";
-import { selectProjectGroupingSettings } from "@t3tools/client-runtime/state/project-grouping";
-import {
-  buildSidebarProjectSnapshots,
-  resolveSidebarProjectScope,
-} from "../sidebarProjectGrouping";
-import { useUiStateStore } from "../uiStateStore";
-import { environmentProjects } from "../state/projects";
-import { primaryEnvironmentIdAtom } from "../state/primaryEnvironment";
 
 interface NotificationState extends ThreadNotificationObservation {
   readonly raw: OrchestrationV2ThreadShell;
@@ -143,14 +136,6 @@ export function startThreadNotifications(
     ? window.desktopBridge?.threadNotifications
     : undefined;
   let notificationSequence = 0;
-  let excludedEnvironmentIds: ReadonlySet<EnvironmentId> = new Set();
-  let scopedProjectKeys: ReadonlySet<string> | null = null;
-  const inSidebarScope = (
-    environmentId: EnvironmentId,
-    thread: Pick<EnvironmentThreadShell, "projectId">,
-  ) =>
-    !excludedEnvironmentIds.has(environmentId) &&
-    (scopedProjectKeys === null || scopedProjectKeys.has(`${environmentId}:${thread.projectId}`));
 
   const activeThread = () =>
     (router.state.matches.at(-1)?.params ?? {}) as {
@@ -276,17 +261,10 @@ export function startThreadNotifications(
       : null;
     const shouldClose = (key: string) => {
       if (hidden.has(key)) return true;
-      const ref = parseThreadKey(key);
-      if (excludedEnvironmentIds.has(ref.environmentId)) return true;
-      const entry = watched.get(ref.environmentId);
+      const entry = watched.get(parseThreadKey(key).environmentId);
       // Restored Windows notifications can precede both discovery and the first live snapshot.
       if (nativeNotifications && (!entry || entry.reconnecting)) return false;
-      const thread =
-        entry?.previous.get(ref.threadId)?.thread ?? entry?.restingSideChats.get(ref.threadId);
-      return (
-        (live !== null && !live.has(key)) ||
-        (scopedProjectKeys !== null && (!thread || !inSidebarScope(ref.environmentId, thread)))
-      );
+      return live !== null && !live.has(key);
     };
     closeMatchingNotifications(shouldClose);
   };
@@ -396,7 +374,7 @@ export function startThreadNotifications(
   ) => {
     const { thread, status } = state;
     if (
-      !inSidebarScope(environmentId, thread) ||
+      isMutedFactoryTitle(thread.title) ||
       registry
         .get(environmentThreadShells.hiddenThreadKeysAtom)
         .has(threadKey({ environmentId, threadId: thread.id }))
@@ -509,7 +487,6 @@ export function startThreadNotifications(
       if (
         raw &&
         !raw.archivedAt &&
-        inSidebarScope(environmentId, raw) &&
         (raw.lastVisitedAt?.epochMilliseconds ?? -Infinity) <= item.visitedAtMs
       )
         continue;
@@ -622,10 +599,7 @@ export function startThreadNotifications(
     for (const [prior, state] of changed) {
       entry.gate.observe(state.thread.id, prior, state, {
         archived: state.thread.archivedAt !== null,
-        quiet:
-          state.raw.latestRunStopRequested === true ||
-          state.raw.latestRunQuiet === true ||
-          !inSidebarScope(environmentId, state.thread),
+        quiet: state.raw.latestRunStopRequested === true || state.raw.latestRunQuiet === true,
         snoozed: isSnoozedForNotification(state.thread, state.completedAt, now),
       });
     }
@@ -758,45 +732,9 @@ export function startThreadNotifications(
     };
   };
 
-  const syncSidebarScope = () => {
-    const { sidebarExcludedEnvironmentIds, sidebarProjectScopeKeys } = useUiStateStore.getState();
-    excludedEnvironmentIds = new Set(sidebarExcludedEnvironmentIds);
-    const settings = selectProjectGroupingSettings(getClientSettings());
-    const groups = buildSidebarProjectSnapshots(
-      {
-        projects: registry.get(environmentProjects.projectsAtom),
-        settings,
-        excludedEnvironmentIds,
-        groupScratchProjects: true,
-        primaryEnvironmentId: registry.get(primaryEnvironmentIdAtom),
-        resolveEnvironmentLabel: () => null,
-      },
-      mSource,
-    );
-    const scope = resolveSidebarProjectScope({
-      groups,
-      keys: sidebarProjectScopeKeys,
-      settings,
-    });
-    scopedProjectKeys = scope.scopedProjectKeys;
-    closeHiddenPending();
-  };
-  const unsubscribeSidebarScope = useUiStateStore.subscribe((state, previous) => {
-    if (
-      state.sidebarProjectScopeKeys !== previous.sidebarProjectScopeKeys ||
-      state.sidebarExcludedEnvironmentIds !== previous.sidebarExcludedEnvironmentIds
-    ) {
-      syncSidebarScope();
-    }
-  });
-  const unsubscribeProjects = [
-    registry.subscribe(environmentProjects.projectsAtom, syncSidebarScope),
-    registry.subscribe(primaryEnvironmentIdAtom, syncSidebarScope),
-  ];
   const onSettings = () => {
     // A failed read leaves the default mode off. Only saved settings can withdraw retained toasts.
     if (nativeNotifications && !isClientSettingsHydrated()) return;
-    syncSidebarScope();
     applyMode();
     if (nativeNotifications && pending.size > 0) pruneRemovedEnvironments();
     syncEnvironments();
@@ -830,8 +768,6 @@ export function startThreadNotifications(
     stopNativeEvents?.();
     void nativeNotifications?.setReady(false).catch(() => undefined);
     unsubscribeSettings();
-    unsubscribeSidebarScope();
-    for (const unsubscribe of unsubscribeProjects) unsubscribe();
     unsubscribeEnvironmentIds();
     for (const unsubscribe of unsubscribeHidden) unsubscribe();
     unsubscribeRoute();

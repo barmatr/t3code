@@ -1283,6 +1283,8 @@ export interface DesktopBridge {
    */
   pasteAsText: (threadPopoutName?: string) => Promise<void>;
   onMenuAction: (listener: (action: string) => void) => () => void;
+  /** T4 desktop only; does not change any server or other client's shortcuts. */
+  setProjectSwitcherEnabled?: (enabled: boolean) => void;
   onSnapShotEvent: (listener: (event: DesktopSnapShotEvent) => void) => () => void;
   onQuitShortcut: (listener: (event: QuitShortcutHintEvent) => void) => () => void;
   getWindowFullscreenState: () => boolean;

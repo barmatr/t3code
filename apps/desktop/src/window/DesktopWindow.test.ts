@@ -37,6 +37,8 @@ vi.mock("./LinuxTrayHost.ts", async () => {
   const { sync } = await import("effect/Effect");
   return { linuxTrayHostAvailable: sync(() => trayHost.available) };
 });
+// ProjectSwitcherLifecycle.test.ts covers the T4 switcher shortcuts.
+vi.mock("./ProjectSwitcherShortcuts.ts", () => ({ installProjectSwitcherShortcuts: vi.fn() }));
 
 import * as DesktopAssets from "../app/DesktopAssets.ts";
 import * as DesktopConfig from "../app/DesktopConfig.ts";

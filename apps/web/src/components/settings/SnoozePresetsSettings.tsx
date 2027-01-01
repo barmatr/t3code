@@ -36,7 +36,6 @@ import {
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { commitNumberFieldOnEnter } from "./commitNumberFieldOnEnter";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
-import { useSearchableSetting } from "./settingsSearch";
 import {
   useScopedSettings,
   useScopedSettingsMixed,
@@ -149,7 +148,6 @@ function withWhen(
  */
 export function SnoozePresetsRow() {
   const gt = useGT();
-  const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const saved = settings.snoozePresets;
@@ -211,7 +209,8 @@ export function SnoozePresetsRow() {
     <SettingsRow
       serverScoped
       settingKeys={["snoozePresets"]}
-      {...searchableSetting("snooze-options")}
+      id="snooze-options"
+      title={gt`Snooze options`}
       description={gt`Choices in every snooze menu, listed soonest first. Weekdays mean the next one after today.`}
       resetAction={
         !mixed && sameSnoozePresets(presets, DEFAULT_SNOOZE_PRESETS) ? null : (

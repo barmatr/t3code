@@ -2,6 +2,46 @@
 
 ## Start a thread
 
+### T4 on macOS: switch projects
+
+While the T4 window is focused, hold `Option` and press `Tab` to cycle through the
+projects selected in the sidebar filter, or all projects when no filter is set.
+`Shift+Tab` cycles backwards; release `Option` to focus the sidebar on the selected
+project, or press `Escape` to cancel. The checkboxes define the navigation pool;
+focus only narrows the visible conversations. The most recently updated non-archived conversation in that project opens in the
+main view (subagent threads are excluded). If the project has no conversation,
+its draft opens instead. A quick `Option+Tab` switches back to the previous project;
+hold `Option` and press `Tab` repeatedly to visit the other projects in recent-use
+order. The order stays fixed until you release `Option`. Choosing the whole selected
+pool clears focus without changing the conversation.
+
+**Direction agentique** is always in the switcher, whatever the filter. Choosing it opens
+the Direction agentique view on its **Agents** tab.
+
+Each project card counts its threads as the sidebar rows label them: **Input**
+(a question, an approval or a guest request waiting on you), **Working** (running,
+or waiting on another thread or a background task) and **Done** (finished since you
+last opened it). The last card totals the projects in the switcher, without
+**Direction agentique**.
+
+While a project is focused, a **Project focus** card at the top of the sidebar names it; its
+border burns for 1.4 seconds each time focus lands on a project. Choose
+**All selected projects** in the switcher or on that card to leave focus and
+show the whole selected pool again (**All recent projects** when no filter is set).
+Changing the project checkboxes also clears focus. Focus lasts for the current
+app session; the checkboxes remain saved across restarts. Opening a conversation
+that focus hides, from history, the command palette or a link, leaves focus; the
+checkboxes are cleared only when they hide that conversation too.
+
+In T4's sidebar project filter, click a project to select it alone and close the
+menu. Hold `Shift` while clicking to add or remove individual projects while
+keeping the menu open. **All projects** clears the filter and closes the menu.
+
+Turn off **Settings → Keybindings → T4 projects → ⌥ Tab: switch project** to
+disable this shortcut. `Cmd+Tab` keeps its normal macOS behavior.
+
+### Create a conversation
+
 Choose **New thread** and a project. On web or desktop, Shift-click to use the current project. Mobile reuses the last project unless you turn off **Settings → General → Use last project**.
 
 Threads in one checkout share files and a branch. Choose **New worktree** for isolation, or **New thread in this worktree** in the branch toolbar to share one. On web and desktop, Shift-click several models in a new Git thread to give each the same prompt in its own worktree.

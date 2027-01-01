@@ -1,25 +1,17 @@
 import { useAtomValue } from "@effect/atom-react";
-import { createHasWrappedYearAtom } from "@t3tools/client-runtime/state/wrapped-notice";
-import * as Schema from "effect/Schema";
+import * as Atom from "effect/reactivity/Atom";
 
-import { environmentCatalog } from "../connection/catalog";
-import { useLocalStorage, writeLocalStorageValue } from "../hooks/useLocalStorage";
-import { environmentThreadShells, olderSettledThreads } from "./threads";
+import { environmentPresentations, environmentSummaries } from "./presentation";
 
-const OPENED_KEY = "t3code:wrapped-2026-opened";
+const wrappedSupportedAtom = Atom.make((get) =>
+  get(environmentSummaries.environmentIdsAtom).some(
+    (environmentId) =>
+      get(environmentPresentations.presentationAtom(environmentId))?.serverConfig?.environment
+        .capabilities.wrappedHistory === true,
+  ),
+).pipe(Atom.withLabel("wrapped-supported"));
 
-const hasWrappedYearAtom = createHasWrappedYearAtom({
-  threadShellsAtom: environmentThreadShells.threadShellsAtom,
-  catalogValueAtom: environmentCatalog.catalogValueAtom,
-  olderSettledAtom: olderSettledThreads.olderSettledAtom,
-});
-
-export function markWrappedOpened() {
-  writeLocalStorageValue(OPENED_KEY, true, false, Schema.Boolean);
-}
-
-export function useWrappedUnopened() {
-  const [opened] = useLocalStorage(OPENED_KEY, false, Schema.Boolean);
-  const hasYear = useAtomValue(hasWrappedYearAtom);
-  return hasYear && !opened;
+/** T4: Wrapped has no footer button, and is offered only when a server can answer it. */
+export function useWrappedSupported() {
+  return useAtomValue(wrappedSupportedAtom);
 }
