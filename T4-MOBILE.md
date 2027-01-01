@@ -20,6 +20,11 @@ partagés. Les noms internes `@t3tools/*` restent compatibles.
   5 Hours » (`HIDDEN_WINDOW_IDS` dans `UsageLimitsPooled.tsx`). L’anneau du choix de
   modèle, les alertes et le widget les lisent toujours. Le sens « consommé » est
   la préférence T3 `usageLimitsShowUsed`, active par défaut dans T4.
+- Le build **67** est disponible dans **T4 Interne** depuis le 1er janvier 2027 à
+  19 h 47 (Paris). Les trois onglets de la Direction affichent les groupes de fils sous
+  leurs rubriques, et la ligne du titre garde cinq projets et « + » sur le Duo déplié en
+  portrait. Source `c3410fc469`, tag annoté `t4-mobile-build-67`. La recette sur iPhone
+  Duo reste à faire. [Livraison Xcode Cloud](docs/t4/xcode-cloud/README.md).
 - Le build **66** est disponible dans **T4 Interne** depuis le 30 décembre 2026 à
   11 h 18 (Paris). La ligne du titre montre « T4 » et les premiers projets en icônes :
   un toucher filtre, un second rend la liste entière, « + » ouvre la pop-up des projets.

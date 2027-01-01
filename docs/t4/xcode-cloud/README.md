@@ -3,6 +3,12 @@
 Demande de Raoul du 25 novembre 2026 : livrer un build TestFlight sans compiler ni
 signer sur le Mac. Préparé sur la branche `t4-mobile-xcode-cloud`.
 
+**Le build 67 (0.1.0) est disponible dans T4 Interne depuis le 1er janvier 2027 à
+19 h 47 (Paris).** Le run `91546389-4b30-40da-bca3-4d51351f8164` a construit la
+branche `t4-mobile-groupes-direction` à `c3410fc469798c8f2ae4aab5b59543d2a7b525ee` avec
+Xcode 27.2. Le tag `t4-mobile-build-67` pointe sur cette source. Apple a confirmé
+**VALID / INTERNAL_ONLY / IN_BETA_TESTING** et l’attribution à **T4 Interne**.
+
 **Le build 66 (0.1.0) est disponible dans T4 Interne depuis le 30 décembre 2026 à
 11 h 18 (Paris).** Le run `552c5bde-8d61-4037-9d58-bbd27f3ac9e9` a construit la
 branche `t4-mobile-projets-en-icones` à `7bb94b896575366bff06651682841c023399e7a3` avec
@@ -164,6 +170,10 @@ identifier la paire à garder :
 ```bash
 T4_IOS_DELIVERED_BUILD=N vp run t4:ios:clean
 ```
+
+Quand le disque du Mac est juste, extraire l’archive sur le SSD dans un dossier
+`<archives>/build-N/` et donner `T4_IOS_ARCHIVES_DIR=<archives>` à la même commande
+(vu au build 67).
 
 Il retire les anciennes archives T4 et IPA, les Pods et les produits de compilation,
 mais conserve la dernière paire livrée. Relever l’espace libre avant et après.
