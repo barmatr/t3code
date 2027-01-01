@@ -26,6 +26,12 @@ partagés. Les noms internes `@t3tools/*` restent compatibles.
   5 Hours » (`HIDDEN_WINDOW_IDS` dans `UsageLimitsPooled.tsx`). L’anneau du choix de
   modèle, les alertes et le widget les lisent toujours. Le sens « consommé » est
   la préférence T3 `usageLimitsShowUsed`, active par défaut dans T4.
+- Le build **68** est disponible dans **T4 Interne** depuis le 1er janvier 2027 à
+  22 h 23 (Paris). Il porte la Nightly 7124 et les groupes de fils dans la liste Chats.
+  Source `9ba84ddcd1`, tag annoté `t4-mobile-build-68`. La recette sur iPhone Duo reste
+  à faire. Revenir à un build en 6720 sur les mêmes données a laissé l’app sur l’écran de
+  lancement, sur simulateur : supprimer l’app, puis l’appairer de nouveau.
+  [Livraison Xcode Cloud](docs/t4/xcode-cloud/README.md).
 - Le build **67** est disponible dans **T4 Interne** depuis le 1er janvier 2027 à
   19 h 47 (Paris). Les trois onglets de la Direction affichent les groupes de fils sous
   leurs rubriques, et la ligne du titre garde cinq projets et « + » sur le Duo déplié en
@@ -111,8 +117,8 @@ permet d’envoyer accidentellement ce client vers la fiche d’app officielle.
 ## Livrer avec Xcode Cloud
 
 Le build 34 a validé le 5 décembre 2026 l’archive, la signature et la distribution
-au groupe **T4 Interne**. La Nightly 6720 est livrée depuis le build **60**, la
-Nightly 5706 l’était depuis le build **36** ;
+au groupe **T4 Interne**. La Nightly 7124 est livrée depuis le build **68**, la
+Nightly 6720 l’était depuis le build **60**, la Nightly 5706 l’était depuis le build **36** ;
 le build **43**, disponible le 11 décembre, met le choix du modèle en deux colonnes ;
 le build **42**, disponible le 10 décembre, ajoute la section Direction factory et
 renomme l’onglet Direction agentique ; le build **41** sépare aussi les veilles
