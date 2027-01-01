@@ -15,6 +15,8 @@ partagés. Les noms internes `@t3tools/*` restent compatibles.
   `t4-mobile-7124`, commit de fusion avec la version livrée au build 67 (`cb5d417638`,
   base `v0.1.18-nightly.20261224.6720`). Les serveurs restent en 6720 : ce que T3 a
   ajouté côté serveur depuis ne s’affiche que sur une machine qui l’annonce.
+  Wrapped 2026 (page Usage, palette, commande `/wrapped`) suit cette règle par un ajout T4,
+  `wrapped-supported.ts`, comme sur le Mac.
 - La liste **Chats** affiche les groupes de fils (`thread-group-rows.ts`), avec
   l’en-tête, le repli et le point d’état de T3. Un groupe prend la place de son fil le
   plus prioritaire dans l’ordre de suivi T4. **Hot** et les filtres d’âge gardent leurs

@@ -62,6 +62,7 @@ import { SettingsScreen } from "../settings/components/SettingsScreen";
 import { NativeWorkspaceTabActivityContext } from "../../native/v5-workspace-context";
 import { useUsage, type EnvironmentUsageStatus } from "../../state/usage";
 import { useWrappedUnopened } from "../../state/wrapped-notice";
+import { useWrappedSupported } from "../../state/wrapped-supported";
 import { SettingsSection } from "../settings/components/SettingsSection";
 import { usageAxisDayLabel, usageAxisHourLabel } from "./usageAxisLabels";
 import type { UsageAccessPrompt } from "@t3tools/client-runtime/state/usage-access";
@@ -136,6 +137,7 @@ function UsageScreen(props: {
 }) {
   const gt = useGT();
   const isWrappedUnopened = useWrappedUnopened();
+  const wrappedSupported = useWrappedSupported();
   const navigation = useNavigation();
   const m = useMessages();
   const viewOptions = VIEW_OPTIONS.map((option) => ({ ...option, label: m(option.label) }));
@@ -327,31 +329,33 @@ function UsageScreen(props: {
           }
         >
           <View className="w-full gap-4 self-center" style={{ maxWidth: MAX_CONTENT_WIDTH }}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={gt`Open Wrapped 2026`}
-              onPress={() =>
-                (navigation as { navigate: (name: string) => void }).navigate("Wrapped")
-              }
-              className="flex-row items-center justify-between rounded-[24px] border-continuous bg-grouped-card px-4 py-3.5 active:opacity-80"
-            >
-              <View className="flex-1 gap-0.5 pr-3">
-                <View className="flex-row items-center gap-1.5">
-                  <Text className="text-xs font-t3-semibold text-primary-text">
-                    <T>Wrapped 2026</T>
+            {wrappedSupported ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={gt`Open Wrapped 2026`}
+                onPress={() =>
+                  (navigation as { navigate: (name: string) => void }).navigate("Wrapped")
+                }
+                className="flex-row items-center justify-between rounded-[24px] border-continuous bg-grouped-card px-4 py-3.5 active:opacity-80"
+              >
+                <View className="flex-1 gap-0.5 pr-3">
+                  <View className="flex-row items-center gap-1.5">
+                    <Text className="text-xs font-t3-semibold text-primary-text">
+                      <T>Wrapped 2026</T>
+                    </Text>
+                    {isWrappedUnopened ? <View className="size-2 rounded-full bg-primary" /> : null}
+                  </View>
+                  <Text className="text-base font-t3-medium text-foreground">
+                    <T>See your year across connected machines</T>
                   </Text>
-                  {isWrappedUnopened ? <View className="size-2 rounded-full bg-primary" /> : null}
                 </View>
-                <Text className="text-base font-t3-medium text-foreground">
-                  <T>See your year across connected machines</T>
-                </Text>
-              </View>
-              <SymbolView
-                name="chevron.right"
-                size={13}
-                tintColorClassName="accent-foreground-tertiary"
-              />
-            </Pressable>
+                <SymbolView
+                  name="chevron.right"
+                  size={13}
+                  tintColorClassName="accent-foreground-tertiary"
+                />
+              </Pressable>
+            ) : null}
             {wide ? (
               <View className="flex-row items-center gap-3">
                 {showingLimits ? (
