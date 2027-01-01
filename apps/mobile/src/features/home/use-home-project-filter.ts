@@ -54,12 +54,11 @@ export function useHomeProjectFilter(direction?: DirectionTab) {
       sidebarProjectGroupingOverrides: {},
     },
   );
-  const scopes = useProjectPickerScopes(
-    buildHomeProjectScopes(
-      { projects, environmentId: selectedEnvironmentId, projectGroupingMode },
-      m,
-    ),
+  const projectScopes = buildHomeProjectScopes(
+    { projects, environmentId: selectedEnvironmentId, projectGroupingMode },
+    m,
   );
+  const scopes = useProjectPickerScopes(projectScopes);
   const selectedProjectKey =
     directionProject !== null
       ? scopedProjectKey(directionProject.environmentId, directionProject.projectId)
@@ -71,6 +70,7 @@ export function useHomeProjectFilter(direction?: DirectionTab) {
     allProjects,
     projects,
     environments,
+    projectScopes,
     scopes,
     selectedEnvironmentId,
     selectedProjectKey,

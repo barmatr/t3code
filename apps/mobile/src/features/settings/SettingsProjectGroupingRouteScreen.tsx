@@ -15,7 +15,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { ListChoiceRow as SettingsChoiceRow } from "../../components/ui/ListChoiceRow";
 import { SettingsSection } from "./components/SettingsSection";
 import { LanguageSettingsSection } from "./SettingsLanguageRouteScreen";
-import { NewThreadSettingsSection, WorkingSectionSettings } from "./ThreadSettingsSections";
+import { NewThreadSettingsSection, SidebarSettings } from "./ThreadSettingsSections";
 import type { ThreadAgeBasis } from "../../lib/thread-age";
 
 const GROUPING_OPTIONS: ReadonlyArray<{
@@ -79,7 +79,7 @@ export function SettingsProjectGroupingRouteScreen() {
             />
           ))}
         </SettingsSection>
-        <WorkingSectionSettings />
+        <SidebarSettings />
         <SettingsSection title={gt`Age filter`}>
           <SettingsChoiceRow
             label={gt`Last agent reply`}

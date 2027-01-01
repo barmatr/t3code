@@ -1,7 +1,12 @@
 import { useProjectGroupDrag, ProjectGroupDragRow } from "./useProjectGroupDrag";
 import { useVisibleProjects } from "../../state/use-visible-projects";
 import { ThreadAgeFilterNotice } from "../home/ThreadAgeFilterNotice";
-import { createListedThreadGroupsCache } from "@t3tools/client-runtime/state/thread-groups";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
+import type { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
+import {
+  createListedThreadGroupsCache,
+  createThreadGroupDestinationsCache,
+} from "@t3tools/client-runtime/state/thread-groups";
 import {
   THREAD_LIST_SETTLED_INITIAL_COUNT,
   THREAD_LIST_SETTLED_PAGE_COUNT,
@@ -51,7 +56,7 @@ import {
 import { useThreadListShelfPreferences } from "./use-thread-list-shelf-preferences";
 import { useThreadListNow } from "./use-thread-list-now";
 import { usePendingThreadOrder } from "../../state/thread-order";
-import { threadListEnvironmentsAtom } from "../../state/presentation";
+import { threadListEnvironmentsAtom, threadListSnoozePresetsAtom } from "../../state/presentation";
 import { threadRowPermissionsAtom } from "../../state/thread-row-permissions-atom";
 import { DEFAULT_THREAD_ROW_PERMISSIONS } from "../../state/thread-row-permissions";
 import {
@@ -70,8 +75,9 @@ import {
 import { useSidebarRowThreadKey } from "./useSidebarRowThreadKey";
 import { ThreadJumpHintBadge } from "../keyboard/ThreadJumpHintBadge";
 import { useThreadJumpShortcuts } from "../keyboard/threadKeyboardShortcuts";
-import { requestThreadMessageJump } from "./threadMessageJump";
+import { requestThreadMessageJump } from "@t3tools/client-runtime/thread-message-jump";
 import { useThreadListSearchMatches } from "./useThreadListSearchMatches";
+import { settleLaunchSplashHomeRows, useLaunchSplashHold } from "../home/home-launch-splash";
 import { useHomeListOptions } from "../home/home-list-options";
 import { useAtomValueWhileVisible } from "../home/home-route-visibility";
 import {
@@ -141,6 +147,7 @@ interface ThreadNavigationSidebarProps {
   readonly onOpenEnvironmentSettings: () => void;
   readonly onNewThreadOnBranch: (thread: EnvironmentThreadShell) => void;
   readonly onNewThreadInProject: (project: EnvironmentProject) => void;
+  readonly onNewThreadInGroup: (group: ThreadGroup, projectRef: ScopedProjectRef) => void;
   readonly onOpenPendingTask: (pendingTask: PendingNewTask) => void;
   readonly onSearchQueryChange: (query: string) => void;
   readonly onSelectThread: (thread: EnvironmentThreadShell) => void;
@@ -222,6 +229,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     selectDetail({ name: "Thread", params }),
   );
   const listEnvironments = useAtomValue(threadListEnvironmentsAtom);
+  const snoozePresetsByEnvironmentId = useAtomValue(threadListSnoozePresetsAtom);
   const environments = homeListFilterEnvironments(
     workspaceEnvironments,
     listEnvironments.machineByEnvironmentId,
@@ -279,6 +287,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
   } = useThreadListSearchMatches({
     threads,
     projects,
+    projectDisplayNameByKey,
     environmentLabelsById,
     environmentIds: searchEnvironmentIds,
     projectRefs: selectedProjectScope?.projectRefs ?? null,
@@ -348,7 +357,6 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     machineByEnvironmentId,
     settlementEnvironmentIds,
     snoozeEnvironmentIds,
-    snoozePresetsByEnvironmentId,
     pinningEnvironmentIds,
     autoSettleOptOutEnvironmentIds,
     pinReorderEnvironmentIds,
@@ -356,6 +364,25 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
     titleRegenerationEnvironmentIds,
   } = listEnvironments;
   const rowPermissionsByEnvironmentId = useAtomValue(threadRowPermissionsAtom);
+  const [readGroupDestinations] = useState(createThreadGroupDestinationsCache);
+  const groupDestinationsOf = readGroupDestinations({
+    threads: threads,
+    projectLabel: (projectRef) => {
+      const key = scopedProjectKey(projectRef.environmentId, projectRef.projectId);
+      const project = projectByKey.get(key);
+      return project &&
+        project.archivedAt == null &&
+        environments.some(
+          (environment) =>
+            environment.environmentId === projectRef.environmentId &&
+            environment.connectionState === "connected",
+        ) &&
+        rowPermissionsByEnvironmentId.get(projectRef.environmentId)?.canGroupThreads === true
+        ? (projectDisplayNameByKey.get(key) ?? project.title)
+        : null;
+    },
+    environmentLabel: (environmentId) => environmentLabelsById.get(environmentId) ?? null,
+  });
   const {
     locale: snoozeMenuLocale,
     minute: snoozePresetMinute,
@@ -687,9 +714,9 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             triageOnly={rowPermissions.triageOnly}
             canShareWithGuest={rowPermissions.canShareWithGuest}
             canMoveThreads={rowPermissions.canMoveThreads}
-            settlementSupported={settlementEnvironmentIds.has(thread.environmentId)}
+            settlementSupported={snoozePresetsByEnvironmentId.has(thread.environmentId)}
             onSettleThread={settleThread}
-            snoozeSupported={snoozeEnvironmentIds.has(thread.environmentId)}
+            snoozeSupported={snoozePresetsByEnvironmentId.has(thread.environmentId)}
             snoozePresets={snoozePresetsByEnvironmentId.get(thread.environmentId)}
             pinningSupported={pinningEnvironmentIds.has(thread.environmentId)}
             autoSettleOptOutSupported={autoSettleOptOutEnvironmentIds.has(thread.environmentId)}
@@ -728,6 +755,8 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
             snoozePresets={resolvedSnoozePresets.get(item.heading.environmentIds[0]!)}
             snoozePresetSettings={snoozePresetsByEnvironmentId.get(item.heading.environmentIds[0]!)}
             actions={threadListActions}
+            newThreadDestinations={groupDestinationsOf(item.heading.group.id)}
+            onNewThreadInGroup={props.onNewThreadInGroup}
             onToggle={toggleThreadGroup}
             pane="sidebar"
           />
@@ -831,6 +860,7 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
       }}
     />
   );
+  useLaunchSplashHold(props.visible && listItems.length > 0, "sidebar");
   const showAddEnvironment =
     !catalogState.isLoadingConnections &&
     !catalogState.hasReadyEnvironment &&
@@ -904,7 +934,11 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
               <AnimatedLegendList
                 ref={listRef}
                 onLayout={shelfAnchor.sync}
-                onLoad={shelfAnchor.sync}
+                onLoad={() => {
+                  settleLaunchSplashHomeRows();
+                  shelfAnchor.sync();
+                }}
+                onTouchStart={threadSearch.holdOrder}
                 renderScrollComponent={NativeScrollView}
                 itemLayoutAnimation={THREAD_LIST_ROW_LAYOUT}
                 data={projectDrag.items}
@@ -1014,7 +1048,11 @@ function ThreadNavigationSidebarPane(props: ThreadNavigationSidebarProps) {
                   itemLayoutAnimation={THREAD_LIST_ROW_LAYOUT}
                   ref={listRef}
                   onLayout={shelfAnchor.sync}
-                  onLoad={shelfAnchor.sync}
+                  onLoad={() => {
+                    settleLaunchSplashHomeRows();
+                    shelfAnchor.sync();
+                  }}
+                  onTouchStart={threadSearch.holdOrder}
                   data={projectDrag.items}
                   alwaysRender={projectDrag.alwaysRender}
                   scrollEnabled={!projectDrag.dragging}

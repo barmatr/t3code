@@ -82,7 +82,7 @@ vi.mock("../../state/queries", () => ({ useBranches: vi.fn() }));
 vi.mock("./use-new-task-project-defaults", () => ({ useNewTaskProjectDefaults: vi.fn() }));
 vi.mock("../../state/thread-pr-presentation", () => ({ resolveThreadPrBadgeAction: vi.fn() }));
 vi.mock("../../state/use-thread-pr", () => ({ useThreadPr: () => null }));
-vi.mock("../home/swipe-row-activation", () => ({ useSwipeRowDormant: () => false }));
+vi.mock("../../state/launch-fresh", () => ({ useLaunchFresh: () => true }));
 vi.mock("../home/thread-swipe-actions", () => ({
   ThreadSwipeable: ({ children }: { children: (close: () => void) => ReactNode }) =>
     children(() => {}),

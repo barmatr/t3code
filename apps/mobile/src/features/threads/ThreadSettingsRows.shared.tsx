@@ -62,6 +62,7 @@ export function ModelRowContent(
           props.option.label,
           props.showProvider ? props.option.providerLabel : null,
           props.option.subtitle,
+          props.option.notice,
         ]
           .filter(Boolean)
           .join(", ")}
@@ -148,6 +149,9 @@ export function ModelRowContent(
                 {subtitle}
               </Text>
             </View>
+          ) : null}
+          {props.option.notice ? (
+            <Text className="text-xs text-foreground-muted">{props.option.notice}</Text>
           ) : null}
         </View>
         {props.trailingSelection}
