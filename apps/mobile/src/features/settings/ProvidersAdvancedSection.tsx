@@ -40,6 +40,7 @@ export function ProvidersAdvancedSection({
     appAtomRegistry.get(serverEnvironment.settingsValueAtom(environment.environmentId)) ??
     environment.config!.settings;
   const checks = statusCheckTargets(online);
+  const autoUpdates = autoUpdateTargets(online);
   if (checks.length === 0) return null;
   return (
     <SettingsSection
@@ -47,12 +48,14 @@ export function ProvidersAdvancedSection({
       separated
       footer={gt`For Claude threads over 200,000 tokens. “Before cache expires” is in beta.`}
     >
-      <ScopedSettingSwitch
-        label={gt`Automatic updates`}
-        description={gt`While no agent is working`}
-        targets={autoUpdateTargets(online)}
-        write={(environment, on) => update(environment, { autoUpdateProviders: on })}
-      />
+      {autoUpdates.length === 0 ? null : (
+        <ScopedSettingSwitch
+          label={gt`Automatic updates`}
+          description={gt`While no agent is working`}
+          targets={autoUpdates}
+          write={(environment, on) => update(environment, { autoUpdateProviders: on })}
+        />
+      )}
       <ScopedSettingChoice
         label={gt`Status checks`}
         targets={checks}

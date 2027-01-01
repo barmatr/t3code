@@ -107,6 +107,8 @@ export function SettingsLabsRouteScreen() {
         <MachineBetaSection
           title={gt`Background compaction`}
           icon="arrow.down.right.and.arrow.up.left"
+          // T4: an older server drops this setting, which came with the same releases.
+          capability="threadGroups"
           setting="backgroundCompactionEnabled"
           description={m(backgroundCompactionDescription)}
         />

@@ -89,7 +89,8 @@ export function autoUpdateTargets(
   environments: ReadonlyArray<ProvidersEnvironment>,
 ): ReadonlyArray<SwitchTarget<ProvidersEnvironment>> {
   return environments.flatMap((environment) => {
-    if (environment.config === null) return [];
+    // T4: an older server drops this setting, which came with the same releases as this capability.
+    if (environment.config?.environment.capabilities.threadGroups !== true) return [];
     const lock = settingLock(environment, "autoUpdateProviders", environment.canManage);
     return [
       {
