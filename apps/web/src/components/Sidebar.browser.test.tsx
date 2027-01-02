@@ -46,6 +46,7 @@ import {
   useServerConfigEnvironmentIds,
 } from "../state/entities";
 import { projectFaviconUrlAtom } from "../state/assets";
+import { useThreadSearch } from "../state/queries";
 import { readEnvironmentScope, useEnvironmentScope } from "../state/session";
 import { useEnvironmentIdentities } from "../state/environments";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
@@ -67,6 +68,7 @@ vi.mock(import("../state/olderSettledShelf"), async (original) => {
 vi.mock("../state/assets", { spy: true });
 vi.mock("@t3tools/client-runtime/state/thread-sort", { spy: true });
 vi.mock("../state/entities", { spy: true });
+vi.mock("../state/queries", { spy: true });
 vi.mock("../state/environments", { spy: true });
 vi.mock("../hooks/useHandleNewThread", { spy: true });
 vi.mock("../hooks/useNowMinute", { spy: true });
@@ -2609,6 +2611,7 @@ it("lists thread groups whole in Direction agentique, with their makers, and fol
     "group:active:makers",
     "produit",
     "besoin",
+    "autre-projet",
     "Agents",
     "seul",
   ];
@@ -2619,7 +2622,7 @@ it("lists thread groups whole in Direction agentique, with their makers, and fol
   // Folding keeps the section and reports the thread that waits for an answer.
   await userEvent.click(heading("group:active:makers"));
   await expect.element(heading("group:active:makers")).toHaveAttribute("aria-expanded", "false");
-  const folded = unfolded.filter((item) => item !== "produit" && item !== "besoin");
+  const folded = unfolded.filter((item) => !["produit", "besoin", "autre-projet"].includes(item));
   await vi.waitFor(() => expect(listed()).toEqual(folded));
   expect(heading("group:active:makers").textContent).toContain("Input");
   expect(JSON.parse(localStorage.getItem(collapsedKey)!)).toEqual(["makers"]);
@@ -2662,6 +2665,110 @@ it("lists thread groups whole in Direction agentique, with their makers, and fol
     expect(listed()).toEqual(["Direction factory", "group:active:makers", "besoin"]),
   );
 });
+
+it.each(["emax", "imagine", "agents"] as const)(
+  "lists a thread without a project with its group in the %s tab",
+  async (entityId) => {
+    using stack = new DisposableStack();
+    const storage = {
+      "t4:sidebar-agents-view": "true",
+      "t4:sidebar-direction-entity": JSON.stringify(entityId),
+      // Direction agentique ignores the ordinary age filter, for guests too.
+      "t4:sidebar-age": JSON.stringify("10m"),
+      "t4:sidebar-agents-hot": "false",
+      "t3code:sidebar:collapsed-groups": "[]",
+    };
+    for (const [key, value] of Object.entries(storage)) {
+      stack.defer(() => localStorage.removeItem(key));
+      localStorage.setItem(key, value);
+    }
+    const { directionEntities } = await import("./sidebar/sidebarFilters");
+    const own = directionEntities.find(({ id }) => id === entityId)!.project;
+    const other = directionEntities.find(({ id }) => id !== entityId)!.project;
+    const { environmentId } = own;
+    const scratch = {
+      ...project("scratch"),
+      environmentId,
+      title: "No project",
+      isScratch: true as const,
+    };
+    vi.mocked(useProjects).mockReturnValue([
+      { ...project(own.projectId), environmentId },
+      { ...project(other.projectId), environmentId },
+      scratch,
+    ]);
+    vi.mocked(useServerConfigEnvironmentIds).mockReturnValue(new Set([environmentId]));
+    stack.defer(() => vi.mocked(useServerConfigEnvironmentIds).mockReset());
+    vi.mocked(useThreadRouteTarget).mockReturnValue(null);
+    const lot = { id: "lot", name: "Lot" };
+    const row = (
+      id: string,
+      title: string,
+      projectId: Project["id"],
+      group: typeof lot | null = lot,
+      hasPendingUserInput = false,
+    ) => ({
+      ...makeThreadFixture({
+        environmentId,
+        projectId,
+        id: ThreadId.make(id),
+        title,
+        group,
+        latestUserMessageAt: "2026-11-25T09:47:00Z",
+      }),
+      hasPendingUserInput,
+    });
+    vi.mocked(useQuietThreadShells).mockReturnValue([
+      row("directeur", "Directeur technique", own.projectId),
+      row("invite", "Box internet", scratch.id, lot, true),
+      row("autre-onglet", "Agent voisin", other.projectId),
+      row("sans-groupe", "Box seule", scratch.id, null),
+    ]);
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    const list = screen.container.querySelector('[data-slot="scroll-area-viewport"]')!;
+    const rows = () =>
+      [...list.querySelectorAll<HTMLElement>("[data-thread-item]")]
+        .filter((item) => !item.closest("[inert]"))
+        .map((item) => item.dataset.threadItem!.split(":").at(-1));
+    await vi.waitFor(() => expect(rows()).toEqual(["invite", "directeur"]));
+    expect(list.textContent).toContain("Directeurs");
+    expect(list.textContent).not.toContain("Divers");
+    const heading = list.querySelector<HTMLButtonElement>(
+      'button[data-sidebar-row="group:active:lot"]',
+    )!;
+    expect(heading.textContent).toBe("Lot2");
+    await userEvent.click(heading);
+    await vi.waitFor(() => expect(rows()).toEqual([]));
+    expect(heading.textContent).toContain("Input");
+    await userEvent.click(heading);
+
+    // HOT leaves the guest alone under its group, still in the group's own section.
+    const hot = screen.getByRole("button", { name: /^Hot:/ });
+    await userEvent.click(hot);
+    await vi.waitFor(() => expect(rows()).toEqual(["invite"]));
+    expect(list.textContent).toContain("Directeurs");
+    await userEvent.click(hot);
+
+    const search = screen.getByRole("combobox", { name: "Search threads" });
+    await search.fill("internet");
+    const results = screen.getByRole("listbox", { name: "Thread search results" });
+    await expect.element(results.getByText("Box internet")).toBeInTheDocument();
+    // Messages are searched in the guest's project as well.
+    expect(vi.mocked(useThreadSearch).mock.lastCall![2]).toMatchObject({
+      projectIdsByEnvironment: { [environmentId]: [own.projectId, scratch.id] },
+    });
+    await search.fill("");
+
+    // The ordinary list keeps the guest.
+    localStorage.setItem("t4:sidebar-age", JSON.stringify("all"));
+    await userEvent.click(screen.getByRole("button", { name: "Direction agentique", exact: true }));
+    await expect.element(screen.getByText("Box internet", { exact: true }).first()).toBeVisible();
+  },
+);
 
 it("raises a group that waits for an answer in its Direction agentique section", async () => {
   using stack = new DisposableStack();

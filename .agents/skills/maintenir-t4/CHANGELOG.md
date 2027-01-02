@@ -1,5 +1,12 @@
 # Changelog — maintenir-t4
 
+## 2027-01-02 — Groupes complets dans Direction agentique
+
+- **Demandeur :** Raoul, besoin `t4-direction-groupe-complet` de la Direction factory.
+- **Auteur de l'implémentation :** Claude Code (Claude Opus 5.6).
+- **Raison :** un fil sans projet manquait dans son groupe, l'onglet Agents n'acceptant d'un autre projet que les titres « Factory — … ».
+- **Effet pratique :** les personnalisations décrivent les fils invités dans les trois onglets et la rubrique qu'ils ne changent pas. La règle existe aussi dans T4 Mobile : la changer dans les deux dépôts ensemble.
+
 ## 2027-01-01 — Portage sur la Nightly 7124 et groupes dans Direction agentique
 
 - **Demandeur :** Raoul, besoin `t4-nightly-7124` de la Direction factory.

@@ -8,7 +8,7 @@ import {
   agentSections,
   agentsProject,
   directionEntities,
-  factoryGuestThreads,
+  directionGuestThreads,
   groupAgentThreads,
   isAgentsProject,
 } from "./sidebarFilters";
@@ -269,51 +269,91 @@ describe("thread groups in Direction agentique", () => {
     ).toEqual(["Directeur technique", "Compte rendu"]);
   });
 
-  it("lists the product director's makers from other projects, and nothing else from there", () => {
+  const MAC = agentsProject.environmentId;
+  const SCRATCH = { environmentId: MAC, projectId: ProjectId.make("scratch") };
+  const REPOSITORY = { environmentId: MAC, projectId: ProjectId.make("repository") };
+  const member = (
+    title: string,
+    group: { readonly id: string } | null,
+    overrides: Partial<{
+      environmentId: EnvironmentId;
+      projectId: ProjectId;
+      archivedAt: string | null;
+      settledOverride: string | null;
+    }> = {},
+  ) => ({
+    ...agentsProject,
+    title,
+    group,
+    archivedAt: null,
+    settledOverride: null,
+    ...overrides,
+  });
+  const archived = { archivedAt: "2026-11-22T12:00:00.000Z" };
+  const settled = { settledOverride: "settled" };
+
+  it.each(directionEntities)(
+    "invites every open thread of a group into $id, whatever its title or project",
+    ({ id, project }) => {
+      const other = directionEntities.find((entity) => entity.id !== id)!;
+      const host = member("Directeur technique", lot, project);
+      const invited = [
+        member("Box internet", lot, SCRATCH),
+        member("Relecture", lot, REPOSITORY),
+        member("Factory — besoin-a", lot, REPOSITORY),
+      ];
+      const left = [
+        member("Sans groupe", null, SCRATCH),
+        member("Autre groupe", { id: "autre" }, SCRATCH),
+        member("Réglé", lot, { ...SCRATCH, ...settled }),
+        member("Archivé", lot, { ...SCRATCH, ...archived }),
+        member("Autre machine", lot, {
+          ...SCRATCH,
+          environmentId: EnvironmentId.make("other"),
+        }),
+        member("Autre onglet", lot, other.project),
+      ];
+      expect(directionGuestThreads([host, ...invited, ...left], id)).toEqual(invited);
+      // The tab needs an open thread of its own in the group.
+      for (const closed of [settled, archived])
+        expect(directionGuestThreads([{ ...host, ...closed }, ...invited], id)).toEqual([]);
+      expect(directionGuestThreads(invited, id)).toEqual([]);
+    },
+  );
+
+  const isGuest = (row: ReturnType<typeof member>) => !isAgentsProject(row);
+
+  it("keeps a group's section whatever its guests are called", () => {
     const makers = { id: "makers" };
-    const repository = ProjectId.make("repository");
-    const [emax] = directionEntities;
-    const member = (
-      title: string,
-      group: { readonly id: string } | null,
-      overrides: Partial<{
-        environmentId: EnvironmentId;
-        projectId: ProjectId;
-        archivedAt: string | null;
-        settledOverride: string | null;
-      }> = {},
-    ) => ({
-      ...agentsProject,
-      title,
-      group,
-      archivedAt: null,
-      settledOverride: null,
-      ...overrides,
-    });
-    const other = { projectId: repository };
-    const product = member("Factory — Directeur produit", makers);
-    const makersOnly = [
-      member("Factory — besoin-a", makers, other),
-      member("Factory — besoin-b", makers, { ...other, settledOverride: "settled" }),
-      member("Factory — besoin-c", makers, { ...other, archivedAt: "2026-11-22T12:00:00.000Z" }),
-      member("Factory — besoin-d", null, other),
-      member("Factory — besoin-e", lot, other),
-      member("Relecture", makers, other),
-      member("Factory reset", makers, other),
-      member("Factory — besoin-f", makers, {
-        ...other,
-        environmentId: EnvironmentId.make("other"),
-      }),
-      member("Factory — besoin-g", makers, { projectId: emax.project.projectId }),
+    const scope = [
+      member("Directeur invité", makers, SCRATCH),
+      member("Factory — besoin-a", makers, REPOSITORY),
+      member("Factory — Expert QA", makers),
+      member("Factory — Directeur produit", null),
+      member("Factory — Directeur produit bis", lot, SCRATCH),
+      member("Agent veille", lot),
     ];
-    const director = member("Directeur technique", lot);
-    expect(titles(factoryGuestThreads([product, director, ...makersOnly]))).toEqual([
-      "Factory — besoin-a",
+    const listedWithGuests = (threads: typeof scope) =>
+      agentSections(threads, { guests: { scope, isGuest } }).map(({ role, threads: rows }) => [
+        role,
+        titles(rows),
+      ]);
+    expect(listedWithGuests(scope)).toEqual([
+      [
+        "Direction factory",
+        [
+          "Factory — Directeur produit",
+          "Factory — Expert QA",
+          "Directeur invité",
+          "Factory — besoin-a",
+        ],
+      ],
+      ["Agents", ["Factory — Directeur produit bis", "Agent veille"]],
     ]);
-    // Without an open Factory thread of the Agents project in the group, no maker enters.
-    expect(factoryGuestThreads([director, ...makersOnly])).toEqual([]);
-    expect(
-      factoryGuestThreads([{ ...product, archivedAt: "2026-11-22T12:00:00.000Z" }, ...makersOnly]),
-    ).toEqual([]);
+    // HOT can leave only the guests: the group stays where its own threads put it.
+    expect(listedWithGuests(scope.filter(isGuest))).toEqual([
+      ["Direction factory", ["Directeur invité", "Factory — besoin-a"]],
+      ["Agents", ["Factory — Directeur produit bis"]],
+    ]);
   });
 });

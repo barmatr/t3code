@@ -98,40 +98,68 @@ export function agentRole(title: string) {
 interface GroupedThread {
   readonly title: string;
   readonly group?: { readonly id: string } | null | undefined;
+  readonly settledOverride?: string | null | undefined;
 }
 
 /**
- * The role sections of Direction agentique, in display order. Same rule as T4 Mobile's
- * agents-home-sections.ts: a thread group never splits. It lists whole in the highest section
- * its threads reach, where its first thread arrives. Search passes `flat` to ignore groups.
+ * Same rule as T4 Mobile's agents-home-sections.ts. A group lists whole, where its first thread
+ * arrives, in the highest section the tab's own threads reach. `guests.scope` tells it when only
+ * guests from other projects are listed. Search passes `flat` to ignore groups.
  */
 export function agentSections<T extends GroupedThread>(
   threads: readonly T[],
-  { flat = false }: { readonly flat?: boolean } = {},
+  {
+    flat = false,
+    guests,
+  }: {
+    readonly flat?: boolean;
+    readonly guests?: { readonly scope: readonly T[]; readonly isGuest: (thread: T) => boolean };
+  } = {},
 ) {
   interface Block {
     readonly rows: { readonly thread: T; readonly rank: number }[];
+    /** Index in `roleLabels`. */
     section: number;
     rank: number;
   }
   const blocks: Block[] = [];
   const groupBlocks = new Map<string, Block>();
-  for (const thread of threads) {
+  const placeOf = (thread: T) => {
     const start = titleStart(thread.title);
     const factory = factoryRank(start);
-    const section = roleLabels.indexOf(roleOf(start, factory));
-    const rank = factory ?? factoryProfiles.length;
+    return {
+      section: roleLabels.indexOf(roleOf(start, factory)),
+      rank: factory ?? factoryProfiles.length,
+    };
+  };
+  const raise = (block: Block, place: ReturnType<typeof placeOf>) => {
+    block.section = Math.min(block.section, place.section);
+    block.rank = Math.min(block.rank, place.rank);
+  };
+  for (const thread of threads) {
+    const place = placeOf(thread);
     const groupId = flat ? undefined : thread.group?.id;
-    const block = groupId === undefined ? undefined : groupBlocks.get(groupId);
-    if (block) {
-      block.rows.push({ thread, rank });
-      block.section = Math.min(block.section, section);
-      block.rank = Math.min(block.rank, rank);
-      continue;
+    let block = groupId === undefined ? undefined : groupBlocks.get(groupId);
+    if (!block) {
+      block = { rows: [], section: Infinity, rank: Infinity };
+      blocks.push(block);
+      if (groupId !== undefined) groupBlocks.set(groupId, block);
     }
-    const added: Block = { rows: [{ thread, rank }], section, rank };
-    blocks.push(added);
-    if (groupId !== undefined) groupBlocks.set(groupId, added);
+    block.rows.push({ thread, rank: place.rank });
+    if (groupId === undefined || !guests?.isGuest(thread)) raise(block, place);
+  }
+  for (const [groupId, block] of groupBlocks) {
+    if (block.section !== Infinity) continue;
+    for (const thread of guests?.scope ?? [])
+      if (
+        thread.group?.id === groupId &&
+        thread.settledOverride !== "settled" &&
+        !guests?.isGuest(thread)
+      )
+        raise(block, placeOf(thread));
+    // No open thread of the tab is known: list the guests under their own titles.
+    if (block.section === Infinity)
+      for (const { thread } of block.rows) raise(block, placeOf(thread));
   }
   return roleLabels.flatMap((role, section) => {
     const listed = blocks.filter((block) => block.section === section);
@@ -173,44 +201,29 @@ export function groupAgentThreads<T extends { readonly title: string }>(
   return agentSections(threads, { flat: true }).flatMap((section) => section.threads);
 }
 
-// A thread enters from another project only with the full "Factory — <need>" form.
-const factoryMakerTitle = /^factory\s*[—–-]\s*\S/iu;
-
 /**
- * The open "Factory — …" threads of other projects that share a group with a Factory thread of
- * the Agents project: the product director's makers. Nothing else enters Direction agentique
- * from another project, and these threads stay in the ordinary list too.
+ * The open threads of other projects, or of none, that share a group with an open thread of the
+ * Direction tab. They stay in the ordinary list too; another tab's thread stays in its own.
  */
-export function factoryGuestThreads<
+export function directionGuestThreads<
   T extends GroupedThread & {
     readonly environmentId: EnvironmentId;
     readonly projectId: ProjectId;
     readonly archivedAt: string | null;
-    readonly settledOverride?: string | null | undefined;
   },
->(threads: readonly T[]): T[] {
-  const groupKey = (thread: T) => `${thread.environmentId}:${thread.group?.id}`;
-  const factoryGroups = new Set<string>();
-  for (const thread of threads) {
-    if (
-      thread.group &&
-      thread.archivedAt === null &&
-      thread.environmentId === agentsProject.environmentId &&
-      thread.projectId === agentsProject.projectId &&
-      factoryRank(titleStart(thread.title)) !== null
-    )
-      factoryGroups.add(groupKey(thread));
-  }
-  if (factoryGroups.size === 0) return [];
-  return threads.filter(
+>(threads: readonly T[], entityId: DirectionEntityId): T[] {
+  const { environmentId, projectId } = directionEntity(entityId).project;
+  const candidates = threads.filter(
     (thread) =>
       thread.group != null &&
-      factoryGroups.has(groupKey(thread)) &&
+      thread.environmentId === environmentId &&
       thread.archivedAt === null &&
-      thread.settledOverride !== "settled" &&
-      !isAgentsProject(thread) &&
-      factoryMakerTitle.test(titleStart(thread.title)),
+      thread.settledOverride !== "settled",
   );
+  const groupIds = new Set(
+    candidates.flatMap((thread) => (thread.projectId === projectId ? thread.group!.id : [])),
+  );
+  return candidates.filter((thread) => groupIds.has(thread.group!.id) && !isAgentsProject(thread));
 }
 
 const basisSchema = Schema.Literals(["assistant_reply", "conversation_activity"]);

@@ -9,8 +9,8 @@ import {
   agentsProject,
   directionEntities,
   directionEntity,
+  directionGuestThreads,
   directionProjectKeys,
-  factoryGuestThreads,
   groupAgentThreads,
   isAgentsProject,
   readAgentsView,
@@ -849,7 +849,9 @@ function useSidebarThreads(input: {
           };
         });
   const directionSections = input.agentsView
-    ? agentSections([...pinnedThreads, ...urgentThreadsFirst(activeThreads)])
+    ? agentSections([...pinnedThreads, ...urgentThreadsFirst(activeThreads)], {
+        guests: { scope: input.scopeThreads, isGuest: (thread) => !isAgentsProject(thread) },
+      })
     : [];
   const directionThreads = directionSections.flatMap((section) => section.threads);
   const orderedThreads = [
@@ -1656,11 +1658,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     scopedProjectKeys,
     delegatedUnderParent,
   });
-  // The product director's makers work in other projects; Direction agentique lists them with it.
-  const guestThreads =
-    agentsView && directionEntityId === "agents"
-      ? filterVisibleThreadListThreads(factoryGuestThreads(listedThreads), { delegatedUnderParent })
-      : EMPTY_THREADS;
+  // A Direction tab lists its groups whole, with their threads from other projects or from none.
+  const guestThreads = agentsView
+    ? filterVisibleThreadListThreads(directionGuestThreads(listedThreads, directionEntityId), {
+        delegatedUnderParent,
+      })
+    : EMPTY_THREADS;
   const scopeThreads =
     guestThreads.length === 0 ? projectThreads : [...projectThreads, ...guestThreads];
   // Observe the whole scope so a hidden snooze can re-enter Hot at its exact deadline.
@@ -1698,11 +1701,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           }),
         )
       : undefined;
+  // Guests are on their tab's machine. Sorted, so a list that reorders does not search again.
+  const guestProjectIds = [...new Set(guestThreads.map((thread) => thread.projectId))].sort();
   const threadSearch = useThreadSearch(
     connectedEnvironmentIds.filter((id) => projectIdsByEnvironment.has(id)),
     threadSearchQuery,
     {
-      projectIdsByEnvironment: Object.fromEntries(projectIdsByEnvironment),
+      projectIdsByEnvironment: Object.fromEntries(
+        Array.from(projectIdsByEnvironment, ([environmentId, ids]) => [
+          environmentId,
+          [...ids, ...guestProjectIds],
+        ]),
+      ),
       ...(searchEnvironmentLabels === undefined
         ? {}
         : { environmentLabels: searchEnvironmentLabels }),
