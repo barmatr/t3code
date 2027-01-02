@@ -44,6 +44,8 @@ T3 Nightly `v0.1.8-nightly.20261104.4165`.
   magasin pnpm, et sa suppression ne libère que 0,4 Go. Une copie de recette
   (`../t4mobile-recette-*`) se retire en entier à la fin de la recette, une fois ses
   modifications enregistrées ailleurs.
+- **Ce fork est public.** Les commits et les étiquettes se signent avec l'adresse anonyme GitHub de la configuration locale ; un contrôle avant envoi (`hook.t4-adresse`, dans `.git/config`) refuse l'adresse personnelle de Raoul : corriger le commit, ne jamais le contourner. Dans les fichiers et les messages, écrire `~/…` au lieu du chemin complet du Mac, et aucune adresse IP réelle.
+- L'historique a été réécrit le 2 janvier 2027 : ne rien pousser depuis une branche plus ancienne, repartir de sa version sur `fork`.
 - Les remotes servent à lire les sources. Aucun commit, push ou build EAS sans
   demande explicite. La livraison automatique utilise désormais Xcode Cloud, validé par le build 34.
   La signature locale reste disponible en repli ; voir la procédure de reprise.
