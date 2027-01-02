@@ -53,7 +53,7 @@ import {
   resolveAgentsProject,
   type DirectionTab,
 } from "./agents-project";
-import { factoryGuestThreadKeys } from "./agents-home-sections";
+import { directionGuestThreadKeys } from "./agents-home-sections";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { ThreadListFlameContext } from "../threads/thread-temperature-marker";
@@ -116,7 +116,7 @@ export function HomeRouteScreen(props: {
       visible,
     ),
   );
-  const guestThreadKeys = factoryGuestThreadKeys(allThreads, props.direction);
+  const guestThreadKeys = directionGuestThreadKeys(allThreads, props.direction);
   const threads = allThreads.filter(
     (thread) =>
       isHomeTabProject(thread, props.direction) ||

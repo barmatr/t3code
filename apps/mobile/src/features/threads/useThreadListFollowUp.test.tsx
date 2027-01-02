@@ -791,6 +791,14 @@ it("hot ignores age, preserves project/environment/search, and reacts to real Do
   expect(new Set(ids())).toEqual(new Set(["waiting", "other-project"]));
   await render({ ...hot, searchQuery: "unread", searchMatches: new Map([[`${env}:unread`, {}]]) });
   expect(ids()).toEqual([]);
+  // A Direction tab lists its group's guests even from a hidden project, and nothing else of it.
+  await render({
+    ...hot,
+    environmentId: env,
+    projectRefs: [{ environmentId: env, projectId: otherProject }],
+    guestThreadKeys: new Set([`${env}:approval`]),
+  });
+  expect(new Set(ids())).toEqual(new Set(["approval", "other-project"]));
   await render(hot);
   await act(async () =>
     registry.set(testPreferencesAtom, AsyncResult.success({ hiddenProjectKeys: [] })),

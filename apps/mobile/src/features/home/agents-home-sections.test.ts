@@ -25,7 +25,7 @@ import {
 } from "../threads/threadListFollowUp";
 import { AGENTS_PROJECT, DIRECTION_PROJECTS, DIRECTION_TABS } from "./agents-project";
 import {
-  factoryGuestThreadKeys,
+  directionGuestThreadKeys,
   groupAgentsHomeItems,
   type HomeListItem,
 } from "./agents-home-sections";
@@ -522,7 +522,6 @@ it("normalizes each thread title once while grouping", () => {
 const MODEL = { instanceId: ProviderInstanceId.make("codex"), model: "test-model" };
 const lot = { id: "lot", name: "Lot" };
 const makers = { id: "makers", name: "Factory" };
-const repository = ProjectId.make("repository");
 
 function member(
   id: string,
@@ -632,43 +631,97 @@ it("leaves snoozed and settled members on their shelves, and search results flat
   ]);
 });
 
-it("lists the product director's makers from other projects, and nothing else from there", () => {
-  const other = { projectId: repository };
-  const threads = [
-    member("product", "Factory — Directeur produit", makers),
-    member("expert", "Factory — Expert QA", null),
-    member("director", "Directeur technique", lot),
-    member("maker", "Factory — besoin-a", makers, { ...other, hasPendingUserInput: true }),
-    member("maker-closed", "Factory — besoin-b", makers, {
-      ...other,
-      settledOverride: "settled",
-      settledAt: NOW,
-    }),
-    member("maker-archived", "Factory — besoin-c", makers, { ...other, archivedAt: NOW }),
-    member("maker-alone", "Factory — besoin-d", null, other),
-    member("maker-other-group", "Factory — besoin-e", lot, other),
-    member("same-group", "Relecture", makers, other),
-    member("near-title", "Factory reset", makers, other),
-    member("other-machine", "Factory — besoin-f", makers, {
-      ...other,
+const SCRATCH = { projectId: ProjectId.make("scratch") };
+const REPOSITORY = { projectId: ProjectId.make("repository") };
+
+it.each(DIRECTION_TABS)("lists every open thread of a group in %s", (tab) => {
+  const ref = DIRECTION_PROJECTS[tab];
+  const scope = { environmentId: ref.environmentId, projectId: ref.projectId };
+  const otherTab = DIRECTION_TABS.find((candidate) => candidate !== tab)!;
+  const settled = { settledOverride: "settled", settledAt: NOW } as const;
+  const host = member("host", "Directeur technique", lot, scope);
+  const invited = [
+    member("no-project", "Box internet", lot, SCRATCH),
+    member("repository", "Relecture", lot, REPOSITORY),
+    member("maker", "Factory — besoin-a", lot, REPOSITORY),
+  ];
+  const left = [
+    member("ungrouped", "Sans groupe", null, SCRATCH),
+    member("other-group", "Autre groupe", makers, SCRATCH),
+    member("settled", "Réglé", lot, { ...SCRATCH, ...settled }),
+    member("archived", "Archivé", lot, { ...SCRATCH, archivedAt: NOW }),
+    member("other-machine", "Autre machine", lot, {
+      ...SCRATCH,
       environmentId: EnvironmentId.make("other"),
     }),
-    member("other-direction", "Factory — besoin-g", makers, {
-      projectId: DIRECTION_PROJECTS.directionEmax.projectId,
+    member("other-tab", "Autre onglet", lot, {
+      projectId: DIRECTION_PROJECTS[otherTab].projectId,
     }),
   ];
-  const guestThreadKeys = factoryGuestThreadKeys(threads, "pullRequests");
-  expect([...guestThreadKeys]).toEqual([`${environmentId}:maker`]);
-  expect(factoryGuestThreadKeys(threads, "directionEmax").size).toBe(0);
-  expect(factoryGuestThreadKeys(threads, undefined).size).toBe(0);
-  expect(labels(sections(threads, { guestThreadKeys }))).toEqual([
-    "agents-section:directors",
+  const threads = [host, ...invited, ...left];
+  const guestThreadKeys = directionGuestThreadKeys(threads, tab);
+  expect([...guestThreadKeys]).toEqual(invited.map(({ id }) => `${environmentId}:${id}`));
+  const list = sections(threads, { guestThreadKeys }, { projectRefs: [scope] });
+  expect(labels(list).slice(0, 2)).toEqual(["agents-section:directors", "list-group:active:lot"]);
+  expect(labels(list).slice(2).toSorted()).toEqual(["host", "maker", "no-project", "repository"]);
+  expect(list[1]).toMatchObject({ heading: { count: 4 } });
+
+  // The tab needs an open thread of its own in the group, and Chats invites none.
+  for (const closed of [settled, { archivedAt: NOW }])
+    expect(directionGuestThreadKeys([{ ...host, ...closed }, ...invited], tab).size).toBe(0);
+  expect(directionGuestThreadKeys(invited, tab).size).toBe(0);
+  expect(directionGuestThreadKeys(threads, undefined).size).toBe(0);
+});
+
+it("keeps a group's section whatever its guests are called, in HOT too", () => {
+  const waiting = { hasPendingUserInput: true };
+  const threads = [
+    member("guest-director", "Directeur invité", makers, { ...SCRATCH, ...waiting }),
+    member("maker", "Factory — besoin-a", makers, REPOSITORY),
+    member("expert", "Factory — Expert QA", makers),
+    member("product", "Factory — Directeur produit", null),
+    member("guest-factory", "Factory — besoin-b", lot, { ...SCRATCH, ...waiting }),
+    member("agent", "Agent veille", lot),
+  ];
+  const guestThreadKeys = directionGuestThreadKeys(threads, "pullRequests");
+  const list = labels(sections(threads, { guestThreadKeys }));
+  expect(list).toEqual([
+    "agents-section:factory",
+    "product",
+    "list-group:active:makers",
+    "expert",
+    "guest-director",
+    "maker",
+    "agents-section:agents",
     "list-group:active:lot",
-    "director",
+    "guest-factory",
+    "agent",
+  ]);
+  // Only the guests are hot, so the group stays where its own threads put it.
+  expect(labels(sections(threads, { guestThreadKeys }, { hot: true }))).toEqual([
     "agents-section:factory",
     "list-group:active:makers",
-    "product",
-    "maker",
-    "expert",
+    "guest-director",
+    "agents-section:agents",
+    "list-group:active:lot",
+    "guest-factory",
   ]);
+});
+
+it("folds, selects and finds a guest like the group's other threads", () => {
+  const threads = [
+    member("director", "Directeur technique", lot),
+    member("guest", "Box internet", lot, { ...SCRATCH, hasPendingUserInput: true }),
+  ];
+  const guestThreadKeys = directionGuestThreadKeys(threads, "pullRequests");
+  const folded = { guestThreadKeys, toggledGroupKeys: new Set(["lot"]) };
+  const collapsed = sections(threads, folded);
+  expect(labels(collapsed)).toEqual(["agents-section:directors", "list-group:active:lot"]);
+  expect(collapsed[1]).toMatchObject({ heading: { count: 2, collapsed: true, dot: "attention" } });
+  expect(
+    labels(sections(threads, { ...folded, selectedThreadKey: `${environmentId}:guest` })),
+  ).toEqual(["agents-section:directors", "list-group:active:lot", "guest"]);
+  expect(
+    labels(sections(threads, { guestThreadKeys, searching: true }, { searchQuery: "internet" })),
+  ).toEqual(["agents-section:miscellaneous", "guest"]);
 });

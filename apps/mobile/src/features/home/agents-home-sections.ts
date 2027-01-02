@@ -2,7 +2,12 @@ import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell
 import { threadGroupIcons } from "@t3tools/client-runtime/state/thread-groups";
 
 import { threadListRowsAreEqual, type ThreadListRowItem } from "../threads/threadListFollowUp";
-import { directionTabOf, isAgentsProject, type DirectionTab } from "./agents-project";
+import {
+  DIRECTION_PROJECTS,
+  directionTabOf,
+  isAgentsProject,
+  type DirectionTab,
+} from "./agents-project";
 import { layoutGroupRows, withRowDividers, type GroupedListRow } from "./thread-group-rows";
 
 type AgentsHomeSection = "directors" | "factory" | "agents" | "miscellaneous" | "snoozed";
@@ -23,8 +28,6 @@ const AGENT_TITLE = /^(?:agente?s?|aiguilleur|sécurité\s+du)(?![\p{L}\p{M}\p{N
 const FACTORY_TITLE = /^factory(?![\p{L}\p{M}\p{N}\p{Pc}])/iu;
 const FACTORY_PROFILE =
   /^(directeur produit|expert technique|expert qa|expert recette)(?![\p{L}\p{M}\p{N}\p{Pc}])/iu;
-// A thread enters from another project only with the full "Factory — <need>" form.
-const FACTORY_MAKER_TITLE = /^factory\s*[—–-]\s*\S/iu;
 const FACTORY_PROFILES = ["directeur produit", "expert technique", "expert qa", "expert recette"];
 
 function titleStart(title: string): string {
@@ -58,34 +61,27 @@ const threadKey = (thread: Pick<EnvironmentThreadShell, "environmentId" | "id">)
 const NO_GUESTS: ReadonlySet<string> = new Set();
 
 /**
- * The open "Factory — …" threads of other projects that share a group with a Factory thread of
- * the Agents project. Nothing else enters a Direction tab from another project: personal
- * projects have groups that touch the Direction too.
+ * The open threads of other projects, or of none, that share a group with an open thread of the
+ * Direction tab. They stay in Chats too; another tab's thread stays in its own.
  */
-export function factoryGuestThreadKeys(
+export function directionGuestThreadKeys(
   threads: readonly EnvironmentThreadShell[],
   direction: DirectionTab | undefined,
 ): ReadonlySet<string> {
-  if (direction !== "pullRequests") return NO_GUESTS;
-  const factoryGroups = new Set<string>();
-  for (const thread of threads) {
-    if (
-      thread.group &&
-      thread.archivedAt === null &&
-      directionTabOf(thread) === direction &&
-      FACTORY_TITLE.test(titleStart(thread.title))
-    )
-      factoryGroups.add(`${thread.environmentId}:${thread.group.id}`);
-  }
-  if (factoryGroups.size === 0) return NO_GUESTS;
-  const guests = threads.filter(
+  if (direction === undefined) return NO_GUESTS;
+  const { environmentId, projectId } = DIRECTION_PROJECTS[direction];
+  const candidates = threads.filter(
     (thread) =>
       thread.group != null &&
-      factoryGroups.has(`${thread.environmentId}:${thread.group.id}`) &&
+      thread.environmentId === environmentId &&
       thread.archivedAt === null &&
-      thread.settledOverride !== "settled" &&
-      directionTabOf(thread) === null &&
-      FACTORY_MAKER_TITLE.test(titleStart(thread.title)),
+      thread.settledOverride !== "settled",
+  );
+  const groupIds = new Set(
+    candidates.flatMap((thread) => (thread.projectId === projectId ? thread.group!.id : [])),
+  );
+  const guests = candidates.filter(
+    (thread) => groupIds.has(thread.group!.id) && directionTabOf(thread) === null,
   );
   return guests.length === 0 ? NO_GUESTS : new Set(guests.map(threadKey));
 }
@@ -96,17 +92,32 @@ const ROLE_SECTIONS = ["directors", "factory", "agents", "miscellaneous"] as con
 interface AgentsHomeBlock {
   readonly rows: { readonly row: GroupedListRow; readonly rank: number }[];
   readonly grouped: boolean;
-  /** Index in `ROLE_SECTIONS` of its highest thread. */
+  /** Index in `ROLE_SECTIONS` of the tab's own highest thread: a guest never moves its group. */
   section: number;
-  /** Lowest factory profile rank among its threads. */
+  /** Lowest factory profile rank among the tab's own threads. */
   rank: number;
+}
+
+/** Where a title files: its section's index in `ROLE_SECTIONS`, and its factory profile rank. */
+function placeOf(title: string) {
+  const start = titleStart(title);
+  const profile = factoryRank(start);
+  return {
+    section: ROLE_SECTIONS.indexOf(profile === null ? agentsHomeRole(start) : "factory"),
+    rank: profile ?? FACTORY_PROFILES.length,
+  };
+}
+
+function raise(block: AgentsHomeBlock, place: ReturnType<typeof placeOf>) {
+  block.section = Math.min(block.section, place.section);
+  block.rank = Math.min(block.rank, place.rank);
 }
 
 export function groupAgentsHomeItems(
   items: readonly ThreadListRowItem[],
   agentsTab: boolean,
   options: {
-    /** Every thread of the tab, for the group icons. */
+    /** Every thread of the tab, for the group icons and the section of a group of guests. */
     readonly threads?: readonly EnvironmentThreadShell[];
     readonly guestThreadKeys?: ReadonlySet<string>;
     readonly toggledGroupKeys?: ReadonlySet<string>;
@@ -128,36 +139,45 @@ export function groupAgentsHomeItems(
       break;
     }
     const row = item.type === "list-thread" ? item.item.thread : item.pendingTask;
-    if (
-      !isAgentsProject(row) &&
-      !(item.type === "list-thread" && options.guestThreadKeys?.has(threadKey(item.item.thread)))
-    )
-      return items;
+    const guest =
+      item.type === "list-thread" &&
+      options.guestThreadKeys?.has(threadKey(item.item.thread)) === true;
+    if (!guest && !isAgentsProject(row)) return items;
     // Keep an inline snoozed row separate from working roles.
     if (item.type === "list-thread" && item.item.snoozed) {
       snoozed.push(item);
       continue;
     }
-    const start = titleStart(row.title);
-    const profile = factoryRank(start);
-    const section = ROLE_SECTIONS.indexOf(profile === null ? agentsHomeRole(start) : "factory");
-    const rank = profile ?? FACTORY_PROFILES.length;
+    const place = placeOf(row.title);
     const groupId =
       item.type === "list-thread" && options.searching !== true
         ? item.item.thread.group?.id
         : undefined;
-    const block = groupId === undefined ? undefined : groupBlocks.get(groupId);
-    if (block) {
-      block.rows.push({ row: item, rank });
-      block.section = Math.min(block.section, section);
-      block.rank = Math.min(block.rank, rank);
-      continue;
+    let block = groupId === undefined ? undefined : groupBlocks.get(groupId);
+    if (!block) {
+      block = { rows: [], grouped: groupId !== undefined, section: Infinity, rank: Infinity };
+      blocks.push(block);
+      if (groupId !== undefined) groupBlocks.set(groupId, block);
     }
-    const added = { rows: [{ row: item, rank }], grouped: groupId !== undefined, section, rank };
-    blocks.push(added);
-    if (groupId !== undefined) groupBlocks.set(groupId, added);
+    block.rows.push({ row: item, rank: place.rank });
+    if (groupId === undefined || !guest) raise(block, place);
   }
   if (shelfStart === 0) return items;
+  // HOT can leave only a group's guests, and a shelf can hold its other threads.
+  for (const [groupId, block] of groupBlocks) {
+    if (block.section !== Infinity) continue;
+    for (const thread of options.threads ?? [])
+      if (
+        thread.group?.id === groupId &&
+        thread.settledOverride !== "settled" &&
+        isAgentsProject(thread)
+      )
+        raise(block, placeOf(thread.title));
+    // No open thread of the tab is known: list the guests under their own titles.
+    if (block.section === Infinity)
+      for (const { row } of block.rows)
+        if (row.type === "list-thread") raise(block, placeOf(row.item.thread.title));
+  }
 
   const groupInput = {
     groupIcons: threadGroupIcons(options.threads ?? []),

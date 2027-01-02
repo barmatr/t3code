@@ -10,6 +10,7 @@ import {
   isAgentsProject,
   isHomeTabProject,
   resolveAgentsProject,
+  withGuestProjects,
 } from "./agents-project";
 
 it("keeps the Agents shortcut on its exact project and machine, including when unavailable", () => {
@@ -29,6 +30,14 @@ it("keeps the Agents shortcut on its exact project and machine, including when u
   expect(resolveAgentsProject([wrongMachine, sameName, project])).toBe(project);
   expect(resolveAgentsProject([wrongMachine, sameName])).toBeNull();
   expect(resolveAgentsProject([])).toBeNull();
+  // The tab also searches the messages of its guests' projects.
+  const scope = [{ environmentId: project.environmentId, projectId: project.id }];
+  expect(withGuestProjects(scope, [sameName])).toEqual([
+    ...scope,
+    { environmentId: sameName.environmentId, projectId: sameName.id },
+  ]);
+  expect(withGuestProjects(scope, [])).toBe(scope);
+  expect(withGuestProjects(null, [sameName])).toBeNull();
   const refs = [wrongMachine, sameName, project].map(({ environmentId, id }) => ({
     environmentId,
     projectId: id,

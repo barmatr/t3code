@@ -1,4 +1,4 @@
-import type { DirectionTab } from "./agents-project";
+import { withGuestProjects, type DirectionTab } from "./agents-project";
 import { useProjectGroupDrag, ProjectGroupDragRow } from "../threads/useProjectGroupDrag";
 import {
   createListedThreadGroupsCache,
@@ -482,15 +482,19 @@ export function HomeScreen(props: HomeScreenProps) {
     [projectScopes],
   );
   const { guestProjects } = props;
+  const listedProjects = useMemo(
+    () => (guestProjects?.length ? [...projects, ...guestProjects] : projects),
+    [projects, guestProjects],
+  );
   const projectByKey = useMemo(
     () =>
       new Map(
-        [...projects, ...(guestProjects ?? [])].map((project) => [
+        listedProjects.map((project) => [
           scopedProjectKey(project.environmentId, project.id),
           project,
         ]),
       ),
-    [projects, guestProjects],
+    [listedProjects],
   );
 
   const projectScopeKey = props.selectedProjectKey;
@@ -508,11 +512,11 @@ export function HomeScreen(props: HomeScreenProps) {
     environmentLabelById: searchEnvironmentLabelById,
   } = useThreadListSearchMatches({
     threads: props.threads,
-    projects: props.projects,
+    projects: listedProjects,
     projectDisplayNameByKey,
     environmentLabelsById,
     environmentIds: searchEnvironmentIds,
-    projectRefs: scopedProjectGroup?.projectRefs ?? null,
+    projectRefs: withGuestProjects(scopedProjectGroup?.projectRefs ?? null, guestProjects),
     query: props.searchQuery,
     selectedThreadKey,
   });

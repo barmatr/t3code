@@ -367,9 +367,12 @@ Chats n’en montre pas. Les trois onglets de la Direction les ajoutent en derni
 - un groupe reste entier, dans la rubrique de son fil le plus haut placé (Directeurs,
   Factory, Agents, Divers), calculée avant de le replier ;
 - les fils en sommeil ou clos restent sur leurs étagères, et une recherche liste à plat ;
-- l’onglet Agents accueille aussi les fils « Factory — … » d’autres projets, non clos, du
-  même groupe qu’un fil « Factory » de la Direction agentique (`factoryGuestThreadKeys`).
-  Rien d’autre n’y entre depuis un autre projet, et ces fils restent visibles dans Chats.
+- dans les trois onglets, un groupe montre tous ses fils ouverts dès qu’un fil ouvert de
+  l’onglet en fait partie, quel que soit leur titre ou leur projet, même sans projet ou
+  avec un projet masqué (`directionGuestThreadKeys`). Un fil d’un autre onglet de la
+  Direction reste dans le sien. Ces invités restent visibles dans Chats, ne changent
+  jamais la rubrique de leur groupe, même seuls affichés dans HOT, et leurs projets
+  entrent dans la recherche des messages.
 
 ### Feu bleu au retour au premier plan
 

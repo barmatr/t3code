@@ -219,15 +219,18 @@ export function useThreadList(input: {
     () => orderProjectScopes(input.projectGroups ?? [], projectOrder),
     [input.projectGroups, projectOrder],
   );
+  const { guestThreadKeys } = input;
   const visibleThreads = useMemo(
     () =>
       hiddenProjectKeys.size === 0
         ? input.threads
         : input.threads.filter(
             (thread) =>
-              !hiddenProjectKeys.has(scopedProjectKey(thread.environmentId, thread.projectId)),
+              !hiddenProjectKeys.has(scopedProjectKey(thread.environmentId, thread.projectId)) ||
+              // T4: a Direction tab lists its groups whole, even from a hidden project.
+              guestThreadKeys?.has(`${thread.environmentId}:${thread.id}`) === true,
           ),
-    [input.threads, hiddenProjectKeys],
+    [input.threads, hiddenProjectKeys, guestThreadKeys],
   );
   const threads = useThreadInputMarkers(visibleThreads);
   const visibleProjectRefs = useMemo(

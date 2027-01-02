@@ -70,3 +70,15 @@ export function resolveAgentsProject(
 export function isHomeTabProject(ref: ProjectRef, direction?: DirectionTab): boolean {
   return directionTabOf(ref) === (direction ?? null);
 }
+
+/** The projects whose messages a tab searches: its scope, and those of its guest threads. */
+export function withGuestProjects(
+  scope: readonly ProjectRef[] | null,
+  guestProjects: readonly EnvironmentProject[] | undefined,
+): readonly ProjectRef[] | null {
+  if (scope === null || !guestProjects?.length) return scope;
+  return [
+    ...scope,
+    ...guestProjects.map(({ environmentId, id }) => ({ environmentId, projectId: id })),
+  ];
+}
