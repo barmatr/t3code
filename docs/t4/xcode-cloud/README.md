@@ -3,6 +3,13 @@
 Demande de Raoul du 25 novembre 2026 : livrer un build TestFlight sans compiler ni
 signer sur le Mac. Préparé sur la branche `t4-mobile-xcode-cloud`.
 
+**Le build 70 (0.1.0) est disponible dans T4 Interne depuis le 2 janvier 2027 à
+12 h 08 (Paris).** Le run `1764dbee-0d84-4bb2-b310-5f663cc850ae` a construit la
+branche `t4-mobile-usage-ordre-fixe` à
+`c1a6575bbbfa3e36c11e3908ddaab0632562f53e` avec Xcode 27.2. Le tag
+`t4-mobile-build-70` pointe sur cette source. Apple a confirmé
+**VALID / INTERNAL_ONLY / IN_BETA_TESTING** et l’attribution à **T4 Interne**.
+
 **Le build 69 (0.1.0) est disponible dans T4 Interne depuis le 2 janvier 2027 à
 10 h 21 (Paris).** Le run `4f929c50-8760-4c42-8d79-6fb2f2d7b25c` a construit la
 branche `t4-mobile-direction-groupe-complet` à

@@ -26,6 +26,11 @@ partagés. Les noms internes `@t3tools/*` restent compatibles.
   5 Hours » (`HIDDEN_WINDOW_IDS` dans `UsageLimitsPooled.tsx`). L’anneau du choix de
   modèle, les alertes et le widget les lisent toujours. Le sens « consommé » est
   la préférence T3 `usageLimitsShowUsed`, active par défaut dans T4.
+- Le build **70** est disponible dans **T4 Interne** depuis le 2 janvier 2027 à
+  12 h 08 (Paris). Dans Usage et dans le widget, les abonnements gardent le même ordre :
+  EMAX, E2, E3, puis les autres (`ACCOUNT_ORDER` dans `packages/shared/src/usageLimits.ts`).
+  Source `c1a6575bbb`, tag annoté `t4-mobile-build-70`. La recette sur iPhone Duo reste
+  à faire. [Livraison Xcode Cloud](docs/t4/xcode-cloud/README.md).
 - Le build **69** est disponible dans **T4 Interne** depuis le 2 janvier 2027 à
   10 h 21 (Paris). Dans les trois onglets de la Direction, un groupe montre tous ses fils
   ouverts, même sans projet. Source `3732c475cc`, tag annoté `t4-mobile-build-69`. La
