@@ -320,6 +320,52 @@ describe("pools", () => {
     expect(accounts[0]?.limits.windows[0]?.usedPercent).toBe(55);
   });
 
+  it("names an account the same way whichever machine connected first", () => {
+    const login = (instanceId: string, displayName: string, email: string) =>
+      provider({
+        driver: claude,
+        instanceId: ProviderInstanceId.make(instanceId),
+        displayName,
+        auth: { status: "authenticated", email },
+        usageLimits: { checkedAt, windows: [window] },
+      });
+    const views = [
+      [
+        EnvironmentId.make("env-a"),
+        {
+          ...laptop,
+          serverConfig: {
+            providers: [
+              login("claude-2", "E2externe", "second@example.com"),
+              login("claude-3", "E3externe", "third@example.com"),
+            ],
+          },
+        },
+      ],
+      [
+        EnvironmentId.make("env-b"),
+        {
+          entry: { target: { label: "Server" } },
+          serverConfig: {
+            providers: [
+              login("claude-2", "E2externe", "third@example.com"),
+              login("claude-3", "E3externe", "second@example.com"),
+            ],
+          },
+        },
+      ],
+    ] as const;
+    for (const order of [views, views.toReversed()]) {
+      const [pool] = collectLimitPools(collectLimitAccounts(new Map(order)), now);
+      expect(pool?.accounts.map((a) => [a.displayName, a.email, a.namedBy?.environmentId])).toEqual(
+        [
+          ["E2externe", "second@example.com", "env-a"],
+          ["E3externe", "third@example.com", "env-a"],
+        ],
+      );
+    }
+  });
+
   it("merges OpenCode Go limits from machines with the same API key", () => {
     const go = provider({
       driver: ProviderDriverKind.make("opencode"),
@@ -1009,6 +1055,46 @@ describe("pooled account columns", () => {
     redeem: null,
     limits: { checkedAt: "2026-09-03T11:00:00.000Z", windows },
   });
+
+  it.each(["codex", "claudeAgent"])(
+    "keeps %s accounts in the same columns whatever their resets, spending, or missing windows",
+    (driver) => {
+      const names = ["EMAX", "E2externe", "e3-externe", "Atelier", "Zone"];
+      const columns = (hours: readonly number[], withoutWeekly: string) => {
+        const accounts = names.map((name, index) => {
+          const reading = {
+            usedPercent: hours[index]! * 10,
+            resetsAt: `2026-09-03T${12 + hours[index]!}:00:00.000Z`,
+          };
+          return {
+            ...account(name, [
+              { ...window, ...reading },
+              ...(name === withoutWeekly ? [] : [{ ...weekly, ...reading }]),
+            ]),
+            driver: ProviderDriverKind.make(driver),
+          };
+        });
+        return collectLimitPools(accounts.toReversed(), now)[0]!.windows;
+      };
+      for (const [hours, withoutWeekly] of [
+        [[5, 4, 3, 2, 1], "EMAX"],
+        [[1, 2, 3, 4, 5], "e3-externe"],
+        [[3, 5, 1, 4, 2], "Atelier"],
+      ] as const) {
+        const windows = columns(hours, withoutWeekly);
+        expect(windows.map((w) => w.columns.map((column) => column.account.displayName))).toEqual([
+          names,
+          names,
+        ]);
+        expect(windows[1]?.columns.find((column) => column.window === null)?.account.key).toBe(
+          withoutWeekly,
+        );
+        expect(windows[0]?.resets.map((reset) => reset.member.account.key)).toEqual(
+          names.toSorted((a, b) => hours[names.indexOf(a)]! - hours[names.indexOf(b)]!),
+        );
+      }
+    },
+  );
 
   // regression: #20349 sessions stay visible while the weekly quota is exhausted
   it.each([
