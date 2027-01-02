@@ -463,6 +463,8 @@ export function collectLimitAccounts(presentations: LimitPresentations): readonl
   return [...limitAccountRows(presentations).values()];
 }
 
+const compareIds = (left: string, right: string) => (left < right ? -1 : left > right ? 1 : 0);
+
 /** The Usage screen's rows, keyed by the login each one merges. */
 function limitAccountRows(presentations: LimitPresentations): ReadonlyMap<string, LimitAccount> {
   const accounts = new Map<string, LimitAccount>();
@@ -526,10 +528,16 @@ function limitAccountRows(presentations: LimitPresentations): ReadonlyMap<string
     );
     const isDriverName = (name: string | null) =>
       name?.toLowerCase() === PROVIDER_DISPLAY_NAMES[previous.driver]?.toLowerCase();
+    // Machines can name one login differently. Always following the same machine keeps the name,
+    // and the column it sorts into, independent of which one connected first.
     const { displayName, namedBy } =
-      [previous, next].find(
-        (account) => account.displayName && !isDriverName(account.displayName),
-      ) ?? (previous.displayName === null ? next : previous);
+      [previous, next]
+        .filter((account) => account.displayName && !isDriverName(account.displayName))
+        .sort((left, right) =>
+          left.namedBy && right.namedBy
+            ? compareIds(left.namedBy.environmentId, right.namedBy.environmentId)
+            : 0,
+        )[0] ?? (previous.displayName === null ? next : previous);
     accounts.set(key, {
       ...previous,
       displayName: hubEmail && isDriverName(displayName) ? null : displayName,
@@ -787,26 +795,23 @@ export function collectLimitPools(
     else byDriver.set(account.driver, [account]);
   }
   return [...byDriver].map(([driver, members]) => {
-    const orderWindow = members
-      .flatMap((account) => account.limits.windows)
-      .sort((left, right) => compareUsageWindows(driver, left, right))[0];
-    const orderReset = (account: LimitAccount) => {
-      const window = account.limits.windows.find(
-        (window) => orderWindow && poolKey(driver, window) === poolKey(driver, orderWindow),
-      );
-      return (
-        (window ? resetMillis(poolMember(account, window, now).window) : null) ??
-        Number.POSITIVE_INFINITY
-      );
-    };
     const sorted = [...members].sort(
       (left, right) =>
-        orderReset(left) - orderReset(right) ||
+        accountRank(left) - accountRank(right) ||
         accountSortName(left).localeCompare(accountSortName(right)) ||
         left.key.localeCompare(right.key),
     );
     return { driver, accounts: sorted, windows: poolWindows(sorted, now) };
   });
+}
+
+/** These subscriptions come first, left to right; any other account follows by name. */
+const ACCOUNT_ORDER = ["emax", "e2", "e3"];
+
+function accountRank(account: LimitAccount): number {
+  const name = accountSortName(account);
+  const rank = ACCOUNT_ORDER.findIndex((prefix) => name.startsWith(prefix));
+  return rank === -1 ? ACCOUNT_ORDER.length : rank;
 }
 
 function accountSortName(account: LimitAccount): string {
